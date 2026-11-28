@@ -399,9 +399,19 @@
 
   function setState(s) { C.state = s; C.since = now(); }
 
-  function centre() {              // Clawd's current centre in viewport coordinates
+  // Clawd's current centre in viewport coordinates. His home box is measured at most about once
+  // a second (and kept in page coordinates, so scrolling needs no new measurement).
+  var home = null, homeAt = -1e9, scrollX0 = 0, scrollY0 = 0;
+  win.addEventListener('scroll', function () { scrollX0 = win.scrollX; scrollY0 = win.scrollY; }, { passive: true });
+  function measureHome() {
     var r = img.getBoundingClientRect();
-    return { x: r.left + r.width / 2 + C.x, y: r.top + r.height * 0.5 + C.y, r: r };
+    scrollX0 = win.scrollX; scrollY0 = win.scrollY;
+    home = { x: r.left + r.width / 2 + scrollX0, y: r.top + r.height / 2 + scrollY0 };
+    homeAt = now();
+  }
+  function centre() {
+    if (!home || now() - homeAt > 1000) measureHome();
+    return { x: home.x - scrollX0 + C.x, y: home.y - scrollY0 + C.y };
   }
 
   /* ---------- effects around Clawd ---------- */
