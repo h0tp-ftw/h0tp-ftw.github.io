@@ -569,6 +569,11 @@
                 .slice().sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0));
             state.data.stars = (Array.isArray(stars) ? stars : []).filter((r) => r && r.full_name);
             state.data.people = (Array.isArray(people) ? people : []).filter((p) => p && p.login);
+        }).catch(() => { /* treated as "nothing loaded" below */ }).then(() => {
+            // Settled either way: a scope with no rows now says so instead of "fetching…".
+            state.dataSettled = true;
+            // Nothing at all came back (offline, blocked, 404): let the next visit to a scope try again.
+            if (!(state.data.repos || []).length && !(state.data.stars || []).length && !(state.data.people || []).length) state.dataPromise = null;
             catalogue = null;
             if (state.open) render(true);
         });
@@ -794,7 +799,15 @@
                 '<p class="cmdk-empty-line">' + esc(line) + '</p>' +
                 '</div>';
         } else if (!q && state.scope && !groups.length) {
-            html += '<div class="cmdk-empty"><p class="cmdk-empty-cmd"><span>~</span> fetching ' + esc(SCOPES[state.scope].label) + '…</p></div>';
+            if (state.dataSettled) {
+                // The data never arrived (or the list is empty): say so, and point somewhere useful.
+                html += '<div class="cmdk-empty">' +
+                    '<p class="cmdk-empty-cmd"><span>ls:</span> ' + esc(SCOPES[state.scope].label) + ': nothing to list</p>' +
+                    '<p class="cmdk-empty-line">Couldn’t load this list just now. It all lives on github.com/' + esc(GITHUB_USER) + ' — or press esc and try again in a moment.</p>' +
+                    '</div>';
+            } else {
+                html += '<div class="cmdk-empty"><p class="cmdk-empty-cmd"><span>~</span> fetching ' + esc(SCOPES[state.scope].label) + '…</p></div>';
+            }
         }
         groups.forEach((g, gi) => {
             const label = g.label || GROUP_LABEL[g.key] || g.key;

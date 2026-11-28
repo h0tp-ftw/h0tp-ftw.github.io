@@ -660,10 +660,12 @@ main:focus-visible {
     animation: scroll-cue-travel 2.4s var(--ease-out) infinite;
   }
 
-  /* Once the page has moved, the cue has done its job. */
+  /* Once the page has moved, the cue has done its job (and leaves the tab order). */
   .is-scrolled .scroll-cue {
     opacity: 0;
     pointer-events: none;
+    visibility: hidden;
+    transition: opacity 400ms ease, visibility 0s linear 400ms;
   }
 }
 
@@ -793,8 +795,9 @@ main:focus-visible {
 
   /* Out of the way for the first screen and while someone is typing
      (on-screen keyboards are short on room). */
-  .is-top .floating-nav,
-  .is-footer .floating-nav,
+  /* (Never while one of its own buttons has focus: a keyboard user must see where they are.) */
+  .is-top .floating-nav:not(:focus-within),
+  .is-footer .floating-nav:not(:focus-within),
   body:has(.terminal-cli-input:focus, .search-input:focus) .floating-nav {
     opacity: 0;
     pointer-events: none;

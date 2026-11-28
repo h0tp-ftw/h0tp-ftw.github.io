@@ -88,6 +88,12 @@
     <style>
       /* Scroll reveals are added by JS; without it, show everything. */
       .fade-in-up, .fade-in-left, .fade-in-right { opacity: 1 !important; transform: none !important; }
+      /* The lists below are filled in by JS; without it, show a plain link instead of a spinner. */
+      .loading-state .loader, .loading-state > p, .surprise-actions, .all-stars-inline { display: none !important; }
+      .noscript-note { margin: 0; padding: 1.25rem 1.5rem; border: 1px solid var(--hairline-strong); border-radius: var(--radius-card); background: var(--surface-card); color: var(--ctp-subtext1); text-align: left; }
+      .noscript-note a { color: var(--accent-text); }
+      .loading-state { grid-column: 1 / -1; padding: 0; text-align: left; }
+      .loading-state noscript { display: block; }
     </style>
   </noscript>
   <link rel="stylesheet" href="assets/command-palette.css?v=20261127a" />
@@ -339,6 +345,7 @@
       <div class="loading-state">
         <div class="loader"></div>
         <p>Loading your repositories...</p>
+        <noscript><p class="noscript-note">This list is filled in with JavaScript. You can browse <a href="https://github.com/h0tp-ftw?tab=repositories">my repositories on GitHub</a> instead.</p></noscript>
       </div>
     </div>
   </section>
@@ -370,6 +377,7 @@
     </div>
 
     <div class="projects-grid" id="surprise-cards-grid"></div>
+    <noscript><p class="noscript-note">This list is filled in with JavaScript. You can browse <a href="https://github.com/h0tp-ftw?tab=stars">my starred projects on GitHub</a> instead.</p></noscript>
 
     <div class="all-stars-inline collapsed" id="all-stars-inline" aria-hidden="true" inert>
       <div class="filter-controls">
@@ -405,6 +413,7 @@
       <div class="loading-state">
         <div class="loader"></div>
         <p>Loading followed users...</p>
+        <noscript><p class="noscript-note">This list is filled in with JavaScript. You can see <a href="https://github.com/h0tp-ftw?tab=following">who I follow on GitHub</a> instead.</p></noscript>
       </div>
     </div>
   </section>
