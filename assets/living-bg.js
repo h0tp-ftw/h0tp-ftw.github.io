@@ -1052,7 +1052,14 @@ void main() {
   // WebGL, a hidden tab) the change is stepped: a real GPU redraws every frame; software GL,
   // where a redraw is a ~50ms frame for the page, about three times a second (ten redraws for a
   // new palette, then none); the CSS sketch, dearer still to repaint, twice a second.
-  let guestRaf = 0;
+  // In a hidden tab nothing is drawn at all: the palette's state is kept (its fades run on the
+  // clock), and the picture is brought up to date with one step when the tab is seen again.
+  let guestRaf = 0, guestUnseen = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !guestUnseen) return;
+    guestUnseen = false;
+    guestKick();
+  });
   function guestKick(drawn) {
     guestDirty = true;
     if (running) return;
@@ -1061,6 +1068,7 @@ void main() {
     const step = (skipDraw) => {
       guestTimer = guestRaf = 0;
       if (running) return;
+      if (document.hidden) { guestUnseen = true; return; }
       const now = performance.now(), gl = glReady && !lost && local && themeNow;
       if (gl && skipDraw !== true) draw(now);
       else if (!gl && guest) guestStep(now, guestT || (guestT = readTheme()));

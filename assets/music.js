@@ -37,33 +37,48 @@
   const COVER_TIMEOUT_MS = 7000;  // per attempt at loading the cover
   const COVER_PATIENCE_MS = 1200; // the card waits this long for its cover before showing without it
   const END_GRACE_MS = 30000;     // a track that ended this long ago with no news: the presence went stale
-  const CACHE_KEY = 'music-bg:covers:v1';
+  const CACHE_KEY = 'music-bg:covers:v2';
   const CACHE_MAX = 24;
-  const PLAIN_KEY = 'music-bg:plain-hosts:v1';
+  const HOSTS_KEY = 'music-bg:hosts:v1';
+  const FLAG_MS = 10 * 60e3;      // how long a failed cover, or what was learnt about a host, is believed before it is tried afresh
+  const COVER_URL_MAX = 1000;     // longer than any real cover address
+  const LINK_URL_MAX = 500;
+  const PIXEL_BUDGET = 1.5e6;     // a picture with more pixels than this (about 1200x1200) is shown but not read: decoding it to read its colours would hold the page up
   // The only hosts a cover is ever requested from (what Discord / Lanyard presence points to).
   const okHost = (h) => h === 'i.scdn.co' || h === 'media.discordapp.net' || h === 'cdn.discordapp.com' || /^lh\d\.googleusercontent\.com$/.test(h);
+  // The only hosts the card ever links to.
+  const LINK_HOSTS = ['open.spotify.com', 'music.youtube.com', 'www.youtube.com', 'youtube.com', 'youtu.be', 'soundcloud.com', 'music.apple.com', 'tidal.com', 'listen.tidal.com', 'www.deezer.com', 'deezer.com'];
+  const linkHost = (h) => LINK_HOSTS.indexOf(h) !== -1;
+  // Music players that announce themselves as a game (activity type 0) rather than as "listening": known by name, exactly.
+  const PLAYERS = ['youtube music', 'pear desktop', 'youtube music desktop app', 'apple music', 'amazon music', 'tidal', 'deezer', 'soundcloud', 'cider', 'itunes', 'plexamp', 'foobar2000', 'musicbee'];
 
   // ---- reading the presence -------------------------------------------------
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
   const stamp = (v) => { v = +v; return isFinite(v) && v > 0 ? (v < 1e11 ? v * 1000 : v) : 0; };   // ms (tolerates seconds)
-  function httpsUrl(u, host) {
+  // An address is only used if, once the browser has parsed and normalised it, it is plain https
+  // on an expected host: exact hostname, no user or password, the default port, not overlong, and
+  // (where given) still under the path it was built for — '..', '%2e%2e' and backslashes are
+  // resolved by the parser before that last check. Anything else is ''.
+  function cleanUrl(u, host, max, under) {
+    if (typeof u !== 'string' || !u || u.length > max) return '';
     try {
       const url = new URL(u);
-      return url.protocol === 'https:' && (!host || host(url.hostname)) ? url.href : '';
+      if (url.protocol !== 'https:' || url.username || url.password || url.port || !host(url.hostname)) return '';
+      if (under && url.pathname.indexOf(under) !== 0) return '';
+      return url.href.length <= max ? url.href : '';
     } catch (_) { return ''; }
   }
   // Discord's rules for an activity's assets.large_image
   function coverUrl(image, appId) {
     image = str(image);
     appId = appId == null ? '' : String(appId);
-    if (image.length > 2048 || /(^|\/)\.\.(\/|$)/.test(image)) return '';       // nothing Discord hands out looks like that
-    let u = '';
-    if (image.indexOf('mp:external/') === 0) u = 'https://media.discordapp.net/external/' + image.slice(12);
-    else if (image.indexOf('spotify:') === 0) u = /^spotify:[A-Za-z0-9]{16,64}$/.test(image) ? 'https://i.scdn.co/image/' + image.slice(8) : '';
-    else if (image.indexOf('mp:') === 0) u = 'https://media.discordapp.net/' + image.slice(3);
-    else if (/^https:\/\//i.test(image)) u = image;
-    else if (/^\d{6,24}$/.test(image) && /^\d{6,24}$/.test(appId)) u = 'https://cdn.discordapp.com/app-assets/' + appId + '/' + image + '.png';
-    return u ? httpsUrl(u, okHost) : '';
+    if (!image || image.length > COVER_URL_MAX) return '';
+    if (image.indexOf('mp:external/') === 0) return cleanUrl('https://media.discordapp.net/external/' + image.slice(12), okHost, COVER_URL_MAX, '/external/');
+    if (image.indexOf('spotify:') === 0) return /^spotify:[A-Za-z0-9]{16,64}$/.test(image) ? 'https://i.scdn.co/image/' + image.slice(8) : '';
+    if (image.indexOf('mp:') === 0) return /^mp:[a-z-]+\//.test(image) ? cleanUrl('https://media.discordapp.net/' + image.slice(3), okHost, COVER_URL_MAX, '/' + image.slice(3, image.indexOf('/') + 1)) : '';
+    if (/^https:\/\//i.test(image)) return cleanUrl(image, okHost, COVER_URL_MAX);
+    if (/^\d{6,24}$/.test(image) && /^\d{6,24}$/.test(appId)) return 'https://cdn.discordapp.com/app-assets/' + appId + '/' + image + '.png';
+    return '';
   }
   // the same picture at thumbnail size, where the host has a documented way to ask for one
   function smaller(u) {
@@ -91,16 +106,18 @@
       const id = /^[A-Za-z0-9]{10,40}$/.test(str(sp.track_id)) ? str(sp.track_id) : '';
       return track({
         id: id, title: str(sp.song), artist: str(sp.artist).replace(/\s*;\s*/g, ', '), album: str(sp.album), source: 'Spotify',
-        cover: httpsUrl(str(sp.album_art_url), okHost), link: id ? 'https://open.spotify.com/track/' + id : '',
+        cover: cleanUrl(str(sp.album_art_url), okHost, COVER_URL_MAX), link: id ? 'https://open.spotify.com/track/' + id : '',
         start: stamp(ts.start), end: stamp(ts.end), paused: false,
       });
     }
     const acts = Array.isArray(data.activities) ? data.activities : [];
-    // the same pick as the terminal's status line: a "listening" activity, or anything that calls itself music
+    // The first "listening" activity (type 2, whatever it is called), or a known music player that
+    // announces itself as a game. (The terminal's status line is looser — any name containing
+    // "music" — so a game called "Music Racer" reads as music there; it does not get a card.)
     let a = null;
     for (let i = 0; i < acts.length && !a; i++) {
       const x = acts[i];
-      if (x && typeof x === 'object' && (x.type === 2 || /music/i.test(str(x.name)))) a = x;
+      if (x && typeof x === 'object' && (x.type === 2 || PLAYERS.indexOf(str(x.name).toLowerCase()) !== -1)) a = x;
     }
     if (!a) return null;
     const details = str(a.details), state = str(a.state);
@@ -113,7 +130,8 @@
     return track({
       id: sync, title: title, artist: details ? state : '', album: str(assets.large_text), source: str(a.name) || 'Music',
       cover: coverUrl(assets.large_image, a.application_id),
-      link: sync ? 'https://open.spotify.com/track/' + sync : httpsUrl(str(a.details_url)) || httpsUrl(str(a.state_url)) || httpsUrl(str(a.url)),
+      link: sync ? 'https://open.spotify.com/track/' + sync
+        : cleanUrl(str(a.details_url), linkHost, LINK_URL_MAX) || cleanUrl(str(a.state_url), linkHost, LINK_URL_MAX) || cleanUrl(str(a.url), linkHost, LINK_URL_MAX),
       start: stamp(ts.start), end: stamp(ts.end),
       paused: /paus/i.test(str(assets.small_text)) || /paus/i.test(str(assets.small_image)),
     });
@@ -269,49 +287,93 @@
   }
 
   // ---- covers: one load per picture, remembered ------------------------------
-  // url -> { src, cors, palette, derived }   (src '' = nothing to show)
+  // url -> { src, cors, palette, derived, img, failed, at }   (src '' = nothing to show)
   const covers = new Map();
   function stored() {
     try { const o = JSON.parse(sessionStorage.getItem(CACHE_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; }
   }
+  // Kept for the tab session: palettes that were really read from a picture, and — for a while
+  // (FLAG_MS) — covers that could not be had at all, so that neither is asked for again.
   function remember(url, entry) {
+    entry.at = Date.now();
     covers.set(url, entry);
-    if (entry.derived) return;           // only what was really read from a picture is kept across reloads
+    if (entry.derived && !entry.failed) return;
     try {
       const o = stored(), keys = Object.keys(o);
       delete o[url];
       while (keys.length >= CACHE_MAX) delete o[keys.shift()];
-      o[url] = { s: entry.src, p: entry.palette };
+      o[url] = entry.failed ? { f: entry.at } : { s: entry.src, p: entry.palette };
       sessionStorage.setItem(CACHE_KEY, JSON.stringify(o));
     } catch (_) { /* storage can be unavailable or full */ }
   }
-  function recall(url) {
-    if (covers.has(url)) return covers.get(url);
+  const noCover = (seed) => ({ src: '', cors: false, palette: derivedPalette(seed), derived: true, failed: true });
+  function recall(url, seed) {
+    const had = covers.get(url);
+    if (had && !(had.failed && Date.now() - had.at > FLAG_MS)) return had;
+    covers.delete(url);
     const e = stored()[url];
-    if (!e || !httpsUrl(e.s, okHost) || !Array.isArray(e.p) || !e.p.length) return null;
-    const pal = e.p.filter((c) => Array.isArray(c) && c.length === 3 && c.every((v) => typeof v === 'number' && v >= 0 && v <= 255)).slice(0, 5);
-    if (!pal.length) return null;
-    const entry = { src: e.s, cors: true, palette: pal, derived: false };
+    if (!e || typeof e !== 'object') return null;
+    let entry = null;
+    if (typeof e.f === 'number') {
+      if (Date.now() - e.f > FLAG_MS || e.f > Date.now()) return null;
+      entry = noCover(seed);
+      entry.at = e.f;
+    } else {
+      if (!cleanUrl(e.s, okHost, COVER_URL_MAX) || !Array.isArray(e.p)) return null;
+      const pal = e.p.filter((c) => Array.isArray(c) && c.length === 3 && c.every((v) => typeof v === 'number' && v >= 0 && v <= 255)).slice(0, 5);
+      if (!pal.length) return null;
+      entry = { src: e.s, cors: true, palette: pal, derived: false, at: Date.now() };
+    }
     covers.set(url, entry);
     return entry;
   }
-  // hosts that turned out not to allow reading their pictures (no CORS header), for this tab session
+
+  // What has been learnt about a cover host in this tab session — each for a limited time, longer
+  // every time it is learnt again (10 min, 20, 40 …):
+  //   p  asked plainly until then: it kept refusing CORS requests for pictures it serves plainly
+  //   t  asked for the full-size picture until then: its thumbnail address did not work
+  //   r  CORS refusals in a row (a readable load resets it)   c / n  how often p / t were set
   const hostOf = (u) => { try { return new URL(u).hostname; } catch (_) { return ''; } };
-  let plainList = null;
-  function plainHosts() {
-    if (plainList) return plainList;
-    plainList = [];
-    try { const a = JSON.parse(sessionStorage.getItem(PLAIN_KEY) || '[]'); if (Array.isArray(a)) plainList = a.filter((h) => typeof h === 'string' && okHost(h)); } catch (_) { /* none */ }
-    return plainList;
+  let hostMem = null;
+  function hostState(h) {
+    if (!hostMem) {
+      hostMem = {};
+      try { const o = JSON.parse(sessionStorage.getItem(HOSTS_KEY) || '{}'); if (o && typeof o === 'object') hostMem = o; } catch (_) { /* none */ }
+    }
+    let s = hostMem[h];
+    if (!s || typeof s !== 'object') s = hostMem[h] = {};
+    ['p', 't', 'r', 'c', 'n'].forEach((k) => { if (typeof s[k] !== 'number' || !isFinite(s[k]) || s[k] < 0) s[k] = 0; });
+    const latest = Date.now() + FLAG_MS * 64;
+    if (s.p > latest) s.p = 0;
+    if (s.t > latest) s.t = 0;
+    return s;
   }
-  function plainHost(host) {
-    if (!host || plainHosts().indexOf(host) !== -1) return;
-    plainList.push(host);
-    try { sessionStorage.setItem(PLAIN_KEY, JSON.stringify(plainList)); } catch (_) { /* storage can be unavailable */ }
+  function saveHosts() {
+    try { sessionStorage.setItem(HOSTS_KEY, JSON.stringify(hostMem)); } catch (_) { /* storage can be unavailable */ }
   }
+  const longer = (times) => Date.now() + FLAG_MS * Math.min(64, Math.pow(2, Math.max(0, times - 1)));
+
+  // The colours of a loaded, readable picture. Reading them means decoding the picture at full
+  // size, which browsers do on the main thread for an <img> (measured here: ~10-15ms per
+  // megapixel, createImageBitmap included — 0.4s for a 6000x6000 cover). Covers come as
+  // thumbnails of a few hundred pixels (a few ms); a picture over the budget is shown but not
+  // read, and its track gets the derived palette.
+  function readPalette(img) {
+    if (img.naturalWidth * img.naturalHeight > PIXEL_BUDGET) return null;
+    try { return extractPalette(img); } catch (_) { return null; }
+  }
+
   const loading = new Map();             // url -> callbacks waiting for the same picture
+  // At most two requests per cover:
+  //   1. the thumbnail, with CORS (readable: the palette comes from the picture);
+  //   2. if that fails, the same address plainly — if that works the first failure was a refused
+  //      CORS request (or a passing glitch): the picture is shown, the palette comes from the
+  //      track. A host that does this twice running is asked plainly from then on (see above).
+  //      If it fails as well, the cover is given up (and remembered as such), and the next cover
+  //      from that host is asked for at full size in case it was the thumbnail address.
+  // An attempt that times out ends the matter at once: the host is not answering.
   function loadCover(url, seed, done) {
-    const known = recall(url);
+    const known = recall(url, seed);
     if (known) return done(known);
     if (loading.has(url)) { loading.get(url).push(done); return; }
     loading.set(url, [done]);
@@ -321,44 +383,51 @@
       loading.delete(url);
       cbs.forEach((cb) => { try { cb(entry); } catch (_) { /* one listener failing must not stop the rest */ } });
     };
-    // Readable first (CORS, so the colours can be read), small first (the host's thumbnail):
-    //   small+CORS -> small, only to show -> as given+CORS -> as given, only to show.
-    // A picture that loads only without CORS is shown and the palette comes from the track; that
-    // host is then remembered for the tab session and asked the plain way at once (the browser
-    // logs every refused CORS load in the console — once per host is enough).
-    // An attempt that times out ends the matter: the host is not answering.
-    const small = smaller(url), host = hostOf(url), plain = plainHosts();
-    let tries = [[small, true], [small, false]];
-    if (small !== url) tries.push([url, true], [url, false]);
-    if (plain.indexOf(host) !== -1) tries = tries.filter((t) => !t[1]);
-    const attempt = (i) => {
-      if (i >= tries.length) return finish({ src: '', cors: false, palette: derivedPalette(seed), derived: true });
-      const src = tries[i][0], cors = tries[i][1];
+    const H = hostState(hostOf(url)), small = smaller(url);
+    const first = small !== url && H.t <= Date.now() ? small : url;
+    const load = (src, cors, ok, ko) => {
       const img = coverElement(cors);
       let settled = false;
-      const fail = (timedOut) => {
+      const end = (good, timedOut) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         img.onload = img.onerror = null;
+        if (good) return ok(img);
         img.src = '';                      // stop a request that is still in flight
-        attempt(timedOut === true ? tries.length : i + 1);
+        ko(timedOut);
       };
-      const timer = setTimeout(() => fail(true), COVER_TIMEOUT_MS);
-      img.onload = () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        let palette = null;
-        if (cors) { try { palette = extractPalette(img); } catch (_) { palette = null; } }
-        else if (i > 0 && tries[i - 1][0] === src && tries[i - 1][1]) plainHost(host);   // the same address had just failed with CORS
-        img.onload = img.onerror = null;
-        finish({ src: src, cors: cors, palette: palette || derivedPalette(seed), derived: !palette, img: img });   // the element itself becomes the card's picture
-      };
-      img.onerror = () => fail(false);
+      const timer = setTimeout(() => end(false, true), COVER_TIMEOUT_MS);
+      img.onload = () => end(true);
+      img.onerror = () => end(false, false);
       img.src = src;
     };
-    attempt(0);
+    const shown = (img, src) => finish({ src: src, cors: false, palette: derivedPalette(seed), derived: true, img: img });   // seen but not read
+    const gone = (wasThumb) => {
+      if (wasThumb) { H.n++; H.t = longer(H.n); saveHosts(); }
+      finish(noCover(seed));
+    };
+    if (H.p > Date.now()) {
+      // a host known to refuse CORS: plainly, thumbnail first
+      load(first, false, (img) => shown(img, first), (timedOut) => {
+        if (timedOut || first === url) return gone(false);
+        load(url, false, (img) => { H.n++; H.t = longer(H.n); saveHosts(); shown(img, url); }, () => gone(false));
+      });
+      return;
+    }
+    load(first, true, (img) => {
+      if (H.r || H.c || (first === small && H.n)) { H.r = 0; H.c = 0; if (first === small) H.n = 0; saveHosts(); }
+      const palette = readPalette(img);
+      finish({ src: first, cors: true, palette: palette || derivedPalette(seed), derived: !palette, img: img });   // (the element itself becomes the card's picture)
+    }, (timedOut) => {
+      if (timedOut) return gone(false);
+      load(first, false, (img) => {
+        H.r++;
+        if (H.r >= (H.c ? 1 : 2)) { H.c++; H.p = longer(H.c); H.r = 0; }
+        saveHosts();
+        shown(img, first);
+      }, () => gone(first !== url));
+    });
   }
 
   // ---- the card ---------------------------------------------------------------
@@ -530,15 +599,16 @@
   function fit() {
     if (!ui) return;
     root.classList.remove('music-tight');
-    if (getComputedStyle(ui.dock).display === 'none') return;
-    const links = hero.querySelector('.hero-links'), cue = hero.querySelector('.scroll-cue');
-    const r = ui.dock.getBoundingClientRect(), h = hero.getBoundingClientRect();
-    const below = links ? links.getBoundingClientRect().bottom : 0;
-    const c = cue && cue.offsetWidth ? cue.getBoundingClientRect() : null;
-    // (the card's entrance moves it a few px; measure the resting place)
-    const top = h.bottom - parseFloat(getComputedStyle(ui.dock).bottom || 0) - r.height;
-    if (top < below + 24 || (c && r.right > c.left - 8 && top < c.bottom)) root.classList.add('music-tight');
-    placeCover();                           // the cover follows the rendering that is displayed
+    if (getComputedStyle(ui.dock).display !== 'none') {
+      const links = hero.querySelector('.hero-links'), cue = hero.querySelector('.scroll-cue');
+      const r = ui.dock.getBoundingClientRect(), h = hero.getBoundingClientRect();
+      const below = links ? links.getBoundingClientRect().bottom : 0;
+      const c = cue && cue.offsetWidth ? cue.getBoundingClientRect() : null;
+      // (the card's entrance moves it a few px; measure the resting place)
+      const top = h.bottom - parseFloat(getComputedStyle(ui.dock).bottom || 0) - r.height;
+      if (top < below + 24 || (c && r.right > c.left - 8 && top < c.bottom)) root.classList.add('music-tight');
+    }
+    placeCover();                           // whichever rendering is displayed now: the cover follows it
   }
   function visibleArt() {
     for (let i = 0; ui && i < ui.arts.length; i++) if (ui.arts[i].getClientRects().length) return ui.arts[i];
@@ -574,10 +644,7 @@
     let second = lead;
     for (let i = 0; i < entry.palette.length && second === lead; i++) if (entry.palette[i].join() !== lead.join()) second = entry.palette[i];
     // the card's accent: the lead colour's hue and chroma; music.css picks the lightness per flavour
-    hero.style.setProperty('--np-h', ((Math.atan2(lab[2], lab[1]) * 180 / Math.PI + 360) % 360).toFixed(1));
-    hero.style.setProperty('--np-ch', C.toFixed(3));
-    hero.style.setProperty('--np-raw', 'rgb(' + lead.join(' ') + ')');
-    hero.style.setProperty('--np-raw2', 'rgb(' + second.join(' ') + ')');
+    tint({ '--np-h': ((Math.atan2(lab[2], lab[1]) * 180 / Math.PI + 360) % 360).toFixed(1), '--np-ch': C.toFixed(3), '--np-raw': 'rgb(' + lead.join(' ') + ')', '--np-raw2': 'rgb(' + second.join(' ') + ')' });
     if (entry.src && !entry.img) {
       // a palette remembered from earlier in this tab session: the picture itself is fetched to be shown (the browser has it cached)
       const img = entry.img = coverElement(entry.cors);
@@ -590,9 +657,17 @@
   }
   // no cover (yet): the placeholder tile and the flavour's accent
   function plainCover() {
-    ['--np-h', '--np-ch', '--np-raw', '--np-raw2'].forEach((p) => hero.style.removeProperty(p));
+    tint(null);
     coverImg = null;
     placeCover();
+  }
+  // the card's colours, on the two renderings themselves (set higher up, a custom property would have everything below restyled)
+  function tint(props) {
+    [ui.dock, ui.line].forEach((e) => {
+      if (!e) return;
+      ['--np-h', '--np-ch', '--np-raw', '--np-raw2'].forEach((p) => { if (props) e.style.setProperty(p, props[p]); else e.style.removeProperty(p); });
+      e.classList.toggle('has-colour', !!props);
+    });
   }
   function coverElement(cors) {
     const img = new Image();
@@ -629,7 +704,7 @@
       } catch (_) { /* storage can be unavailable */ }
     }
   }
-  let pendingPaint = null, showSince = 0, gone = '';
+  let pendingPaint = null, showSince = 0, gone = '', slowKey = '';
 
   function start(t, fresh) {
     const mine = ++seq;
@@ -644,8 +719,14 @@
     const seed = t.title + '\u0001' + t.artist;
     // A slow cover host must not hold the card back: after a moment it shows without the
     // picture, in the flavour's own accent, and takes its colours when (if) they arrive.
-    clearTimeout(slowTimer);
-    slowTimer = setTimeout(() => { if (seq === mine && cur) { plainCover(); show(); } }, COVER_PATIENCE_MS);
+    // (Armed once per track + cover: presence updates that repeat the same track while its
+    // cover is still on the way must not keep pushing that moment back.)
+    const waitKey = t.key + '\u0001' + t.cover;
+    if (slowKey !== waitKey) {
+      slowKey = waitKey;
+      clearTimeout(slowTimer);
+      slowTimer = setTimeout(() => { if (cur && slowKey === waitKey) { plainCover(); show(); } }, COVER_PATIENCE_MS);
+    }
     const ready = (entry) => {
       if (seq !== mine || !cur) return;
       clearTimeout(slowTimer);
@@ -666,6 +747,7 @@
     clearTimeout(slowTimer);
     pendingPaint = null;
     showSince = 0;
+    slowKey = '';
     if (!cur) return;
     cur = null;
     shown = false;
@@ -674,9 +756,14 @@
     unpaint();
   }
 
+  // Nothing is shown — no card, and so no colours either — unless music.css is really applied
+  // (it announces itself with a custom property): the card unstyled would wreck the hero.
+  let styled = false;
+  const hasStyles = () => styled || (styled = getComputedStyle(root).getPropertyValue('--music-css').trim() === '1');
+
   function onPresence(data) {
     let t = null;
-    try { t = readTrack(data); } catch (_) { t = null; }
+    try { t = hasStyles() ? readTrack(data) : null; } catch (_) { t = null; }
     try {
       if (!t) { gone = ''; return stop(); }
       if (gone) { if (gone === t.key + '|' + t.end) return; gone = ''; }   // that track was over; nothing new has been said
@@ -715,6 +802,7 @@
     };
     let n = 0;
     const next = () => {
+      if (!hasStyles()) return;
       const i = n++ % (SETS.length + 1);
       if (i === SETS.length) { stop(); setTimeout(next, 7000); return; }
       const now = Date.now();

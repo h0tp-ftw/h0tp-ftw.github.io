@@ -10,24 +10,33 @@
      .np-line  one line in the identity block, in place of the status line — everywhere else
 
    Colour: music.js sets --np-h / --np-ch (hue and chroma of the cover's lead colour) and
-   --np-raw / --np-raw2 (two cover colours as they are) on #hero. The accent used for the
-   progress line, the equaliser and the glow is that hue at a lightness chosen per flavour
-   here, so it always sits right on the card.
+   --np-raw / --np-raw2 (two cover colours as they are) on the two elements themselves, with
+   .has-colour (on them, not on an ancestor: a custom property set higher up makes the browser
+   restyle everything below it). The accent used for the progress line, the equaliser and the
+   glow is that hue at a lightness chosen per flavour here, so it always sits right on the
+   card; without .has-colour (no cover yet, or an old browser) it is the flavour's accent.
    ============================================ */
 
-#hero {
+/* music.js looks for this before it does anything: without this stylesheet (blocked, failed,
+   removed) the card would be unstyled markup in the middle of the hero — so there is none. */
+:root {
+  --music-css: 1;
+}
+
+.np,
+.np-line {
   --np-l: 0.8;
   --np-cmax: 0.13;
   --np-accent: var(--accent);
 }
 
-:root[data-theme="latte"] #hero {
+:root[data-theme="latte"] :is(.np, .np-line) {
   --np-l: 0.56;
   --np-cmax: 0.19;
 }
 
 @supports (color: oklch(0.7 0.1 200)) {
-  #hero {
+  :is(.np, .np-line).has-colour {
     --np-accent: oklch(var(--np-l) min(var(--np-ch, 0.1), var(--np-cmax)) var(--np-h, 300));
   }
 }
@@ -169,11 +178,25 @@ html.music-on .hero-eyebrow > .hero-role {
   transition: opacity 0.3s ease, visibility 0s linear 0.3s;
 }
 
-/* a comfortable target without growing the line */
-.np-line[href]::after {
+/* The site's generic link underline (styles.css "Smooth link underlines", refined in motion.css)
+   is an ::after on every <a> outside a list of classes, and its selector is heavy; the card and
+   the line are links of their own kind, so both take that pseudo-element back here (#hero gives
+   the weight). The line uses it as a comfortable target that does not grow the line. */
+#hero .np-card::after,
+#hero .np-line::after {
+  content: none;
+}
+
+#hero .np-line[href]::after {
   content: "";
   position: absolute;
   inset: -0.7rem -0.5rem;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  transform: none;
+  transition: none;
 }
 
 .np-line-art {
@@ -216,7 +239,8 @@ html.music-on .hero-eyebrow > .hero-role {
 .np-line[href]:hover .np-line-title {
   text-decoration: underline;
   text-decoration-color: var(--np-accent);
-  text-underline-offset: 0.25em;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.12em;   /* (inside the one-line box, which clips what hangs lower) */
 }
 
 .np-line:focus-visible {
