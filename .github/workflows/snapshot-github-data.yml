@@ -34,8 +34,8 @@ concurrency:
 
 jobs:
   snapshot:
-    # Only ever runs for a branch (a manual run started from a tag is skipped).
-    if: github.ref_type == 'branch'
+    # A manual run started from a tag is skipped; everything else runs.
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -134,19 +134,23 @@ jobs:
           print("" if v is None else v)' "$1"; }
           site="$(get "$api/pages")"
           echo "build_type=$(printf '%s' "$site" | field build_type)" >> "$GITHUB_OUTPUT"
+          said="$(printf '%s' "$site" | field message)"
+          if [ -n "$said" ]; then echo "GitHub Pages API says: $said"; fi
           result="not seen"
           asked=0
           for i in 1 2 3 4 5 6 7 8 9 10; do
             latest="$(get "$api/pages/builds/latest")"
             commit="$(printf '%s' "$latest" | field commit)"
             status="$(printf '%s' "$latest" | field status)"
-            echo "Latest Pages build: commit ${commit:-unknown}, status ${status:-unknown}"
+            said="$(printf '%s' "$latest" | field message)"
+            echo "Latest Pages build: commit ${commit:-unknown}, status ${status:-unknown}${said:+ (API says: $said)}"
             if [ "$commit" = "$SHA" ]; then
               result="$status"
               if [ "$status" = "built" ] || [ "$status" = "errored" ]; then break; fi
             elif [ "$i" -ge 3 ] && [ "$asked" = "0" ]; then
               echo "No build for this commit yet; asking GitHub Pages for one."
-              get -X POST "$api/pages/builds" > /dev/null
+              code="$(get -X POST -o /dev/null -w '%{http_code}' "$api/pages/builds")"
+              echo "Build request answered with HTTP ${code:-nothing}."
               asked=1
             fi
             sleep 15

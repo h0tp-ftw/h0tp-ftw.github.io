@@ -160,15 +160,18 @@ def api(path):
 
 def paginate(path, max_pages=MAX_PAGES):
     """Collect every page of a REST list endpoint (100 per page)."""
-    items = []
+    items, previous = [], None
     for page in range(1, max_pages + 1):
         sep = "&" if "?" in path else "?"
         data = api(f"{path}{sep}per_page=100&page={page}")
         if not isinstance(data, list):
             raise GiveUp(f"{path}: expected a list, got {type(data).__name__}")
-        if not data:      # only an empty page ends the list (a short page may not be the last)
+        # Only an empty page ends the list (a short page may not be the last one).
+        # A page identical to the one before means the server ignored ?page=.
+        if not data or data == previous:
             break
         items.extend(data)
+        previous = data
     return items
 
 

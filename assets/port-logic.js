@@ -90,7 +90,8 @@ function readLiveCache(key, maxAge) {
         const field = key === 'following' ? 'login' : 'full_name';
         if (!saved.d.every(item => item && typeof item === 'object' && typeof item[field] === 'string')) return null;
         if (maxAge && Date.now() - saved.t > maxAge) return null;
-        return saved.d;
+        // Through the same trimming as on the way in, so numbers are numbers again.
+        return saved.d.map(key === 'following' ? slimUser : slimRepo);
     } catch (_) {
         return null;
     }
@@ -902,6 +903,7 @@ async function loadAllStars() {
                     starredFirstPageCache = null;
                     delete snapshotCache.starred;
                     loadAllStars();
+                    initializeSurprise();
                 }
             });
         } else {
