@@ -1119,7 +1119,8 @@ a.setup-chip:focus-visible::after {
 .chip-icon--dna { --chip-tint: var(--ctp-green); -webkit-mask-image: url("icons/skill-dna.svg?v=20261127a"); mask-image: url("icons/skill-dna.svg?v=20261127a"); }
 .chip-icon--shield { --chip-tint: var(--ctp-yellow); -webkit-mask-image: url("icons/skill-shield.svg?v=20261127a"); mask-image: url("icons/skill-shield.svg?v=20261127a"); }
 
-@media (max-width: 1023.98px) {
+/* Four columns need ~280px each before labels start wrapping. */
+@media (max-width: 1179.98px) {
   .setup-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
