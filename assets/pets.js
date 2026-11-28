@@ -1203,6 +1203,9 @@
     toggleBtn.setAttribute('aria-pressed', String(enabled));
     var val = toggleBtn.querySelector('.pets-toggle-val');
     val.textContent = !enabled ? 'asleep' : mqReduce.matches ? 'resting' : 'awake';
+    // the accessible name starts with the visible label (WCAG 2.5.3), then says what pressing does
+    toggleBtn.setAttribute('aria-label', '~/pets ' + val.textContent + ' — ' +
+      (enabled ? 'put Clawd and the cat to sleep' : 'wake Clawd and the cat'));
     toggleBtn.title = !enabled ? 'Wake Clawd and the cat'
       : mqReduce.matches ? 'Resting because your system asks for reduced motion' : 'Let Clawd and the cat sleep';
   }
@@ -1224,7 +1227,6 @@
     toggleBtn = doc.createElement('button');
     toggleBtn.type = 'button';
     toggleBtn.className = 'pets-toggle';
-    toggleBtn.setAttribute('aria-label', 'Pets (Clawd and the cat)');
     toggleBtn.innerHTML = '<span class="pets-toggle-dot" aria-hidden="true"></span><span>~/pets</span><span class="pets-toggle-val"></span>';
     toggleBtn.addEventListener('click', function () { set(!enabled); });
     // Where it lives: an explicit [data-pets-slot] if the page has one, else next to the

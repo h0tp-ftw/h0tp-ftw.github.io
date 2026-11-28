@@ -25,7 +25,7 @@
   let currentSprite = "idle";   // which sprite set is showing, exposed as window.oneko.state
   let anchored = false;         // perched on the page (scrolls with it) instead of chasing the pointer
   let running = false;
-  let holdFrames = 0;           // stay put for a moment after being petted
+  let holdUntil = 0;            // stay put for a moment after being petted
   let petCount = 0;
   let lastPet = 0;
   let enabled = true;
@@ -174,6 +174,8 @@
       }
       mousePosX = event.clientX;
       mousePosY = event.clientY;
+      // resting with nothing scheduled soon: only a pointer that got away needs a look
+      if (Math.hypot(nekoPosX - mousePosX, nekoPosY - mousePosY) >= 48) poke();
     };
 
     if (startAtUsername) {
@@ -199,6 +201,7 @@
               idleAnimation = null; // Wake up
               idleAnimationFrame = 0;
               document.addEventListener("mousemove", mouseHandler);
+              poke();
           }, 3000);
         };
         const heroDone = () => !root.classList.contains("motion") || root.classList.contains("m-hero-done");
@@ -238,7 +241,7 @@
       get anchored() { return anchored; },
       setEnabled: setEnabled,
       startle: function () {
-        if (idleAnimation === "sleeping" || idleAnimation === null) { idleAnimation = "startled"; idleAnimationFrame = 0; }
+        if (idleAnimation === "sleeping" || idleAnimation === null) { idleAnimation = "startled"; idleAnimationFrame = 0; poke(); }
       },
     };
     
@@ -258,10 +261,8 @@
       });
     }
     
-    if (enabled) {
-      running = true;
-      window.requestAnimationFrame(onAnimationFrame);
-    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) resume(); });
+    resume();
   }
 
   // Where the cat naps on the main page: curled up on the top edge of the hero terminal
@@ -323,14 +324,12 @@
       }, { rootMargin: "64px" });
       viewWatch.observe(nekoEl);
     }
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) resume(); });
   }
 
   function resume() {
     if (enabled && !running && nekoEl.isConnected) {
       running = true;
-      lastFrameTimestamp = undefined;
-      window.requestAnimationFrame(onAnimationFrame);
+      schedule(0);
     }
   }
 
@@ -351,12 +350,13 @@
     const t = Date.now();
     petCount = t - lastPet < 4000 ? petCount + 1 : 1;
     lastPet = t;
-    holdFrames = 14;
+    holdUntil = t + 1400;
     if (idleAnimation !== "sleeping") {
       // a few pets in a row and the cat curls up, content
       idleAnimation = petCount >= 3 ? "sleeping" : null;
       idleAnimationFrame = 0;
     }
+    poke();
     document.dispatchEvent(new CustomEvent("oneko:pet", { detail: { x: x, y: y, count: petCount } }));
   }
 
@@ -366,22 +366,50 @@
     if (on) resume();
   }
 
-  let lastFrameTimestamp;
+  // The cat is driven by one timer, not by a per-frame loop. frame() says when it next has
+  // something to do: 100 ms while it runs or fidgets, 400 ms while it sleeps (its sprite only
+  // changes that often), and only at its next fidget while it just sits. Nothing runs while the
+  // tab is hidden or a perched cat is off-screen; poke() wakes it early (pointer moved, petted).
+  let tickTimer = 0;
+  let nextTickAt = 0;
+  let fidgetDue = false;
 
-  function onAnimationFrame(timestamp) {
+  function schedule(ms) {
+    clearTimeout(tickTimer);
+    nextTickAt = performance.now() + ms;
+    tickTimer = setTimeout(tick, ms);
+  }
+
+  function tick() {
+    tickTimer = 0;
     // Stops execution if the neko element is removed from DOM
-    if (!nekoEl.isConnected || !enabled || (anchored && (!onScreen || document.hidden))) {
+    if (!nekoEl.isConnected || !enabled || document.hidden || (anchored && !onScreen)) {
       running = false;   // resume() starts it again
       return;
     }
-    if (!lastFrameTimestamp) {
-      lastFrameTimestamp = timestamp;
+    schedule(frame());
+  }
+
+  function poke() {
+    fidgetDue = false;
+    if (!running) resume();
+    else if (nextTickAt - performance.now() > 100) schedule(30);
+  }
+
+  // One step of sitting still; returns how long until the next one is needed.
+  function rest() {
+    const was = idleAnimation;
+    idle();
+    if (was !== null && idleAnimation === null) return 100;   // a fidget just ended: sit back down next tick
+    if (idleAnimation === "sleeping" && idleAnimationFrame > 8) {
+      idleAnimationFrame += 3;   // together with idle()'s own step: 4 frames per 400 ms
+      return 400;
     }
-    if (timestamp - lastFrameTimestamp > 100) {
-      lastFrameTimestamp = timestamp;
-      frame();
-    }
-    window.requestAnimationFrame(onAnimationFrame);
+    if (idleAnimation !== null || idleTime <= 10) return 100;
+    // Plain sitting: upstream rolls a 1-in-40 chance every 100 ms; draw that waiting time once.
+    const ticks = Math.ceil(Math.log(1 - Math.random()) / Math.log(39 / 40));
+    fidgetDue = true;
+    return Math.max(100, ticks * 100);
   }
 
   function setSprite(name, frame) {
@@ -399,9 +427,11 @@
     idleTime += 1;
 
     // every ~ 4 seconds
+    const due = fidgetDue;
+    fidgetDue = false;
     if (
       idleTime > 10 &&
-      Math.floor(Math.random() * 40) == 0 &&
+      (due || Math.floor(Math.random() * 40) == 0) &&
       idleAnimation == null
     ) {
       let avalibleIdleAnimations = ["sleeping", "scratchSelf"];
@@ -463,22 +493,19 @@
       // on its perch: no measuring here, just the idle animations
       nekoPosX = docX - scrollX0;
       nekoPosY = docY - scrollY0;
-      idle();
-      return;
+      return rest();
     }
-    if (holdFrames > 0) {
-      holdFrames -= 1;
-      idle();
-      return;
+    if (Date.now() < holdUntil) {
+      return Math.min(rest(), Math.max(100, holdUntil - Date.now()));
     }
     const diffX = nekoPosX - mousePosX;
     const diffY = nekoPosY - mousePosY;
     const distance = Math.sqrt(diffX ** 2 + diffY ** 2);
 
     if (distance < nekoSpeed || distance < 48) {
-      idle();
-      return;
+      return rest();
     }
+    fidgetDue = false;
 
     idleAnimation = null;
     idleAnimationFrame = 0;
@@ -488,7 +515,7 @@
       // count down after being alerted before moving
       idleTime = Math.min(idleTime, 7);
       idleTime -= 1;
-      return;
+      return 100;
     }
 
     let direction;
@@ -518,6 +545,7 @@
         window.triggerClawdJump();
       }
     }
+    return 100;
   }
 
   init();
