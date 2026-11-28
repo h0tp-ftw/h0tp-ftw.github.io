@@ -15,6 +15,7 @@
      Pets.clawd.state        -> 'idle' | 'sleep' | 'patrol' | ...
      Pets.clawd.do(name)     -> 'sleep' 'wake' 'jump' 'celebrate'
                                 'error' 'think' 'patrol'
+                                (true | 'queued' | false)
      document 'pets:change'  -> CustomEvent, detail.enabled
    ============================================================ */
 (function () {
@@ -156,7 +157,7 @@
     lastActivity: 0, sleepAfter: 0, lastJump: -1e9, lastCelebrate: -1e9,
     nextPatrol: 0, nextQuip: 0, quipsLeft: 6, nextThink: 0,
     typingUntil: 0, zAt: 0, zN: 0, catNapSince: 0, petNote: false,
-    patrol: null, lookAt: -1e9, lookX: 0, lookY: 0, screen: null, partyHold: false
+    patrol: null, lookAt: -1e9, lookX: 0, lookY: 0, screen: null, partyHold: false, queued: null
   };
   var L = null;                 // layout (sizes in css + device px)
   var sheet = null, sheetCtx = null, cache = {}, cellCache = {};
@@ -754,6 +755,10 @@
         if (C.hover && C.home) return hoverJump();
         if (t < C.typingUntil && C.home && !C.screen) return startTyping();
         if (t - C.since < 400) return;
+        if (C.queued) {                              // something asked for while he was busy
+          var q = C.queued; C.queued = null;
+          if (t < q.until && act(q.what)) return;
+        }
         var near = catNear(150);
         if (near && near.cat.state === 'sleeping') { if (!C.catNapSince) C.catNapSince = t; } else C.catNapSince = 0;
         if (t - C.lastActivity > C.sleepAfter || (C.catNapSince && t - C.catNapSince > 5000 && t - C.lastJump > 8000 && t - C.lastActivity > 6000)) return drowse();
@@ -1187,21 +1192,33 @@
         draw();
         return true;
       },
+      // Returns true when it started, 'queued' when he is busy (typing, mid-reaction, on patrol):
+      // the request then runs the next time he is idle, if that is within ~8 s (latest wins).
       do: function (what) {
         if (!C.ready || !lively()) return false;
-        switch (what) {
-          case 'sleep': if (C.home && C.state === 'idle') { drowse(); return true; } return false;
-          case 'wake': if (C.state === 'sleep' || C.state === 'drowsy') { wake(); return true; } return false;
-          case 'jump': startle(true); return true;
-          case 'celebrate': return celebrate();
-          case 'error': return fail();
-          case 'think': return think();
-          case 'patrol': return C.state === 'idle' ? patrol() : false;
+        var done = act(what);
+        if (done) { C.queued = null; return done; }
+        if (C.state !== 'idle' && /^(sleep|celebrate|error|think|patrol)$/.test(what)) {
+          C.queued = { what: what, until: now() + 8000 };
+          return 'queued';
         }
         return false;
       }
     }
   };
+
+  function act(what) {
+    switch (what) {
+      case 'sleep': if (C.home && C.state === 'idle') { drowse(); return true; } return false;
+      case 'wake': if (C.state === 'sleep' || C.state === 'drowsy') { wake(); return true; } return false;
+      case 'jump': startle(true); return true;
+      case 'celebrate': return celebrate();
+      case 'error': return fail();
+      case 'think': return think();
+      case 'patrol': return C.state === 'idle' ? patrol() : false;
+    }
+    return false;
+  }
 
   function boot() {
     buildToggle();
