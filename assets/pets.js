@@ -160,9 +160,9 @@
     patrol: null, lookAt: -1e9, lookX: 0, lookY: 0, screen: null, partyHold: false, queued: null
   };
   var L = null;                 // layout (sizes in css + device px)
-  var sheet = null, sheetCtx = null, cache = {}, cellCache = {};
+  var rows = null, cellCtx = null, cache = {};     // rows[r] = { src, y }: where sheet row r can be copied from
   var stage, canvas, ctx, fx, bubble = null, bubbleTimers = [];
-  var raf = 0, dirty = true, lastDecide = 0, snapTick = 0;
+  var raf = 0, dirty = true, lastDecide = 0, snapTick = 0, snapCalm = 0;   // snapCalm: checks in a row that found nothing to fix
   var pointer = { x: -1e4, y: -1e4, t: -1e9 };
   var night = (function () { var h = new Date().getHours(); return h < 6; })();
 
@@ -171,9 +171,11 @@
   // One cell of the sheet as ImageData. For the idle row the eyes are painted out:
   // they are redrawn as exact rectangles so both are always the same size.
   function cellData(a, col) {
-    var key = a.row + ':' + col;
-    if (cellCache[key]) return cellCache[key];
-    var d = sheetCtx.getImageData(col * CELL_W, a.row * CELL_H, CELL_W, CELL_H);
+    // only this one cell is ever copied out of the (already decoded) sheet
+    cellCtx.clearRect(0, 0, CELL_W, CELL_H);
+    var from = rows[a.row];
+    cellCtx.drawImage(from.src, col * CELL_W, from.y, CELL_W, CELL_H, 0, 0, CELL_W, CELL_H);
+    var d = cellCtx.getImageData(0, 0, CELL_W, CELL_H);
     if (a.eyes) {
       var p = d.data;
       var tops = a.eyes.tops, y0 = Math.floor(Math.min.apply(null, tops) + a.eyes.dy - a.eyes.h / 2 - 4),
@@ -186,7 +188,7 @@
         }
       }
     }
-    return (cellCache[key] = d);
+    return d;
   }
 
   // for destination index i in [n0, n1): which source samples (and weights) fall under it
@@ -326,11 +328,13 @@
     if (t && t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)') { snapSeen = ''; return; }
     var r = canvas.getBoundingClientRect();
     var seen = r.left + ',' + (r.top + win.scrollY) + ',' + r.width;
-    if (seen !== snapSeen) { snapSeen = seen; return; }      // still settling: look again next time
+    if (seen !== snapSeen) { snapSeen = seen; snapCalm = 0; return; }      // still settling: look again next time
     if (Math.abs(r.width - L.pw / L.dpr) > 0.05) return;      // an ancestor is scaling us: leave it
     var fxp = r.left * L.dpr, fyp = r.top * L.dpr;
     var ex = (fxp - Math.round(fxp)) / L.dpr, ey = (fyp - Math.round(fyp)) / L.dpr;
+    snapCalm++;
     if (Math.abs(ex) > 0.01 || Math.abs(ey) > 0.01) {
+      snapCalm = 0;
       L.nudgeX -= ex; L.nudgeY -= ey;
       place();
       snapSeen = '';
@@ -867,7 +871,7 @@
       if (Math.hypot(pointer.x - pc.x, pointer.y - pc.y) < 70) spook();
     }
 
-    if (t - lastDecide > 200) { lastDecide = t; decide(t); if (++snapTick % 2 === 0) snap(); }
+    if (t - lastDecide > 200) { lastDecide = t; decide(t); if (++snapTick % (snapCalm > 3 ? 15 : 2) === 0) snap(); }
     if (dirty) draw();
   }
 
@@ -1012,21 +1016,90 @@
     }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
+  // Nothing here is on the page's critical path: the GIF mascot is already showing. Wait for the
+  // page to load and the hero entrance to finish, then for an idle moment; decode the sheet off
+  // the main thread; resample frames one at a time (first use, or idle time).
+  function whenCalm(fn) {
+    var fired = false;
+    var go = function () {
+      if (fired) return;
+      fired = true;
+      if (win.requestIdleCallback) win.requestIdleCallback(fn, { timeout: 1500 }); else setTimeout(fn, 200);
+    };
+    var settled = function () { return !root.classList.contains('motion') || root.classList.contains('m-hero-done'); };
+    var start = function () {
+      if (settled() || !win.MutationObserver) return go();
+      var mo = new MutationObserver(function () { if (settled()) { mo.disconnect(); go(); } });
+      mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+      setTimeout(function () { mo.disconnect(); go(); }, 4500);
+    };
+    if (doc.readyState === 'complete') start(); else win.addEventListener('load', start, { once: true });
+  }
+
   function initClawd() {
     if (!link || !img || !doc.createElement('canvas').getContext) return;
-    sheet = new Image();
-    sheet.decoding = 'async';
-    sheet.onload = function () {
+    whenCalm(loadSheet);
+  }
+
+  function loadSheet() {
+    var url = base + 'clawd-sprite.webp?v=' + VERSION;
+    var ROWS = 9;
+    var use = function (list) {
       try {
-        var sc = doc.createElement('canvas');
-        sc.width = sheet.naturalWidth; sc.height = sheet.naturalHeight;
-        sheetCtx = sc.getContext('2d', { willReadFrequently: true });
-        sheetCtx.drawImage(sheet, 0, 0);
-        sheetCtx.getImageData(0, 0, 1, 1);            // throws if the sheet is not readable
+        var cc = doc.createElement('canvas');
+        cc.width = CELL_W; cc.height = CELL_H;
+        cellCtx = cc.getContext('2d', { willReadFrequently: true });
+        rows = list;
+        cellCtx.drawImage(rows[0].src, 0, rows[0].y, 1, 1, 0, 0, 1, 1);
+        cellCtx.getImageData(0, 0, 1, 1);             // throws if the sheet is not readable
         mount();
       } catch (e) { /* keep the GIF mascot */ }
     };
-    sheet.src = base + 'clawd-sprite.webp?v=' + VERSION;
+    var viaImg = function () {                        // older browsers: one decoded <img>, rows by offset
+      var im = new Image();
+      im.decoding = 'async';
+      im.onload = function () {
+        var ready = function () {
+          var list = [];
+          for (var r = 0; r < ROWS; r++) list.push({ src: im, y: r * CELL_H });
+          use(list);
+        };
+        if (im.decode) im.decode().then(ready, ready); else ready();
+      };
+      im.src = url;
+    };
+    if (!(win.createImageBitmap && win.fetch)) return viaImg();
+    // Decode off the main thread, one sheet row at a time, so no later draw ever has to touch
+    // (or upload) the whole 1536 x 1872 image at once.
+    win.fetch(url).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (blob) {
+      var list = [];
+      var next = function (r) {
+        if (r === ROWS) return list;
+        return win.createImageBitmap(blob, 0, r * CELL_H, CELL_W * 8, CELL_H).then(function (bmp) {
+          list.push({ src: bmp, y: 0 });
+          return next(r + 1);
+        });
+      };
+      return next(0);
+    }).then(use, viaImg);
+  }
+
+  // A little later, in idle time and one frame per callback, build the frames he is most likely
+  // to need next (breathing, the hover jump, falling asleep). Every other frame is built the
+  // first time it is shown (a few ms).
+  function prewarm() {
+    if (!win.requestIdleCallback) return;
+    var stamp = L, list = [];
+    ['idle', 'alert', 'sleep'].forEach(function (n) {
+      for (var f = 0; f < ANIMS[n].n; f++) list.push([ANIMS[n], f]);
+    });
+    var next = function () {
+      if (L !== stamp || !list.length) return;        // resized: relayout starts a new pass
+      var it = list.shift();
+      if (!cache[it[0].name + ':' + it[1]]) frameCanvas(it[0], it[1]);
+      if (list.length) win.requestIdleCallback(next, { timeout: 5000 });
+    };
+    setTimeout(function () { win.requestIdleCallback(next, { timeout: 5000 }); }, 2500);
   }
 
   function mount() {
@@ -1080,9 +1153,11 @@
     var relayout = function () {
       if (!C.home) snapHome();
       if (L) { L.nudgeX = 0; L.nudgeY = 0; place(); }
+      var before = L;
       layout();
       if (!lively()) rest(); else draw();
       settle();
+      if (L !== before) prewarm();
     };
     var rz = 0;
     win.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(relayout, 120); });
@@ -1093,6 +1168,7 @@
     watchTerminal();
     watchTheme();
     kick();
+    prewarm();
   }
 
   /* ------------------------------------------------------------

@@ -31,6 +31,12 @@
   let enabled = true;
   try { enabled = window.localStorage.getItem("pets") !== "off"; } catch (e) {}
   const noHover = window.matchMedia("(hover: none)").matches;
+  let docX = 0, docY = 0;           // the perch, in page coordinates
+  let scrollX0 = 0, scrollY0 = 0;   // last known scroll position (kept by a passive listener)
+  let onScreen = true;
+  let perchWatch = null, viewWatch = null;
+  let viewW = window.innerWidth, viewH = window.innerHeight;
+  window.addEventListener("resize", () => { viewW = window.innerWidth; viewH = window.innerHeight; });
 
   const nekoSpeed = 10;
   const spriteSets = {
@@ -123,9 +129,9 @@
     if (usernameEl) {
         // ALWAYS start intro on main page (if username element exists)
         startAtUsername = true;
-        const spot = perch();
-        nekoPosX = spot.x;
-        nekoPosY = spot.y;
+        // placed (and measured) later, once the hero has settled: see reveal()
+        nekoPosX = -64;
+        nekoPosY = -64;
 
         mousePosX = nekoPosX;
         mousePosY = nekoPosY;
@@ -174,38 +180,36 @@
         idleAnimation = "sleeping";
         idleAnimationFrame = 0;
         // Until the pointer first moves, the cat belongs to the page (it scrolls with the hero)
-        anchor();
-
-        // Delay mouse tracking for 3 seconds
-        setTimeout(() => {
-            idleAnimation = null; // Wake up
-            idleAnimationFrame = 0;
-            document.addEventListener("mousemove", mouseHandler);
-        }, 3000);
-        window.addEventListener("resize", () => { if (anchored) reperch(); });
-        // The hero animates in (and fonts may still be loading): stay out of sight until the
-        // perch has stopped moving, then fade in on it.
+        anchored = true;
+        nekoEl.style.position = "absolute";
+        // The hero animates in (and fonts may still be loading): stay out of sight until that is
+        // over, then measure the perch once and fade in on it.
         nekoEl.style.opacity = "0";
-        const born = performance.now();
-        let lastSpot = "";
-        let steady = 0;
-        const settle = setInterval(() => {
-          let ready = !anchored || performance.now() - born > 4500;
-          if (!ready) {
-            reperch();
-            const term = document.getElementById("terminal-window");
-            const shown = !term || Number(getComputedStyle(term).opacity) > 0.95;
-            const spot = Math.round(nekoPosX) + "," + Math.round(nekoPosY + window.scrollY);
-            steady = shown && spot === lastSpot ? steady + 1 : 0;
-            lastSpot = spot;
-            ready = steady >= 2;
-          }
-          if (ready) {
-            clearInterval(settle);
-            nekoEl.style.transition = "opacity 0.35s ease";
-            nekoEl.style.opacity = "1";
-          }
-        }, 120);
+        const root = document.documentElement;
+        let shown = false;
+        const reveal = () => {
+          if (shown) return;
+          shown = true;
+          if (anchored) reperch();
+          nekoEl.style.transition = "opacity 0.35s ease";
+          nekoEl.style.opacity = "1";
+          // Delay mouse tracking for 3 seconds
+          setTimeout(() => {
+              idleAnimation = null; // Wake up
+              idleAnimationFrame = 0;
+              document.addEventListener("mousemove", mouseHandler);
+          }, 3000);
+        };
+        const heroDone = () => !root.classList.contains("motion") || root.classList.contains("m-hero-done");
+        const afterLoad = () => {
+          if (heroDone() || !window.MutationObserver) { setTimeout(reveal, 250); return; }
+          const mo = new MutationObserver(() => { if (heroDone()) { mo.disconnect(); setTimeout(reveal, 60); } });
+          mo.observe(root, { attributes: true, attributeFilter: ["class"] });
+          setTimeout(() => { mo.disconnect(); reveal(); }, 4500);
+        };
+        if (document.readyState === "complete") afterLoad();
+        else window.addEventListener("load", afterLoad, { once: true });
+        watchPerch();
         window.addEventListener("load", () => { if (anchored) reperch(); });
     } else {
         document.addEventListener("mousemove", mouseHandler);
@@ -227,8 +231,9 @@
       el: nekoEl,
       get state() { return currentSprite; },
       get visible() { return enabled && nekoEl.isConnected; },
-      get x() { return nekoEl.getBoundingClientRect().left + 16; },
-      get y() { return nekoEl.getBoundingClientRect().top + 16; },
+      // viewport coordinates of the cat's centre, from bookkeeping (no layout read)
+      get x() { return anchored ? docX - scrollX0 : nekoPosX; },
+      get y() { return anchored ? docY - scrollY0 : nekoPosY; },
       get anchored() { return anchored; },
       setEnabled: setEnabled,
       startle: function () {
@@ -273,27 +278,67 @@
     return { x: rect.right - 40, y: rect.bottom - 65 };
   }
 
-  function anchor() {
-    anchored = true;
-    nekoEl.style.position = "absolute";
-    reperch();
-  }
-
+  // The one place the perch is measured. It is only called when something says the layout may
+  // have changed (see watchPerch), never from the animation tick.
   function reperch() {
     const spot = perch();
+    scrollX0 = window.scrollX;
+    scrollY0 = window.scrollY;
+    docX = spot.x + scrollX0;
+    docY = spot.y + scrollY0;
     nekoPosX = spot.x;
     nekoPosY = spot.y;
     mousePosX = nekoPosX;
     mousePosY = nekoPosY;
-    const left = `${Math.round(nekoPosX + window.scrollX) - 16}px`;
-    const top = `${Math.round(nekoPosY + window.scrollY) - 16}px`;
+    const left = `${Math.round(docX) - 16}px`;
+    const top = `${Math.round(docY) - 16}px`;
     if (nekoEl.style.left !== left) nekoEl.style.left = left;
     if (nekoEl.style.top !== top) nekoEl.style.top = top;
+  }
+
+  // While perched the cat is positioned in page coordinates, so scrolling costs nothing. Its
+  // spot is re-measured only when the terminal or the page changes size (after layout, inside
+  // the observer, so nothing is forced), and the tick stops altogether while it is off-screen.
+  function watchPerch() {
+    let queued = false;
+    const later = () => {
+      if (queued || !anchored) return;
+      queued = true;
+      window.requestAnimationFrame(() => { queued = false; if (anchored) reperch(); });
+    };
+    if (window.ResizeObserver) {
+      perchWatch = new ResizeObserver(later);
+      const term = document.getElementById("terminal-window");
+      if (term) perchWatch.observe(term);
+      perchWatch.observe(document.body);
+    }
+    window.addEventListener("resize", later);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+    window.addEventListener("scroll", () => { scrollX0 = window.scrollX; scrollY0 = window.scrollY; }, { passive: true });
+    if (window.IntersectionObserver) {
+      viewWatch = new IntersectionObserver((entries) => {
+        onScreen = entries[entries.length - 1].isIntersecting;
+        if (onScreen) resume();
+      }, { rootMargin: "64px" });
+      viewWatch.observe(nekoEl);
+    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) resume(); });
+  }
+
+  function resume() {
+    if (enabled && !running && nekoEl.isConnected) {
+      running = true;
+      lastFrameTimestamp = undefined;
+      window.requestAnimationFrame(onAnimationFrame);
+    }
   }
 
   function unanchor() {
     const r = nekoEl.getBoundingClientRect();
     anchored = false;
+    if (perchWatch) { perchWatch.disconnect(); perchWatch = null; }
+    if (viewWatch) { viewWatch.disconnect(); viewWatch = null; }
+    onScreen = true;
     nekoPosX = r.left + 16;
     nekoPosY = r.top + 16;
     nekoEl.style.position = "fixed";
@@ -317,19 +362,15 @@
   function setEnabled(on) {
     enabled = on;
     nekoEl.style.display = on ? "" : "none";
-    if (on && !running && nekoEl.isConnected) {
-      running = true;
-      lastFrameTimestamp = undefined;
-      window.requestAnimationFrame(onAnimationFrame);
-    }
+    if (on) resume();
   }
 
   let lastFrameTimestamp;
 
   function onAnimationFrame(timestamp) {
     // Stops execution if the neko element is removed from DOM
-    if (!nekoEl.isConnected || !enabled) {
-      running = false;
+    if (!nekoEl.isConnected || !enabled || (anchored && (!onScreen || document.hidden))) {
+      running = false;   // resume() starts it again
       return;
     }
     if (!lastFrameTimestamp) {
@@ -369,10 +410,10 @@
       if (nekoPosY < 32) {
         avalibleIdleAnimations.push("scratchWallN");
       }
-      if (nekoPosX > window.innerWidth - 32) {
+      if (nekoPosX > viewW - 32) {
         avalibleIdleAnimations.push("scratchWallE");
       }
-      if (nekoPosY > window.innerHeight - 32) {
+      if (nekoPosY > viewH - 32) {
         avalibleIdleAnimations.push("scratchWallS");
       }
       idleAnimation =
@@ -418,10 +459,9 @@
   function frame() {
     frameCount += 1;
     if (anchored) {
-      // on its perch: follow it (the page scrolls, the terminal can move or resize) and just idle
-      if (document.visibilityState === "hidden") return;
-      reperch();
-      if (nekoPosY < -64 || nekoPosY > window.innerHeight + 64) return;
+      // on its perch: no measuring here, just the idle animations
+      nekoPosX = docX - scrollX0;
+      nekoPosY = docY - scrollY0;
       idle();
       return;
     }
@@ -460,8 +500,8 @@
     nekoPosX -= (diffX / distance) * nekoSpeed;
     nekoPosY -= (diffY / distance) * nekoSpeed;
 
-    nekoPosX = Math.min(Math.max(16, nekoPosX), window.innerWidth - 16);
-    nekoPosY = Math.min(Math.max(16, nekoPosY), window.innerHeight - 16);
+    nekoPosX = Math.min(Math.max(16, nekoPosX), viewW - 16);
+    nekoPosY = Math.min(Math.max(16, nekoPosY), viewH - 16);
 
     nekoEl.style.left = `${nekoPosX - 16}px`;
     nekoEl.style.top = `${nekoPosY - 16}px`;
