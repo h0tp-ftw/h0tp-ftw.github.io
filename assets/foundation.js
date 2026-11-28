@@ -39,11 +39,20 @@
     // html.is-top / html.is-scrolled: the scroll cue fades once the page has moved,
     // the theme switcher folds down to one icon, and on small screens the dock
     // waits until the first screen has been left.
+    // html.is-scrolling-down: on small screens the top-right controls slide away
+    // while reading downwards and return on the first scroll up (they would
+    // otherwise sit on top of the content).
     let ticking = false;
+    let lastY = window.scrollY;
     function markScrolled() {
-        const scrolled = window.scrollY > 48;
+        const y = window.scrollY;
+        const scrolled = y > 48;
         root.classList.toggle('is-scrolled', scrolled);
         root.classList.toggle('is-top', !scrolled);
+        if (Math.abs(y - lastY) > 8) {
+            root.classList.toggle('is-scrolling-down', y > lastY && y > 160);
+            lastY = y;
+        }
         ticking = false;
     }
     window.addEventListener('scroll', function () {

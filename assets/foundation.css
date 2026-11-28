@@ -27,6 +27,11 @@
   --hairline: color-mix(in srgb, var(--ctp-text) 10%, transparent);
   --hairline-strong: color-mix(in srgb, var(--ctp-text) 18%, transparent);
   --surface-quiet: color-mix(in srgb, var(--ctp-mantle) 62%, transparent);
+  /* Raised card surface — the same recipe as the showcase cards (--sc-surface), so the
+     setup sheet and the project/people cards read as one family. */
+  --surface-card: color-mix(in srgb, var(--ctp-surface0) 34%, var(--ctp-base));
+  --sheen: color-mix(in srgb, var(--ctp-text) 5%, transparent);
+  --radius-card: 18px;
   --surface-float: color-mix(in srgb, var(--ctp-mantle) 82%, transparent);
   --tint: color-mix(in srgb, var(--ctp-text) 7%, transparent);
   --accent-tint: color-mix(in srgb, var(--accent) 15%, transparent);
@@ -46,6 +51,8 @@
 :root[data-theme="latte"] {
   /* Latte's blue is a touch light for small text on the cream base; deepen it to pass AA. */
   --accent-text: color-mix(in srgb, var(--accent) 78%, var(--ctp-text));
+  --surface-card: color-mix(in srgb, var(--ctp-base) 30%, white);
+  --sheen: color-mix(in srgb, white 70%, transparent);
   --shade: color-mix(in srgb, var(--ctp-text) 22%, transparent);
   --shadow-float: 0 1px 2px color-mix(in srgb, var(--ctp-text) 10%, transparent), 0 12px 32px -14px var(--shade);
   --shadow-lift: 0 1px 0 color-mix(in srgb, var(--ctp-base) 80%, transparent) inset, 0 40px 80px -36px var(--shade), 0 16px 32px -22px var(--shade);
@@ -106,6 +113,13 @@ a:focus-visible,
 .terminal-cli-input:focus-visible,
 main:focus-visible {
   outline: none;
+}
+
+/* Reading progress: a quiet 2px line rather than a glowing bar. */
+.scroll-progress {
+  height: 2px;
+  background: linear-gradient(90deg, var(--ctp-mauve), var(--ctp-blue));
+  box-shadow: none;
 }
 
 /* Skip link — first tab stop on the page */
@@ -317,7 +331,8 @@ main:focus-visible {
 }
 
 .hero-role {
-  color: var(--ctp-subtext0);
+  /* one step brighter than other captions: it sits on the animated backdrop */
+  color: var(--ctp-subtext1);
 }
 
 /* "Hi, I'm" / "h0tp + Clawd" on two lines: the pseudo-element is a full-width
@@ -474,7 +489,7 @@ main:focus-visible {
   max-width: 40rem;
   margin: clamp(2rem, 5vh, 2.75rem) 0 0;
   border: 1px solid var(--hairline-strong);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--ctp-mantle) 94%, transparent);
   box-shadow: var(--shadow-lift);
   text-align: left;
@@ -932,6 +947,24 @@ main:focus-visible {
     min-width: var(--cluster-h);
   }
 
+  /* Over content the controls need a solid backing (no blur on phones) … */
+  .top-nav-container > .cmdk-trigger,
+  .theme-switcher {
+    background: color-mix(in srgb, var(--ctp-mantle) 94%, transparent);
+    border-color: var(--hairline-strong);
+  }
+
+  /* … and they step out of the way while reading down, returning on the first scroll up. */
+  .top-nav-container {
+    transition: transform 320ms var(--ease-out), opacity 200ms ease;
+  }
+
+  .is-scrolling-down .top-nav-container:not(:focus-within) {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-150%);
+  }
+
   .theme-btn {
     padding: 0 0.6875rem;
   }
@@ -950,16 +983,18 @@ main:focus-visible {
   gap: 1px;
   overflow: hidden;
   border: 1px solid var(--hairline);
-  border-radius: 20px;
-  background: var(--hairline);
-  box-shadow: var(--shadow-float);
+  border-radius: var(--radius-card);
+  /* The gap colour is the hairline laid over the card surface, so the dividers stay
+     crisp on any backdrop (the page background is animated). */
+  background: linear-gradient(var(--hairline), var(--hairline)), var(--surface-card);
+  box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-float);
 }
 
 .setup-panel,
 .setup-panel:hover {
   border: 0;
   border-radius: 0;
-  background: color-mix(in srgb, var(--ctp-mantle) 55%, var(--ctp-base));
+  background: var(--surface-card);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
