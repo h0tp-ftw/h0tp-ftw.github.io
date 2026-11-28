@@ -105,6 +105,7 @@ class FakeGitHub:
         self.always = {}        # path prefix -> fault applied to every request
         self.page_cap = None    # serve at most this many items per page, whatever per_page says
         self.lower_headers = False
+        self.ignore_page = False  # always answer with page 1
         self.hits = []
 
     def fault_for(self, path):
@@ -152,6 +153,8 @@ def make_handler(gh):
             page, per = int(q.get("page", ["1"])[0]), int(q.get("per_page", ["30"])[0])
             if gh.page_cap:
                 per = min(per, gh.page_cap)
+            if gh.ignore_page:
+                page = 1
             lists = {"/users/me/repos": gh.repos, "/users/me/starred": gh.starred, "/users/me/following": gh.following}
             if u.path in lists:
                 return self.send(200, lists[u.path][(page - 1) * per: page * per])
@@ -243,6 +246,14 @@ class SnapshotRunTest(unittest.TestCase):
         self.assertEqual(snapshot.main(), 0)
         self.assertEqual(len(self.load("starred")), 250)
         self.assertEqual(len(self.load("following")), 130)
+
+    def test_server_that_ignores_the_page_number(self):
+        self.gh.ignore_page = True
+        self.gh.starred = [repo(i) for i in range(40)]
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("starred")), 40)
+        self.assertEqual(len(self.load("repos")), 3)
+        self.assertLess(len(self.gh.hits), 160)                  # no hundred-page loops
 
     def test_unchanged_data_is_not_rewritten(self):
         self.assertEqual(snapshot.main(), 0)
