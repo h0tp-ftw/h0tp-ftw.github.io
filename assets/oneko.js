@@ -123,7 +123,8 @@
     // Check local storage
     let storedNeko = null;
     if (persistPosition) {
-       storedNeko = JSON.parse(window.localStorage.getItem("oneko"));
+       // storage can be blocked (privacy settings) or hold junk: the cat simply starts fresh
+       try { storedNeko = JSON.parse(window.localStorage.getItem("oneko")); } catch (e) { storedNeko = null; }
     }
 
     if (usernameEl) {
@@ -243,7 +244,7 @@
     
     if (persistPosition) {
       window.addEventListener("beforeunload", function (event) {
-        window.localStorage.setItem("oneko", JSON.stringify({
+        try { window.localStorage.setItem("oneko", JSON.stringify({
           nekoPosX: nekoPosX,
           nekoPosY: nekoPosY,
           mousePosX: mousePosX,
@@ -253,7 +254,7 @@
           idleAnimation: idleAnimation,
           idleAnimationFrame: idleAnimationFrame,
           bgPos: nekoEl.style.backgroundPosition
-        }));
+        })); } catch (e) { /* storage blocked: nothing to remember */ }
       });
     }
     
