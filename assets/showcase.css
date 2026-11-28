@@ -1185,6 +1185,82 @@ a.sc-person:focus-visible {
   color: var(--ctp-subtext0);
 }
 
+/* empty / error panels from port-logic's renderState(), dressed by showcase.js */
+.sc-bento > .state-panel,
+.sc-stars-grid > .state-panel {
+  grid-column: 1 / -1;
+}
+
+/* nothing to search: the explorer's toolbar steps aside for the empty panel */
+.all-stars-inline:has(#stars-grid > .state-panel) .filter-controls,
+.all-stars-inline:has(#stars-grid > .state-panel) .load-more-btn {
+  display: none;
+}
+
+.loading-state.state-panel.sc-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 2rem;
+  border: 1px dashed var(--sc-line-strong);
+  border-radius: 18px;
+  font-family: var(--font-mono);
+  text-align: left;
+}
+
+.sc-state .state-icon {
+  display: none;
+}
+
+.sc-state .sc-empty-cmd {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.sc-state .state-title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 400;
+  color: var(--ctp-subtext1);
+}
+
+.sc-state .state-title::before {
+  content: "ls: ";
+  color: var(--ctp-overlay1);
+}
+
+.sc-state .state-detail {
+  max-width: none;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ctp-subtext0);
+}
+
+.sc-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 0.9rem;
+}
+
+.sc-state .state-retry.sc-btn {
+  margin: 0;
+}
+
+a.sc-btn {
+  text-decoration: none;
+}
+
+a.sc-btn::after {
+  content: none !important;
+}
+
+a.sc-btn .sc-arrow {
+  color: var(--ctp-overlay1);
+}
+
 /* ============================================
    COOL PEOPLE — roster
    ============================================ */

@@ -423,6 +423,44 @@
         }
     }
 
+    // ---------- empty / error states ----------
+    // port-logic's renderState() drops a generic panel into a grid when data is
+    // missing. Inside our grids it is dressed as a terminal listing with a way out.
+
+    var STATE_KINDS = {
+        'featured-projects-grid': { path: '~/projects', tab: 'repositories' },
+        'surprise-cards-grid': { path: '~/stars', tab: 'stars' },
+        'stars-grid': { path: '~/stars', tab: 'stars' },
+        'people-grid': { path: '~/people', tab: 'following' }
+    };
+
+    function dressState(grid, kind) {
+        var panel = grid.querySelector(':scope > .state-panel:not(.sc-state)');
+        if (!panel) return;
+        var user = typeof GITHUB_USERNAME !== 'undefined' ? GITHUB_USERNAME : 'h0tp-ftw';
+        panel.classList.add('sc-state');
+        panel.insertBefore(el('p', 'sc-empty-cmd', '$ ls ' + esc(kind.path)), panel.firstChild);
+        var actions = el('div', 'sc-state-actions');
+        var retry = panel.querySelector('.state-retry');
+        if (retry) { retry.classList.add('sc-btn', 'sc-btn--small'); actions.appendChild(retry); }
+        var link = el('a', 'sc-btn sc-btn--small', 'browse on github' + ICON.arrow);
+        link.href = 'https://github.com/' + encodeURIComponent(user) + '?tab=' + kind.tab;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        actions.appendChild(link);
+        panel.appendChild(actions);
+    }
+
+    function watchStates() {
+        Object.keys(STATE_KINDS).forEach(function (id) {
+            var grid = doc.getElementById(id);
+            if (!grid) return;
+            var run = function () { try { dressState(grid, STATE_KINDS[id]); } catch (err) { /* cosmetic only */ } };
+            run();
+            if ('MutationObserver' in window) new MutationObserver(run).observe(grid, { childList: true });
+        });
+    }
+
     // ============================================
     // MY PROJECTS — bento
     // ============================================
@@ -1127,4 +1165,5 @@
     };
 
     try { installSkeletons(); } catch (err) { console.warn('[showcase] skeletons skipped:', err); }
+    try { watchStates(); } catch (err) { console.warn('[showcase] state panels left as-is:', err); }
 })();
