@@ -304,7 +304,7 @@
 
     function countUp(node) {
         var target = Number(node.getAttribute('data-count')) || 0;
-        if (mqReduce.matches || target < 2) return;
+        if (mqReduce.matches || target < 2 || doc.hidden) return;   // the markup already holds the real number
         var duration = Math.min(850, 450 + target * 5), start = 0;
         node.textContent = '0';
         function frame(now) {
