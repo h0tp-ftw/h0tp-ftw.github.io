@@ -867,6 +867,11 @@ a:focus-visible,
   stroke: currentColor;
 }
 
+/* Latte: the 12px flavour name on its blue tint needs a deeper blue to reach 4.5:1. */
+:root[data-theme="latte"] .theme-btn.active {
+  color: color-mix(in srgb, var(--accent) 40%, var(--ctp-text));
+}
+
 /* The current flavour spells its name out; the others stay icons. */
 .theme-btn-label {
   display: inline-block;

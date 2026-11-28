@@ -161,6 +161,8 @@ code {
 .flavour:hover { color: var(--ctp-text); background: color-mix(in srgb, var(--ctp-text) 8%, transparent); }
 .flavour:active { transform: scale(0.92); }
 .flavour[aria-checked="true"] { color: var(--accent-text); background: var(--accent-soft); }
+/* Latte: the 12px flavour name on its blue tint needs a deeper blue to reach 4.5:1. */
+:root[data-theme="latte"] .flavour[aria-checked="true"] { color: color-mix(in srgb, var(--accent) 40%, var(--ctp-text)); }
 /* Without JS the switcher can't work, so it stays out of the way. */
 html:not(.js) .flavours { display: none; }
 

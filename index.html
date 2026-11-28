@@ -82,9 +82,11 @@
   <link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261127a" />
   <link rel="stylesheet" href="assets/styles.css?v=20261127a" />
-  <link rel="stylesheet" href="assets/fonts/devicon-subset.css?v=20261127a" />
+  <!-- Language-icon font for the classic card fallback only: loaded without blocking first paint. -->
+  <link rel="stylesheet" href="assets/fonts/devicon-subset.css?v=20261127a" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="assets/foundation.css?v=20261127a" />
   <noscript>
+    <link rel="stylesheet" href="assets/fonts/devicon-subset.css?v=20261127a" />
     <style>
       /* Scroll reveals are added by JS; without it, show everything. */
       .fade-in-up, .fade-in-left, .fade-in-right { opacity: 1 !important; transform: none !important; }

@@ -136,9 +136,21 @@
     .term-body .gap { margin-top: 0.3rem; }
     .t-user { color: var(--ctp-blue); } .t-host { color: var(--ctp-green); } .t-path { color: var(--ctp-peach); }
     .t-err { color: var(--ctp-red); } .t-dim { color: var(--ctp-subtext0); } .t-ok { color: var(--ctp-green); } .t-acc { color: var(--accent); } .t-warn { color: var(--ctp-yellow); }
-    :root[data-theme="latte"] .t-warn { color: var(--ctp-peach); }
+    /* Latte: the raw palette colours are too light for 14px text on the terminal's mantle
+       surface — mix each towards the text colour until it clears 4.5:1. */
+    :root[data-theme="latte"] .t-user,
+    :root[data-theme="latte"] .t-acc,
+    :root[data-theme="latte"] .term-body a { color: color-mix(in srgb, var(--ctp-blue) 70%, var(--ctp-text)); }
+    :root[data-theme="latte"] .t-host,
+    :root[data-theme="latte"] .t-ok { color: color-mix(in srgb, var(--ctp-green) 40%, var(--ctp-text)); }
+    :root[data-theme="latte"] .t-path,
+    :root[data-theme="latte"] .t-warn { color: color-mix(in srgb, var(--ctp-peach) 40%, var(--ctp-text)); }
+    :root[data-theme="latte"] .t-err { color: color-mix(in srgb, var(--ctp-red) 85%, var(--ctp-text)); }
+    :root[data-theme="latte"] .t-dim,
+    :root[data-theme="latte"] .term-head span { color: var(--ctp-subtext1); }
+    :root[data-theme="latte"] .flavour[aria-checked="true"] { color: color-mix(in srgb, var(--accent) 40%, var(--ctp-text)); }
     .term-body a { color: var(--ctp-blue); }
-    .t-code { display: inline-block; min-width: 3ch; padding: 0 0.5ch; border-radius: 5px; background: color-mix(in srgb, var(--ctp-red) 18%, transparent); color: var(--ctp-red); font-weight: 600; }
+    .t-code { display: inline-block; min-width: 3ch; padding: 0 0.5ch; border-radius: 5px; background: color-mix(in srgb, var(--ctp-red) 18%, transparent); color: color-mix(in srgb, var(--ctp-red) 55%, var(--ctp-text)); font-weight: 600; }
     .help { display: grid; grid-template-columns: max-content 1fr; gap: 0 1.4rem; }
     .help b { font-weight: 500; color: var(--accent); }
     .ls { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
@@ -231,7 +243,7 @@
   </svg>
 
   <header class="topbar">
-    <a class="home-link" href="/" aria-label="Back to the portfolio"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-back"/></svg> <span><span class="long">cd </span>~/portfolio</span></a>
+    <a class="home-link" href="/" aria-label="cd ~/portfolio — back to the portfolio"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-back"/></svg> <span><span class="long">cd </span>~/portfolio</span></a>
     <div class="flavours js-only" id="flavours" role="radiogroup" aria-label="Catppuccin colour scheme">
       <button type="button" class="flavour" role="radio" aria-checked="true" data-flavour="frappe" aria-label="Frappé theme" title="Frappé (dark, default)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-frappe"/></svg><span class="flavour-name" aria-hidden="true">frappé</span></button>
       <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="macchiato" aria-label="Macchiato theme" title="Macchiato (medium dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-macchiato"/></svg><span class="flavour-name" aria-hidden="true">macchiato</span></button>

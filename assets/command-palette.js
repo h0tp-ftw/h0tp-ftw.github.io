@@ -1067,13 +1067,15 @@
         const btn = doc.createElement('button');
         btn.type = 'button';
         btn.className = 'cmdk-trigger';
-        btn.setAttribute('aria-label', 'Open command palette');
+        // The accessible name starts with the visible word (WCAG 2.5.3); the shortcut is
+        // exposed through aria-keyshortcuts, so the <kbd> itself is hidden from AT.
+        btn.setAttribute('aria-label', 'Search — open the command palette');
         btn.setAttribute('aria-haspopup', 'dialog');
         btn.setAttribute('aria-expanded', 'false');
         btn.setAttribute('aria-keyshortcuts', isMac ? 'Meta+K' : 'Control+K');
         btn.title = 'Search & commands (' + (isMac ? '⌘K' : 'Ctrl K') + ')';
         btn.innerHTML = ICON.search + '<span class="cmdk-trigger-label">Search</span>' +
-            '<kbd class="cmdk-trigger-kbd">' + (isMac ? '<span>⌘</span>K' : '<span>Ctrl</span>K') + '</kbd>';
+            '<kbd class="cmdk-trigger-kbd" aria-hidden="true">' + (isMac ? '<span>⌘</span>K' : '<span>Ctrl</span>K') + '</kbd>';
         btn.addEventListener('click', () => open());
         const host = doc.querySelector('.top-nav-container');
         if (host) host.insertBefore(btn, host.firstChild);
