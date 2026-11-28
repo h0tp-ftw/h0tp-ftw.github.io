@@ -51,3 +51,12 @@ Deploy is git-push to `main` — GitHub Pages serves it automatically.
 
 - **Devicons** — language icons on project cards
 - **Google Fonts** — Inter, Outfit, Fira Code
+
+### guide-and-404
+
+- **Files:** `youtube-music-together/index.html` + `guide.css` + `guide.js` (the "Listen Together" guide; replaces the old `guide-breathtaking.css` / `blog-base.js`) and `404.html` at the repo root (CSS and JS inlined so it has no moving parts). Neither page loads `assets/styles.css` or `port-logic.js`; each carries its own copy of the four Catppuccin palettes, so a palette change on the home page must be mirrored in `guide.css` and in the `<style>` of `404.html`.
+- **Theme:** both pages read and write the same `localStorage` key `theme` (`frappe` / `macchiato` / `mocha` / `latte`) as the home page, set `data-theme` on `<html>` and `<body>`, and follow changes made in another tab.
+- **Guide:** content is plain HTML (sections with ids, an `<ol class="steps">` timeline, native `<details name="faq">` accordion, icons from an inline SVG sprite). `guide.js` only enhances: flavour switcher, reading-progress bar, contents scroll-spy, timeline fill, copy buttons (`data-copy="#id"`), "copy link" `#` anchors, scroll reveals, pausing decorative loops off-screen, opening every FAQ for print. To add a section: add a `<section class="section" id="…">` and a matching link in `<nav class="toc">`.
+- **404:** GitHub Pages serves it for every unknown path at any depth, so every URL in it must stay root-absolute (`/assets/…`, `/`). The static transcript in `#term-out` is the no-JS message; with JS it is typed out using the requested path, then a mini prompt accepts `help`, `home`, `cd ~`, `ls`, `cd <page>`, `back`, `pwd`, `cat excuse.txt`, `theme <name>`, `sudo …`, `clear`. Real pages listed by `ls` live in the `PAGES` array and the jokes in `EXCUSES` — edit those when pages are added. Clawd (`/assets/clawd-{idle,walk,jump}.gif`) paces along the top of the terminal window.
+- **Turning things off:** delete the `<script src="guide.js…">` tag and the guide still reads, links, expands and prints (the switcher and copy buttons hide themselves). Delete the `#clawd` block in `404.html` to remove the mascot, or the whole inline `<script>` to fall back to the static message. Delete `404.html` to return to GitHub's default page. Both pages honour `prefers-reduced-motion` (no typing, no walking, no loops).
+- **Fonts:** both pages use the site's Google Fonts link (Inter, Outfit) plus JetBrains Mono from the same host; no other third-party requests.

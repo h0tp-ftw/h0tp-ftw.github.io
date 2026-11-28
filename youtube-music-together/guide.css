@@ -114,7 +114,7 @@ code {
   display: inline-flex; align-items: center; gap: 0.55rem;
   min-height: 40px; padding: 0 0.9rem 0 0.7rem; margin-left: -0.7rem;
   border-radius: 999px;
-  font-family: var(--font-mono); font-size: 0.82rem; letter-spacing: 0.01em;
+  font-family: var(--font-mono); font-size: 0.82rem; letter-spacing: 0.01em; white-space: nowrap;
   color: var(--ctp-subtext1); text-decoration: none;
   transition: background-color 0.16s ease, color 0.16s ease;
 }
@@ -525,7 +525,7 @@ html:not(.js) .copy-btn { display: none; }
 }
 .guest { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--ctp-base); font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono); }
 
-.either { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.1rem !important; max-width: 620px; }
+.step-body > .either { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.1rem; max-width: 620px; }
 .either p { padding: 0.85rem 1rem; border-radius: 12px; border: 1px solid var(--hair); background: var(--panel); font-size: 0.95rem; line-height: 1.55; }
 .either strong { display: block; font-family: var(--font-mono); font-size: 0.74rem; font-weight: 500; color: var(--accent); margin-bottom: 0.25rem; }
 
@@ -712,7 +712,7 @@ html:not(.js) .copy-btn { display: none; }
   .step { padding-left: calc(var(--rail) * 2 + 0.95rem); }
   .step-body { padding-top: 0.25rem; }
   .step h3 { font-size: 1.18rem; }
-  .either { grid-template-columns: minmax(0, 1fr); }
+  .step-body > .either { grid-template-columns: minmax(0, 1fr); }
   .roles { grid-template-columns: minmax(0, 1fr); }
   .role { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 1rem; align-items: start; }
   .role-icon { grid-row: span 2; }
@@ -775,10 +775,12 @@ html:not(.js) .copy-btn { display: none; }
   .hero h1 .grad { background: none; -webkit-text-fill-color: currentColor; color: var(--ctp-text); }
   .section { padding-top: 9mm; }
   .section h2 { font-size: 17pt; break-after: avoid; }
-  .kicker, h3 { break-after: avoid; }
+  .kicker, h3, .section h2 + p { break-after: avoid; }
   .card, .callout, .tips li, .menu, .copyline, .either p, .peer { background: none !important; border-color: var(--ctp-surface1) !important; }
   .step, .role, .callout, .tips li, .menu, .faq details, .compare tr, .flow, .get, .finale, .session { break-inside: avoid; }
-  .steps::after { display: none; }
+  .steps::before, .steps::after { display: none; }
+  .crown { border: 1pt solid var(--ctp-overlay1); color: var(--ctp-text) !important; background: none !important; }
+  .eq { display: none; }
   .step-num, .step.is-reached .step-num { background: none; color: var(--ctp-text); border-color: var(--ctp-overlay1); }
   .flow-node, .flow li:last-child .flow-node { background: none; color: var(--ctp-text); border-color: var(--ctp-overlay1); }
   .faq details::details-content { content-visibility: visible !important; block-size: auto !important; opacity: 1 !important; display: block; }

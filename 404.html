@@ -44,7 +44,7 @@
     html { -webkit-text-size-adjust: 100%; }
     body {
       min-height: 100vh; min-height: 100dvh;
-      display: grid; grid-template-rows: auto 1fr auto;
+      display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr);
       font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65;
       color: var(--ctp-subtext1); background: var(--ctp-base);
       -webkit-font-smoothing: antialiased;
@@ -69,7 +69,7 @@
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem clamp(1.1rem, 4vw, 2rem); }
     .home-link {
       display: inline-flex; align-items: center; gap: 0.55rem; min-height: 40px; padding: 0 0.9rem 0 0.7rem; margin-left: -0.7rem; border-radius: 999px;
-      font-family: var(--font-mono); font-size: 0.82rem; color: var(--ctp-subtext1); text-decoration: none;
+      font-family: var(--font-mono); font-size: 0.82rem; color: var(--ctp-subtext1); text-decoration: none; white-space: nowrap;
       transition: background-color 0.16s ease, color 0.16s ease;
     }
     .home-link svg { transition: transform 0.2s var(--ease-out); }
@@ -113,7 +113,7 @@
     .term-head i:nth-child(2) { background: var(--ctp-yellow); }
     .term-head i:nth-child(3) { background: var(--ctp-green); }
     .term-head span { margin-left: auto; font-size: 0.76rem; color: var(--ctp-subtext0); }
-    .term-body { padding: 1.1rem 1.2rem 1.2rem; color: var(--ctp-text); height: clamp(226px, 32vh, 290px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ctp-surface1) transparent; cursor: text; }
+    .term-body { padding: 1.1rem 1.2rem 1.2rem; color: var(--ctp-text); height: clamp(212px, 28vh, 300px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ctp-surface1) transparent; cursor: text; }
     .term-body p, .term-body div.row { white-space: pre-wrap; overflow-wrap: anywhere; }
     .term-body .gap { margin-top: 0.3rem; }
     .t-user { color: var(--ctp-blue); } .t-host { color: var(--ctp-green); } .t-path { color: var(--ctp-peach); }
@@ -127,9 +127,12 @@
     .caret { display: inline-block; width: 0.55em; height: 1.1em; margin-left: 1px; vertical-align: -0.18em; background: var(--ctp-text); animation: blink 1.05s steps(1) infinite; }
     @keyframes blink { 50% { opacity: 0; } }
     .prompt-line { display: flex; align-items: baseline; margin-top: 0.3rem; }
+    .prompt-inner { display: flex; align-items: baseline; flex: 1; min-width: 0; }
+    .prompt-inner[hidden] { display: none; }
     .prompt-line label { white-space: pre; flex: none; }
+    .prompt-line .field { display: flex; flex: 1; min-width: 0; overflow: hidden; }
     .prompt-line input {
-      flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent;
+      flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: transparent;
       font: inherit; color: var(--ctp-text); caret-color: var(--accent);
     }
     .prompt-line input::placeholder { color: var(--ctp-subtext0); opacity: 0.75; }
@@ -179,11 +182,14 @@
       body { font-size: 1rem; }
       .terminal { font-size: 0.8rem; }
       .term-body { padding: 0.9rem 0.95rem 1rem; height: 236px; }
-      .prompt-line input { font-size: 16px; } /* stops iOS zooming the page on focus */
+      /* 16px stops iOS zooming the page on focus; the scale brings it back in line with the transcript */
+      .prompt-line input { flex: none; width: 125%; font-size: 16px; transform: scale(0.8); transform-origin: 0 50%; }
       .chips { padding-inline: 0.95rem; }
       .chip { min-height: 40px; padding: 0 0.85rem; }
       .clawd { width: 56px; height: 61px; margin-bottom: -14px; }
       .actions .btn { flex: 1 1 100%; }
+      .home-link .long { display: none; }
+      .kicker span { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
@@ -203,7 +209,7 @@
   </svg>
 
   <header class="topbar">
-    <a class="home-link" href="/" aria-label="Back to the portfolio"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-back"/></svg> <span>cd ~/portfolio</span></a>
+    <a class="home-link" href="/" aria-label="Back to the portfolio"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-back"/></svg> <span><span class="long">cd </span>~/portfolio</span></a>
     <div class="flavours js-only" id="flavours" role="radiogroup" aria-label="Catppuccin colour scheme">
       <button type="button" class="flavour" role="radio" aria-checked="true" data-flavour="frappe" aria-label="Frappé theme" title="Frappé (dark, default)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-frappe"/></svg></button>
       <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="macchiato" aria-label="Macchiato theme" title="Macchiato (medium dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-macchiato"/></svg></button>
@@ -241,9 +247,9 @@
               <p><span class="ls"><a href="/">index.html</a><a href="/youtube-music-together/">youtube-music-together/</a></span></p>
             </div>
             <form class="prompt-line js-only" id="term-form" autocomplete="off">
-              <div class="prompt-line" id="prompt-line" style="margin:0;flex:1">
+              <div class="prompt-inner" id="prompt-line">
                 <label for="term-input"><span class="t-user">h0tp</span>@<span class="t-host">portfolio</span>:<span class="t-path">~</span>$ </label>
-                <input id="term-input" type="text" inputmode="text" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="go" aria-label="Terminal command. Type help for a list." placeholder="try 'help'">
+                <span class="field"><input id="term-input" type="text" inputmode="text" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="go" aria-label="Terminal command. Type help for a list." placeholder="try 'help'"></span>
               </div>
             </form>
           </div>
