@@ -1019,6 +1019,20 @@ const terminalState = {
     siteStartTime: Date.now()
 };
 
+// Extension hook — assets/terminal-plus.js plugs into this. Every member is optional:
+// with nothing registered the built-in terminal below behaves exactly as before.
+//   exec(raw)            -> true when the extension handled the command
+//   onKeydown(e, input)  -> true when the extension handled the key
+//   cwd                  -> path shown in echoed prompts (defaults to "~")
+const terminalExt = window.HeroTerminal = {
+    state: terminalState,
+    exec: null,
+    onKeydown: null,
+    cwd: '~',
+    print: (command, resultHtml) => appendTerminalHistory(command, resultHtml),
+    scrollToBottom: () => scrollTerminalToBottom()
+};
+
 const COMMANDS_LIST = [
     'help',
     'neofetch',
@@ -1084,6 +1098,7 @@ function initHeroTerminal() {
     }
 
     cliInput.addEventListener('keydown', (e) => {
+        if (terminalExt.onKeydown && terminalExt.onKeydown(e, cliInput)) return;
         if (e.key === 'Enter') {
             e.preventDefault();
             const rawCmd = cliInput.value.trim();
@@ -1167,7 +1182,7 @@ function appendTerminalHistory(command, resultHtml) {
     if (command) {
         const entry = document.createElement('div');
         entry.className = 'terminal-history-entry';
-        entry.innerHTML = `<span class="terminal-user">h0tp</span>@<span class="terminal-prompt">portfolio</span>:<span class="terminal-path">~</span>$ <span class="terminal-cmd-text">${escapeHtml(command)}</span>`;
+        entry.innerHTML = `<span class="terminal-user">h0tp</span>@<span class="terminal-prompt">portfolio</span>:<span class="terminal-path">${escapeHtml(terminalExt.cwd || '~')}</span>$ <span class="terminal-cmd-text">${escapeHtml(command)}</span>`;
         output.appendChild(entry);
     }
 
@@ -1189,6 +1204,7 @@ function scrollTerminalToBottom() {
 }
 
 function executeTerminalCommand(raw) {
+    if (terminalExt.exec && terminalExt.exec(raw)) return;
     const tokens = raw.trim().split(/\s+/);
     const cmd = tokens[0].toLowerCase();
     const args = tokens.slice(1);

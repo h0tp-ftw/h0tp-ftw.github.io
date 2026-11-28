@@ -101,3 +101,6 @@ const TERMINAL_FILES = {
     'contact.txt': 'GitHub: https://github.com/h0tp-ftw\nDiscord: @h0tp (ID: 445586026451173377)',
     'setup.txt': 'OS: Windows 11 / Ubuntu (WSL2)\nEditor: Antigravity / Claude Code / Codex\nStack: Python, TypeScript, Node.js, PyTorch'
 };
+// `const` globals are not properties of `window`, but the terminal reads
+// window.TERMINAL_FILES — expose it so `cat <file>` can actually find these.
+window.TERMINAL_FILES = TERMINAL_FILES;
