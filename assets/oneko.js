@@ -21,6 +21,17 @@
   let idleAnimation = null;
   let idleAnimationFrame = 0;
 
+  // --- pets.js integration (all optional: the cat works the same without it) ---
+  let currentSprite = "idle";   // which sprite set is showing, exposed as window.oneko.state
+  let anchored = false;         // perched on the page (scrolls with it) instead of chasing the pointer
+  let running = false;
+  let holdFrames = 0;           // stay put for a moment after being petted
+  let petCount = 0;
+  let lastPet = 0;
+  let enabled = true;
+  try { enabled = window.localStorage.getItem("pets") !== "off"; } catch (e) {}
+  const noHover = window.matchMedia("(hover: none)").matches;
+
   const nekoSpeed = 10;
   const spriteSets = {
     idle: [[-3, -3]],
@@ -112,15 +123,10 @@
     if (usernameEl) {
         // ALWAYS start intro on main page (if username element exists)
         startAtUsername = true;
-        const rect = usernameEl.getBoundingClientRect();
-        
-        // Position specifically relative to the "h0tp-ftw" text
-        // rect.right is the right edge of the username text
-        // rect.bottom is the bottom edge of the username text
-        // Subtract more from Y to move it UP closer to the text baseline
-        nekoPosX = rect.right - 40; 
-        nekoPosY = rect.bottom - 65; 
-        
+        const spot = perch();
+        nekoPosX = spot.x;
+        nekoPosY = spot.y;
+
         mousePosX = nekoPosX;
         mousePosY = nekoPosY;
     } else if (storedNeko) {
@@ -146,6 +152,7 @@
     nekoEl.style.left = `${nekoPosX - 16}px`;
     nekoEl.style.top = `${nekoPosY - 16}px`;
     nekoEl.style.zIndex = 2147483647;
+    if (!enabled) nekoEl.style.display = "none";
 
     nekoEl.style.backgroundImage = `url(${nekoFile})`;
     
@@ -153,6 +160,10 @@
 
     // Mouse Listener
     const mouseHandler = function (event) {
+      if (anchored) {
+        if (noHover) return; // touch: the cat stays on its perch
+        unanchor();
+      }
       mousePosX = event.clientX;
       mousePosY = event.clientY;
     };
@@ -161,16 +172,47 @@
         // Enforce sleep animation
         idleAnimation = "sleeping";
         idleAnimationFrame = 0;
-        
+        // Until the pointer first moves, the cat belongs to the page (it scrolls with the hero)
+        anchor();
+
         // Delay mouse tracking for 3 seconds
         setTimeout(() => {
             idleAnimation = null; // Wake up
             idleAnimationFrame = 0;
             document.addEventListener("mousemove", mouseHandler);
         }, 3000);
+        window.addEventListener("resize", () => { if (anchored) reperch(); });
+        // the hero animates in and fonts may still be loading: settle onto the perch again
+        [250, 900, 1600, 2600].forEach((ms) => setTimeout(() => { if (anchored) reperch(); }, ms));
+        window.addEventListener("load", () => { if (anchored) reperch(); });
     } else {
         document.addEventListener("mousemove", mouseHandler);
     }
+
+    // Petting: the cat never takes pointer events (it must not block the page), so hit-test here
+    document.addEventListener("pointerdown", function (event) {
+      if (!enabled || !nekoEl.isConnected) return;
+      const r = nekoEl.getBoundingClientRect();
+      if (Math.hypot(event.clientX - (r.left + 16), event.clientY - (r.top + 16)) > 20) return;
+      pet(r.left + 16, r.top + 16);
+    }, { passive: true, capture: true });
+
+    document.addEventListener("pets:change", function (event) {
+      setEnabled(!!(event.detail && event.detail.enabled));
+    });
+
+    window.oneko = {
+      el: nekoEl,
+      get state() { return currentSprite; },
+      get visible() { return enabled && nekoEl.isConnected; },
+      get x() { return nekoEl.getBoundingClientRect().left + 16; },
+      get y() { return nekoEl.getBoundingClientRect().top + 16; },
+      get anchored() { return anchored; },
+      setEnabled: setEnabled,
+      startle: function () {
+        if (idleAnimation === "sleeping" || idleAnimation === null) { idleAnimation = "startled"; idleAnimationFrame = 0; }
+      },
+    };
     
     if (persistPosition) {
       window.addEventListener("beforeunload", function (event) {
@@ -188,14 +230,82 @@
       });
     }
     
-    window.requestAnimationFrame(onAnimationFrame);
+    if (enabled) {
+      running = true;
+      window.requestAnimationFrame(onAnimationFrame);
+    }
+  }
+
+  // Where the cat naps on the main page: curled up on the top edge of the hero terminal
+  // (right end with a mouse, left end on touch where the floating nav owns the right),
+  // or beside the title when there is no terminal.
+  function perch() {
+    const term = document.getElementById("terminal-window");
+    if (term) {
+      const r = term.getBoundingClientRect();
+      if (r.width > 160) {
+        return { x: noHover ? r.left + 46 : r.right - 46, y: r.top - 13 };
+      }
+    }
+    const rect = document.querySelector(".username").getBoundingClientRect();
+    return { x: rect.right - 40, y: rect.bottom - 65 };
+  }
+
+  function anchor() {
+    anchored = true;
+    nekoEl.style.position = "absolute";
+    reperch();
+  }
+
+  function reperch() {
+    const spot = perch();
+    nekoPosX = spot.x;
+    nekoPosY = spot.y;
+    mousePosX = nekoPosX;
+    mousePosY = nekoPosY;
+    nekoEl.style.left = `${Math.round(nekoPosX + window.scrollX) - 16}px`;
+    nekoEl.style.top = `${Math.round(nekoPosY + window.scrollY) - 16}px`;
+  }
+
+  function unanchor() {
+    const r = nekoEl.getBoundingClientRect();
+    anchored = false;
+    nekoPosX = r.left + 16;
+    nekoPosY = r.top + 16;
+    nekoEl.style.position = "fixed";
+    nekoEl.style.left = `${nekoPosX - 16}px`;
+    nekoEl.style.top = `${nekoPosY - 16}px`;
+  }
+
+  function pet(x, y) {
+    const t = Date.now();
+    petCount = t - lastPet < 4000 ? petCount + 1 : 1;
+    lastPet = t;
+    holdFrames = 14;
+    if (idleAnimation !== "sleeping") {
+      // a few pets in a row and the cat curls up, content
+      idleAnimation = petCount >= 3 ? "sleeping" : null;
+      idleAnimationFrame = 0;
+    }
+    document.dispatchEvent(new CustomEvent("oneko:pet", { detail: { x: x, y: y, count: petCount } }));
+  }
+
+  function setEnabled(on) {
+    enabled = on;
+    nekoEl.style.display = on ? "" : "none";
+    if (on && !running && nekoEl.isConnected) {
+      running = true;
+      lastFrameTimestamp = undefined;
+      window.requestAnimationFrame(onAnimationFrame);
+    }
   }
 
   let lastFrameTimestamp;
 
   function onAnimationFrame(timestamp) {
     // Stops execution if the neko element is removed from DOM
-    if (!nekoEl.isConnected) {
+    if (!nekoEl.isConnected || !enabled) {
+      running = false;
       return;
     }
     if (!lastFrameTimestamp) {
@@ -209,6 +319,7 @@
   }
 
   function setSprite(name, frame) {
+    currentSprite = name;
     const sprite = spriteSets[name][frame % spriteSets[name].length];
     nekoEl.style.backgroundPosition = `${sprite[0] * 32}px ${sprite[1] * 32}px`;
   }
@@ -257,6 +368,12 @@
           resetIdleAnimation();
         }
         break;
+      case "startled":
+        setSprite("alert", 0);
+        if (idleAnimationFrame > 7) {
+          resetIdleAnimation();
+        }
+        break;
       case "scratchWallN":
       case "scratchWallS":
       case "scratchWallE":
@@ -276,6 +393,20 @@
 
   function frame() {
     frameCount += 1;
+    if (anchored) {
+      // on its perch: keep the coordinates honest (the page may have scrolled) and just idle
+      const r = nekoEl.getBoundingClientRect();
+      nekoPosX = r.left + 16;
+      nekoPosY = r.top + 16;
+      if (document.visibilityState === "hidden" || r.bottom < -64 || r.top > window.innerHeight + 64) return;
+      idle();
+      return;
+    }
+    if (holdFrames > 0) {
+      holdFrames -= 1;
+      idle();
+      return;
+    }
     const diffX = nekoPosX - mousePosX;
     const diffY = nekoPosY - mousePosY;
     const distance = Math.sqrt(diffX ** 2 + diffY ** 2);

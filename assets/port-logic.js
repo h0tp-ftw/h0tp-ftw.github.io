@@ -1769,12 +1769,18 @@ function initClawdMascot() {
         }, 850);
     };
 
+    // assets/pets.js takes Clawd over (sprite canvas) once it has loaded; until then,
+    // or if it never loads, the GIF behaviour below is the fallback.
+    const petsLive = () => !!link && link.classList.contains('pets-live');
+
     if (link) {
         link.addEventListener('mouseenter', () => {
+            if (petsLive()) return;
             clawd.src = jumpSrc;
         });
 
         link.addEventListener('mouseleave', () => {
+            if (petsLive()) return;
             if (!clawd.dataset.jumping) {
                 clawd.classList.remove('clawd-jumping');
                 clawd.src = idleSrc;

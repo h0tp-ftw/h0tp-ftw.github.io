@@ -1,0 +1,219 @@
+/* ============================================
+   PETS — Clawd + oneko behaviour layer (assets/pets.js)
+   Everything here is inert until pets.js adds .pets-live to the
+   Clawd link; without the script the original GIF mascot is untouched.
+   ============================================ */
+
+/* The original <img> stays in the flow (it sizes the link and is the
+   fallback); the sprite stage is drawn on top of it. */
+.clawd-mascot-link.pets-live .clawd-mascot-img {
+  visibility: hidden;
+  animation: none !important;
+}
+
+/* The sprite is rendered 1:1 in device pixels; scaling it on hover would smear that (and make
+   the eyes uneven), so with the sprite live the hover lift keeps its rise but not its zoom. */
+.clawd-mascot-link.pets-live:hover {
+  transform: translateY(-3px);
+}
+
+.pets-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pets-clawd {
+  position: absolute;
+  display: block;
+  max-width: none;
+  /* drawn 1:1 in device pixels; never let the compositor smooth it */
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--ctp-peach) 32%, transparent));
+  transition: filter 0.2s ease;
+}
+
+.clawd-mascot-link.pets-live:hover .pets-clawd,
+.clawd-mascot-link.pets-live:focus-visible .pets-clawd {
+  filter: drop-shadow(0 6px 16px color-mix(in srgb, var(--ctp-peach) 50%, transparent));
+}
+
+.clawd-mascot-link.pets-live:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+
+/* ---- pixel particles (z z z, sparkles, confetti, hearts) ---- */
+.pets-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pets-px {
+  position: absolute;
+  background: transparent;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.pets-fixed {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2147483646;
+  contain: strict;
+}
+
+/* ---- pixel speech bubble ---- */
+.pets-bubble {
+  position: absolute;
+  left: 60%;
+  bottom: calc(77% + 7px);
+  z-index: 2;
+  pointer-events: none;
+  white-space: nowrap;
+  text-align: left;
+  transform-origin: 0 100%;
+  filter: drop-shadow(2px 2px 0 color-mix(in srgb, var(--ctp-crust) 45%, transparent));
+  animation: pets-bubble-in 160ms steps(3, end) both;
+}
+
+.pets-bubble--flip {
+  left: auto;
+  right: 60%;
+  transform-origin: 100% 100%;
+}
+
+.pets-bubble--out {
+  animation: pets-bubble-out 140ms steps(2, end) both;
+}
+
+.pets-bubble-body {
+  display: block;
+  padding: 6px 9px 7px;
+  font: 500 11px/1 var(--font-mono, "JetBrains Mono", "Fira Code", monospace);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ctp-base);
+  -webkit-text-fill-color: currentColor;
+  background: var(--ctp-text);
+  /* 2px stepped "pixel" corners */
+  clip-path: polygon(
+    0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0,
+    calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
+    4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px)
+  );
+}
+
+.pets-bubble-tail {
+  position: absolute;
+  left: 8px;
+  top: 100%;
+  width: 2px;
+  height: 2px;
+  background: var(--ctp-text);
+  box-shadow:
+    2px 0 0 var(--ctp-text), 4px 0 0 var(--ctp-text),
+    0 2px 0 var(--ctp-text), 2px 2px 0 var(--ctp-text),
+    0 4px 0 var(--ctp-text);
+}
+
+.pets-bubble--flip .pets-bubble-tail {
+  left: auto;
+  right: 8px;
+  box-shadow:
+    -2px 0 0 var(--ctp-text), -4px 0 0 var(--ctp-text),
+    0 2px 0 var(--ctp-text), -2px 2px 0 var(--ctp-text),
+    0 4px 0 var(--ctp-text);
+}
+
+@keyframes pets-bubble-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.7); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes pets-bubble-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(-2px); }
+}
+
+/* ---- the off switch (appended to the footer by pets.js) ---- */
+.pets-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  min-height: 40px;
+  margin-top: 1.25rem;
+  padding: 0 0.95rem;
+  font: 500 0.72rem/1 var(--font-mono, "JetBrains Mono", "Fira Code", monospace);
+  letter-spacing: 0.02em;
+  color: var(--ctp-subtext0);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--ctp-text) 12%, transparent);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+
+.pets-toggle:hover {
+  color: var(--ctp-text);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.pets-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.pets-toggle-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--ctp-green);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ctp-green) 22%, transparent);
+}
+
+.pets-toggle[aria-pressed="false"] .pets-toggle-dot {
+  background: var(--ctp-overlay0);
+  box-shadow: none;
+}
+
+.pets-toggle-val {
+  color: var(--ctp-text);
+}
+
+/* sharing a flex row with other footer controls: sit at the far end, beside them */
+.pets-toggle--inline {
+  flex: none;
+  margin-top: 0;
+  margin-left: auto;
+}
+
+@media (max-width: 560px) {
+  .pets-toggle--inline {
+    margin-left: 0;
+  }
+}
+
+.pets-toggle--floating {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 50;
+  margin: 0;
+  background: color-mix(in srgb, var(--ctp-mantle) 88%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pets-bubble,
+  .pets-bubble--out {
+    animation: none;
+  }
+}
