@@ -47,6 +47,56 @@ function loadSnapshot(name) {
     return snapshotInFlight[name];
 }
 
+// Last resort for the live-API fallback below. GitHub allows a browser only 60
+// unauthenticated requests per hour, so whatever the live API did return is kept
+// in this browser: for an hour it is reused instead of asking again, and if GitHub
+// refuses (rate limit, offline) the last good answer is shown however old it is.
+const LIVE_CACHE_TTL = 60 * 60 * 1000;
+
+function readLiveCache(key, maxAge) {
+    try {
+        const saved = JSON.parse(localStorage.getItem(`gh-live:${key}`));
+        if (!saved || !Array.isArray(saved.d) || saved.d.length === 0) return null;
+        if (maxAge && Date.now() - saved.t > maxAge) return null;
+        return saved.d;
+    } catch (_) {
+        return null;
+    }
+}
+
+function writeLiveCache(key, data) {
+    try {
+        localStorage.setItem(`gh-live:${key}`, JSON.stringify({ t: Date.now(), d: data }));
+    } catch (_) {
+        // Storage full or unavailable: the cache is only a nicety.
+    }
+}
+
+function slimRepo(r) {
+    return {
+        name: r.name,
+        full_name: r.full_name,
+        description: r.description,
+        html_url: r.html_url,
+        language: r.language,
+        stargazers_count: r.stargazers_count,
+        forks_count: r.forks_count,
+        fork: !!r.fork,
+        owner: { login: r.owner && r.owner.login }
+    };
+}
+
+function slimUser(u) {
+    return {
+        login: u.login,
+        html_url: u.html_url,
+        avatar_url: u.avatar_url,
+        name: u.name || null,
+        bio: u.bio || null,
+        looked_up: !!u.looked_up
+    };
+}
+
 // Renders a friendly empty/error panel into a container. Pass onRetry to show a
 // Retry button (use for transient failures, not for genuinely-empty results).
 function renderState(container, { icon = 'ℹ️', title = '', detail = '', onRetry = null } = {}) {
@@ -318,12 +368,17 @@ if (reducedMotionQuery.matches) {
 let myReposCache = null;
 let starredReposCache = null;
 let followingCache = null;
+// True when the people list came from the snapshot, which already carries names and bios.
+let followingFromSnapshot = false;
 
 async function fetchMyRepos() {
     if (myReposCache) return myReposCache;
 
     const snap = await loadSnapshot('repos');
     if (snap) { myReposCache = snap; return snap; }
+
+    const remembered = readLiveCache('repos', LIVE_CACHE_TTL);
+    if (remembered) { myReposCache = remembered; return remembered; }
 
     try {
         const repos = [];
@@ -349,11 +404,12 @@ async function fetchMyRepos() {
 
         // This endpoint only returns repos owned by the user; fork-filtering
         // happens in loadFeaturedProjects (which honors SHOWCASE_FORKS).
-        myReposCache = repos;
-        return repos;
+        myReposCache = repos.map(slimRepo);
+        writeLiveCache('repos', myReposCache);
+        return myReposCache;
     } catch (error) {
         console.error('Error fetching repos:', error);
-        return [];
+        return readLiveCache('repos') || [];
     }
 }
 
@@ -367,17 +423,27 @@ async function fetchStarredFirstPage() {
     const snap = await loadSnapshot('starred');
     if (snap) { starredReposCache = snap; starredFirstPageCache = snap; return snap; }
 
+    const remembered = readLiveCache('starred', LIVE_CACHE_TTL);
+    if (remembered) { starredReposCache = remembered; starredFirstPageCache = remembered; return remembered; }
+    const rememberedPage = readLiveCache('starred-page1', LIVE_CACHE_TTL);
+    if (rememberedPage) { starredFirstPageCache = rememberedPage; return rememberedPage; }
+
     try {
         const response = await fetch(
             `https://api.github.com/users/${GITHUB_USERNAME}/starred?per_page=100&page=1`,
             { headers: { 'Accept': 'application/vnd.github.v3+json' } }
         );
         if (!response.ok) throw new Error(`GitHub API error: ${response.status}`);
-        starredFirstPageCache = await response.json();
+        starredFirstPageCache = (await response.json()).map(slimRepo);
+        writeLiveCache('starred-page1', starredFirstPageCache);
         return starredFirstPageCache;
     } catch (error) {
         console.error('Error fetching starred repos:', error);
-        return [];
+        const stale = readLiveCache('starred');
+        if (stale) { starredReposCache = stale; starredFirstPageCache = stale; return stale; }
+        const stalePage = readLiveCache('starred-page1');
+        if (stalePage) starredFirstPageCache = stalePage;
+        return stalePage || [];
     }
 }
 
@@ -389,8 +455,10 @@ async function fetchAllStarredRepos() {
 
     try {
         const firstPage = await fetchStarredFirstPage();
+        if (starredReposCache) return starredReposCache;   // served from this browser's memory of an earlier visit
         if (firstPage.length < 100) {
             starredReposCache = firstPage;
+            if (firstPage.length > 0) writeLiveCache('starred', firstPage);
             return starredReposCache;
         }
 
@@ -408,12 +476,13 @@ async function fetchAllStarredRepos() {
             if (data.length === 0) {
                 hasMore = false;
             } else {
-                repos.push(...data);
+                repos.push(...data.map(slimRepo));
                 page++;
             }
         }
 
         starredReposCache = repos;
+        writeLiveCache('starred', repos);
         return repos;
     } catch (error) {
         console.error('Error fetching starred repos:', error);
@@ -425,7 +494,10 @@ async function fetchFollowing() {
     if (followingCache) return followingCache;
 
     const snap = await loadSnapshot('following');
-    if (snap) { followingCache = shuffleArray(snap); return followingCache; }
+    if (snap) { followingFromSnapshot = true; followingCache = shuffleArray(snap); return followingCache; }
+
+    const remembered = readLiveCache('following', LIVE_CACHE_TTL);
+    if (remembered) { followingCache = shuffleArray(remembered); return followingCache; }
 
     try {
         const users = [];
@@ -449,11 +521,13 @@ async function fetchFollowing() {
             }
         }
 
-        followingCache = shuffleArray(users);
+        followingCache = shuffleArray(users.map(slimUser));
+        writeLiveCache('following', followingCache);
         return followingCache;
     } catch (error) {
         console.error('Error fetching following:', error);
-        return [];
+        const stale = readLiveCache('following');
+        return stale ? shuffleArray(stale) : [];
     }
 }
 
@@ -932,8 +1006,10 @@ async function loadCoolPeople() {
             observeAnimatedElement(card);
         });
 
-        // Snapshot data already carries bios; only the live-API fallback needs lookups.
-        const needsBio = peopleToShow.some(u => !u.bio && !u.name);
+        // Snapshot data already carries names and bios (null simply means the person has
+        // none), so it never triggers lookups. Only the live-API fallback does, and only
+        // for people this browser has not looked up before.
+        const needsBio = !followingFromSnapshot && peopleToShow.some(u => !u.bio && !u.name && !u.looked_up);
         if (needsBio) {
             // Lazy-fetch bios once the section scrolls into view
             const section = document.getElementById('cool-people');
@@ -947,14 +1023,20 @@ async function loadCoolPeople() {
                     const batch = peopleToShow.slice(i, i + batchSize);
                     const details = await Promise.allSettled(
                         batch.map(u =>
-                            fetch(`https://api.github.com/users/${u.login}`, {
-                                headers: { 'Accept': 'application/vnd.github.v3+json' }
-                            }).then(r => r.ok ? r.json() : null)
+                            (u.bio || u.name || u.looked_up)
+                                ? null
+                                : fetch(`https://api.github.com/users/${u.login}`, {
+                                    headers: { 'Accept': 'application/vnd.github.v3+json' }
+                                }).then(r => r.ok ? r.json() : null)
                         )
                     );
                     details.forEach((result, j) => {
                         if (result.status !== 'fulfilled' || !result.value) return;
                         const userData = result.value;
+                        const user = batch[j];
+                        user.name = userData.name || null;
+                        user.bio = userData.bio || null;
+                        user.looked_up = true;
                         if (useShowcase) {
                             Showcase.setPersonBio(batch[j].login, userData.name, userData.bio);
                             return;
@@ -967,6 +1049,8 @@ async function loadCoolPeople() {
                         }
                     });
                 }
+                // Remember what was learned, so the next visit asks GitHub for nothing.
+                if (followingCache) writeLiveCache('following', followingCache);
             }, { rootMargin: '200px' });
 
             if (section) bioObserver.observe(section);
