@@ -65,8 +65,6 @@ The base layer: typography, layout, section headers, hero composition, nav, them
 - **Devicon subset:** `devicon-subset.woff2` holds ~130 glyphs (everything in `LANGUAGE_ICONS` plus common languages/tools). A class that is missing renders as an empty box; to add it, take the glyph's codepoint from the npm `devicon` package's `devicon.min.css`, re-run `pyftsubset devicon.ttf --unicodes=… --flavor=woff2` with the extended list, and add the `.devicon-…::before` rule to `devicon-subset.css`.
 - **Turning it off:** this is the base layer rather than a toggle — the markup (eyebrows, footer, chip icons) expects `foundation.css`. Individual parts can be dropped by deleting their numbered block in `foundation.css`; `foundation.js` can be removed with no loss beyond the theme-color sync and the scroll-state behaviours (scroll cue fade, switcher fold, dock hidden on the first phone screen). `fonts.css` and `devicon-subset.css` must stay (there is no CDN fallback any more).
 
-- **Devicons** — language icons on project cards
-- **Google Fonts** — Inter, Outfit, Fira Code
 
 ### guide-and-404
 
