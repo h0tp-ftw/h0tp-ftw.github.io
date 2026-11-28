@@ -510,7 +510,7 @@
   // Count-ups: numbers inside stat chips tick up as their card arrives.
   // Works on text nodes, so it does not care how the chip is built.
   // ------------------------------------------------------------------
-  var NUM_RE = /^(\D*?)(\d+(?:\.\d+)?)(\s*[kKmM]?)(\D*)$/;
+  var NUM_RE = /^([^\dA-Za-z]*?)(\d+(?:\.\d+)?)(\s*[kKmM]?)([^\dA-Za-z]*)$/;
 
   function countUp(node, delay) {
     var m = NUM_RE.exec(node.nodeValue || '');
