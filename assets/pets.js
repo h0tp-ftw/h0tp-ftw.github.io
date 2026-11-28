@@ -156,7 +156,7 @@
     lastActivity: 0, sleepAfter: 0, lastJump: -1e9, lastCelebrate: -1e9,
     nextPatrol: 0, nextQuip: 0, quipsLeft: 6, nextThink: 0,
     typingUntil: 0, zAt: 0, zN: 0, catNapSince: 0, petNote: false,
-    patrol: null, lookAt: -1e9, lookX: 0, lookY: 0
+    patrol: null, lookAt: -1e9, lookX: 0, lookY: 0, screen: null, partyHold: false
   };
   var L = null;                 // layout (sizes in css + device px)
   var sheet = null, sheetCtx = null, cache = {}, cellCache = {};
@@ -529,7 +529,7 @@
   function startle(force) {
     if (!C.ready || !lively()) return;
     if (C.state === 'sleep' || C.state === 'drowsy') { wake(); return; }
-    if (C.state !== 'idle') return;
+    if (C.state !== 'idle' && C.state !== 'think') return;
     if (!force && now() - C.lastJump < 2500) return;
     setState('react');
     jumpOnce();
@@ -549,8 +549,22 @@
   function celebrate(line) {
     if (!C.ready || !lively()) return false;
     if (C.state === 'sleep' || C.state === 'drowsy') { wake(true); return true; }
-    if (C.state !== 'idle' && C.state !== 'hover' && C.state !== 'type') return false;
+    if (C.state !== 'idle' && C.state !== 'hover' && C.state !== 'type' && C.state !== 'think') return false;
     if (!C.home) return false;
+    // A theme switch may run as a view transition, which shows a frozen picture of the page
+    // until it ends: hold the party until the page is live again.
+    if (root.classList.contains('m-theming')) {
+      if (!C.partyHold) {
+        C.partyHold = true;
+        var tries = 0;
+        (function wait() {
+          if (root.classList.contains('m-theming') && tries++ < 25) { setTimeout(wait, 80); return; }
+          C.partyHold = false;
+          celebrate(line);
+        })();
+      }
+      return true;
+    }
     C.lastCelebrate = now();
     setState('react');
     hopTo(0, 0, L.h * 0.55, 480, function () {
@@ -563,7 +577,7 @@
   function fail(line) {
     if (!C.ready || !lively()) return false;
     if (C.state === 'sleep' || C.state === 'drowsy') { wake(true); return true; }
-    if ((C.state !== 'idle' && C.state !== 'type') || !C.home) return false;
+    if ((C.state !== 'idle' && C.state !== 'type' && C.state !== 'think') || !C.home) return false;
     setState('react');
     clearBubble();
     play('error', { loop: true, loops: 2, onEnd: function () {
@@ -575,9 +589,10 @@
     return true;
   }
 
+  // an idle fidget: anything more interesting (typing, a command result, a poke) cuts it short
   function think() {
     if (C.state !== 'idle' || !C.home) return false;
-    setState('react');
+    setState('think');
     clearBubble();
     play('think', { seq: [[0, 200], [1, 200], [2, 220], [3, 260], [4, 360], [5, 360], [4, 360], [5, 360], [4, 360], [5, 420], [1, 140]], onEnd: idle });
     return true;
@@ -737,11 +752,12 @@
     switch (C.state) {
       case 'idle':
         if (C.hover && C.home) return hoverJump();
-        if (t < C.typingUntil && C.home) return startTyping();
+        if (t < C.typingUntil && C.home && !C.screen) return startTyping();
         if (t - C.since < 400) return;
         var near = catNear(150);
         if (near && near.cat.state === 'sleeping') { if (!C.catNapSince) C.catNapSince = t; } else C.catNapSince = 0;
         if (t - C.lastActivity > C.sleepAfter || (C.catNapSince && t - C.catNapSince > 5000 && t - C.lastJump > 8000 && t - C.lastActivity > 6000)) return drowse();
+        if (C.screen) return;                        // a game is on: sit still and watch
         if (t > C.nextPatrol && t - C.since > 3000) {
           if (patrol()) return;
           C.nextPatrol = t + 8000;
@@ -766,6 +782,10 @@
         return;
       case 'type':
         if (t > C.typingUntil) return idle();
+        return;
+      case 'think':
+        if (C.hover) return hoverJump();
+        if (t < C.typingUntil && !C.screen) return startTyping();
         return;
     }
   }
@@ -899,7 +919,28 @@
     var term = doc.getElementById('terminal-window');
     var out = doc.getElementById('terminal-output');
     if (!term) return;
-    var awaiting = 0, added = [], timer = 0;
+    var awaiting = 0, added = [], timer = 0, explicit = false;
+
+    function react(ok) {
+      C.typingUntil = 0;
+      if (!ok) fail(Math.random() < 0.5 ? pick(QUIPS_ERR) : null);
+      else if (now() - C.lastCelebrate > 9000) celebrate(Math.random() < 0.35 ? pick(QUIPS_OK) : null);
+    }
+
+    // The terminal says how each user-entered command went ('terminal:command', detail.ok) and
+    // when a full-screen program (snake, matrix) is up ('terminal:screen', detail.mode).
+    // Once such an event has been seen, the DOM-reading fallback below stays out of it.
+    doc.addEventListener('terminal:command', function (e) {
+      explicit = true;
+      clearTimeout(timer); awaiting = 0; added = [];
+      C.lastActivity = now();
+      react(!(e.detail && e.detail.ok === false));
+    });
+    doc.addEventListener('terminal:screen', function (e) {
+      explicit = true;
+      C.screen = (e.detail && e.detail.mode) || null;
+      if (C.screen) { C.typingUntil = 0; clearBubble(); }
+    });
 
     term.addEventListener('input', function (e) {
       if (!e.target || !/INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -914,6 +955,9 @@
       awaiting = now(); added = [];
       C.typingUntil = 0;
     }, true);
+    term.addEventListener('click', function (e) {          // clickable command chips
+      if (e.target && e.target.closest && e.target.closest('[data-run]')) { awaiting = now(); added = []; }
+    }, true);
     term.addEventListener('focusin', function (e) {
       if (!e.target || !/INPUT|TEXTAREA/.test(e.target.tagName)) return;
       C.nextThink = Math.min(C.nextThink, now() + 2500);
@@ -921,17 +965,19 @@
 
     if (!out || !win.MutationObserver) return;
     new MutationObserver(function (muts) {
-      if (!awaiting || now() - awaiting > 4000) return;
+      if (explicit || !awaiting || now() - awaiting > 4000) return;
       muts.forEach(function (m) { for (var i = 0; i < m.addedNodes.length; i++) added.push(m.addedNodes[i]); });
       if (!added.length) return;
       clearTimeout(timer);
       timer = setTimeout(function () {
+        if (explicit) return;
         // Read the result the way a person would: error wording, or output that is mostly red.
         // (Nothing here depends on how the terminal is implemented.)
-        var text = '', redLen = 0;
+        var text = '', redLen = 0, flagged = false;
         added.forEach(function (n) {
           if (n.nodeType === 1) {
             text += ' ' + n.textContent;
+            if (n.matches('.tp-red') || n.querySelector('.tp-red')) flagged = true;
             var marked = (n.matches('[style*="ctp-red"], [class*="error"]') ? [n] : []).concat(
               [].slice.call(n.querySelectorAll('[style*="ctp-red"], [class*="error"]')));
             marked.forEach(function (m) { if (!marked.some(function (o) { return o !== m && o.contains(m); })) redLen += m.textContent.trim().length; });
@@ -939,10 +985,9 @@
         });
         awaiting = 0; added = [];
         var len = text.replace(/s+/g, ' ').trim().length;
-        var bad = (redLen >= 12 && redLen >= len * 0.5) ||
+        var bad = flagged || (redLen >= 12 && redLen >= len * 0.5) ||
           /command not found|permission denied|no such file|unknown command|not recognized/i.test(text);
-        if (bad) fail(Math.random() < 0.5 ? pick(QUIPS_ERR) : null);
-        else if (now() - C.lastCelebrate > 9000) celebrate(Math.random() < 0.35 ? pick(QUIPS_OK) : null);
+        react(!bad);
       }, 140);
     }).observe(out, { childList: true, subtree: true });
   }
@@ -951,10 +996,13 @@
     if (!win.MutationObserver) return;
     var last = root.getAttribute('data-theme');
     new MutationObserver(function () {
+      // the command palette previews flavours while you arrow through them: not a real change yet
+      if (root.classList.contains('cmdk-previewing')) return;
       var cur = root.getAttribute('data-theme');
       if (cur === last) return;
       last = cur;
       if (!C.ready || !lively() || !C.onscreen) return;
+      if (now() - C.lastCelebrate < 2500 || C.partyHold) return;     // once per change
       celebrate(cur === 'latte' && Math.random() < 0.5 ? 'my eyes!' : null);
     }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   }

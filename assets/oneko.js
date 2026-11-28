@@ -182,8 +182,29 @@
             document.addEventListener("mousemove", mouseHandler);
         }, 3000);
         window.addEventListener("resize", () => { if (anchored) reperch(); });
-        // the hero animates in and fonts may still be loading: settle onto the perch again
-        [250, 900, 1600, 2600].forEach((ms) => setTimeout(() => { if (anchored) reperch(); }, ms));
+        // The hero animates in (and fonts may still be loading): stay out of sight until the
+        // perch has stopped moving, then fade in on it.
+        nekoEl.style.opacity = "0";
+        const born = performance.now();
+        let lastSpot = "";
+        let steady = 0;
+        const settle = setInterval(() => {
+          let ready = !anchored || performance.now() - born > 4500;
+          if (!ready) {
+            reperch();
+            const term = document.getElementById("terminal-window");
+            const shown = !term || Number(getComputedStyle(term).opacity) > 0.95;
+            const spot = Math.round(nekoPosX) + "," + Math.round(nekoPosY + window.scrollY);
+            steady = shown && spot === lastSpot ? steady + 1 : 0;
+            lastSpot = spot;
+            ready = steady >= 2;
+          }
+          if (ready) {
+            clearInterval(settle);
+            nekoEl.style.transition = "opacity 0.35s ease";
+            nekoEl.style.opacity = "1";
+          }
+        }, 120);
         window.addEventListener("load", () => { if (anchored) reperch(); });
     } else {
         document.addEventListener("mousemove", mouseHandler);
@@ -263,8 +284,10 @@
     nekoPosY = spot.y;
     mousePosX = nekoPosX;
     mousePosY = nekoPosY;
-    nekoEl.style.left = `${Math.round(nekoPosX + window.scrollX) - 16}px`;
-    nekoEl.style.top = `${Math.round(nekoPosY + window.scrollY) - 16}px`;
+    const left = `${Math.round(nekoPosX + window.scrollX) - 16}px`;
+    const top = `${Math.round(nekoPosY + window.scrollY) - 16}px`;
+    if (nekoEl.style.left !== left) nekoEl.style.left = left;
+    if (nekoEl.style.top !== top) nekoEl.style.top = top;
   }
 
   function unanchor() {
@@ -394,11 +417,10 @@
   function frame() {
     frameCount += 1;
     if (anchored) {
-      // on its perch: keep the coordinates honest (the page may have scrolled) and just idle
-      const r = nekoEl.getBoundingClientRect();
-      nekoPosX = r.left + 16;
-      nekoPosY = r.top + 16;
-      if (document.visibilityState === "hidden" || r.bottom < -64 || r.top > window.innerHeight + 64) return;
+      // on its perch: follow it (the page scrolls, the terminal can move or resize) and just idle
+      if (document.visibilityState === "hidden") return;
+      reperch();
+      if (nekoPosY < -64 || nekoPosY > window.innerHeight + 64) return;
       idle();
       return;
     }

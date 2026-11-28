@@ -47,6 +47,12 @@
   border-radius: 8px;
 }
 
+/* The cat is white: on the light flavour give it a faint ground shadow so it reads against
+   the pale background. */
+[data-theme="latte"] #oneko {
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--ctp-text) 50%, transparent));
+}
+
 /* ---- pixel particles (z z z, sparkles, confetti, hearts) ---- */
 .pets-fx {
   position: absolute;
