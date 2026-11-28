@@ -1645,10 +1645,31 @@
             }
         } catch (_) { /* the list is only a convenience */ }
         boot();
-        fitBody();
-        if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') document.fonts.ready.then(fitBody);
+        // Keep the resting box honest, and the prompt in sight, whenever the intro changes under us:
+        // fonts arriving, the window resizing, and above all the live Discord presence, which rewrites
+        // the "cat status.txt" line (one short word, or two lines of song title) at any moment.
+        let pinned = true;      // is the visitor looking at the bottom (the prompt)?
+        body.addEventListener('scroll', () => { pinned = body.scrollHeight - body.scrollTop - body.clientHeight < 28; }, { passive: true });
+        const refit = () => {
+            const stick = pinned;
+            fitBody();
+            if (stick && !alt) scrollToBottom();
+        };
+        refit();
+        if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') document.fonts.ready.then(refit);
         let resizeTimer = 0;
-        window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(fitBody, 160); }, { passive: true });
+        window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(refit, 160); }, { passive: true });
+        const liveStatus = $('terminal-live-status');
+        if (liveStatus && 'MutationObserver' in window) {
+            const onPresence = () => {
+                refit();
+                // the line is clamped to two rows in CSS; the full text stays one hover away
+                const full = liveStatus.textContent.replace(/\s+/g, ' ').trim();
+                if (liveStatus.scrollHeight > liveStatus.clientHeight + 2) liveStatus.title = full; else liveStatus.removeAttribute('title');
+            };
+            new MutationObserver(onPresence).observe(liveStatus, { childList: true, characterData: true, subtree: true });
+            onPresence();
+        }
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

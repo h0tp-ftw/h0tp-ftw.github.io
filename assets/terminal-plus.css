@@ -221,6 +221,29 @@
   }
 }
 
+/* The live presence line ("cat status.txt") is written by port-logic.js from Discord: a word, or a
+   whole song title. Two rows at most, so the resting hero keeps its shape (full text in its title). */
+#terminal-live-status {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  /* room for the pulsing status dot's glow inside the clip */
+  margin: -2px -5px;
+  padding: 2px 5px;
+}
+/* a very long song / stream title gives way first, so the artist after it still shows */
+#terminal-live-status a {
+  display: inline-block;
+  max-width: min(32ch, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
 /* message of the day */
 .tp-motd {
   display: flex;
