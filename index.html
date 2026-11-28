@@ -8,22 +8,55 @@
   <meta name="description" content="Portfolio of h0tp-ftw. FOSS developer and AI enthusiast. Explore my projects, setup, and code." />
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  
+  <meta name="author" content="h0tp-ftw" />
+  <meta name="color-scheme" content="dark light" />
+  <!-- Browser chrome colour; kept in sync with the Catppuccin flavour (head script + assets/foundation.js) -->
+  <meta name="theme-color" content="#303446" id="theme-color-meta" />
+
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://h0tp-ftw.github.io/" />
   <meta property="og:title" content="h0tp-ftw | Portfolio & Code" />
   <meta property="og:description" content="Portfolio of h0tp-ftw. FOSS developer and AI enthusiast. Explore my projects, setup, and code." />
-  <meta property="og:image" content="https://github.com/h0tp-ftw.png" />
+  <meta property="og:site_name" content="h0tp-ftw" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:image" content="https://h0tp-ftw.github.io/assets/og.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Hi, I'm h0tp — just another FOSS developer &amp; AI enthusiast. A terminal window on a Catppuccin background." />
 
   <!-- Twitter -->
-  <meta property="twitter:card" content="summary" />
-  <meta property="twitter:url" content="https://h0tp-ftw.github.io/" />
-  <meta property="twitter:title" content="h0tp-ftw | Portfolio & Code" />
-  <meta property="twitter:description" content="Portfolio of h0tp-ftw. FOSS developer and AI enthusiast. Explore my projects, setup, and code." />
-  <meta property="twitter:image" content="https://github.com/h0tp-ftw.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://h0tp-ftw.github.io/" />
+  <meta name="twitter:title" content="h0tp-ftw | Portfolio & Code" />
+  <meta name="twitter:description" content="Portfolio of h0tp-ftw. FOSS developer and AI enthusiast. Explore my projects, setup, and code." />
+  <meta name="twitter:image" content="https://h0tp-ftw.github.io/assets/og.png" />
+  <meta name="twitter:image:alt" content="Hi, I'm h0tp — just another FOSS developer &amp; AI enthusiast. A terminal window on a Catppuccin background." />
 
   <link rel="canonical" href="https://h0tp-ftw.github.io/" />
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "url": "https://h0tp-ftw.github.io/",
+      "name": "h0tp-ftw | Portfolio & Code",
+      "description": "Portfolio of h0tp-ftw. FOSS developer and AI enthusiast. Explore my projects, setup, and code.",
+      "inLanguage": "en",
+      "author": {
+        "@type": "Person",
+        "@id": "https://h0tp-ftw.github.io/#h0tp",
+        "name": "h0tp",
+        "alternateName": "h0tp-ftw",
+        "url": "https://h0tp-ftw.github.io/",
+        "image": "https://github.com/h0tp-ftw.png",
+        "description": "FOSS developer and AI enthusiast.",
+        "knowsAbout": ["Agentic AI", "Machine Learning", "Reinforcement Learning", "Full-Stack Development", "Computational Biology", "Cybersecurity", "Open Source"],
+        "sameAs": ["https://github.com/h0tp-ftw", "https://discordapp.com/users/445586026451173377"]
+      }
+    }
+  </script>
 
   <script>
     // Apply the saved theme before CSS loads to avoid a light/dark flash.
@@ -33,52 +66,51 @@
       if (validThemes.includes(savedTheme)) {
         document.documentElement.dataset.theme = savedTheme;
         document.documentElement.style.colorScheme = savedTheme === 'latte' ? 'light' : 'dark';
+        // Match the browser chrome to the flavour's base colour (--ctp-base).
+        const themeColor = { frappe: '#303446', macchiato: '#24273a', mocha: '#1e1e2e', latte: '#eff1f5' }[savedTheme];
+        document.getElementById('theme-color-meta').setAttribute('content', themeColor);
       }
     } catch (_) {
       // Storage can be unavailable in hardened/private browsing contexts.
     }
   </script>
+  <!-- Self-hosted fonts (variable woff2). The three latin files are what the first viewport needs. -->
+  <link rel="preload" href="assets/fonts/outfit-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/inter-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261127a" />
   <link rel="stylesheet" href="assets/styles.css?v=20260902f" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap"
-    rel="stylesheet" />
+  <link rel="stylesheet" href="assets/fonts/devicon-subset.css?v=20261127a" />
+  <link rel="stylesheet" href="assets/foundation.css?v=20261127a" />
+  <noscript>
+    <style>
+      /* Scroll reveals are added by JS; without it, show everything. */
+      .fade-in-up, .fade-in-left, .fade-in-right { opacity: 1 !important; transform: none !important; }
+    </style>
+  </noscript>
 </head>
 
 <body data-theme="frappe">
+  <a class="skip-link" href="#main">Skip to content</a>
   <!-- Scroll Progress Indicator -->
   <div class="scroll-progress" id="scroll-progress"></div>
 
   <!-- Floating Navigation -->
   <nav class="floating-nav glass-panel" id="floating-nav" aria-label="Section navigation">
-    <button type="button" class="nav-item" data-section="hero" title="Top" aria-label="Go to top">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 2L2 7v10l10 5 10-5V7l-10-5z" />
-      </svg>
+    <button type="button" class="nav-item" data-section="hero" data-label="~" aria-label="Go to top">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 7 5 5-5 5" /><path d="M13 17h6" /></svg>
     </button>
-    <button type="button" class="nav-item" data-section="my-setup" title="My Setup" aria-label="Go to my development setup">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-        <rect x="2" y="3" width="20" height="14" rx="2" />
-        <path d="M8 21h8M12 17v4" />
-      </svg>
+    <button type="button" class="nav-item" data-section="my-setup" data-label="~/setup" aria-label="Go to my development setup">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
     </button>
-    <button type="button" class="nav-item" data-section="featured-projects" title="My Projects" aria-label="Go to my projects">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z" />
-      </svg>
+    <button type="button" class="nav-item" data-section="featured-projects" data-label="~/projects" aria-label="Go to my projects">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></svg>
     </button>
-    <button type="button" class="nav-item" data-section="surprise-section" title="Discover" aria-label="Go to starred project discovery">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-      </svg>
+    <button type="button" class="nav-item" data-section="surprise-section" data-label="~/stars" aria-label="Go to starred project discovery">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.800l-5.2 2.8 1-5.8-4.3-4.1 5.9-.800Z" /></svg>
     </button>
-    <button type="button" class="nav-item" data-section="cool-people" title="People" aria-label="Go to people I follow">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-        <path
-          d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-      </svg>
+    <button type="button" class="nav-item" data-section="cool-people" data-label="~/people" aria-label="Go to people I follow">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.25" /><path d="M3 19.500c.6-3 3-4.75 6-4.750s5.4 1.75 6 4.75" /><path d="M15.5 5.600a3.25 3.25 0 0 1 0 5.800M18 14.900c1.6.7 2.7 2.2 3 4.6" /></svg>
     </button>
   </nav>
 
@@ -102,7 +134,7 @@
   <div class="top-nav-container">
     <!-- 4-Theme Interactive Switcher with Distinct Icons -->
     <div class="theme-switcher glass-panel" id="theme-switcher" role="radiogroup" aria-label="Catppuccin color scheme">
-      <button type="button" class="theme-btn" data-theme-val="frappe" aria-label="Frappé Theme" title="Frappé (Dark Default)">
+      <button type="button" class="theme-btn" role="radio" data-theme-val="frappe" aria-label="Frappé theme">
         <svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
           <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
@@ -112,7 +144,7 @@
         </svg>
         <span class="theme-btn-label">Frappé</span>
       </button>
-      <button type="button" class="theme-btn" data-theme-val="macchiato" aria-label="Macchiato Theme" title="Macchiato (Medium Dark)">
+      <button type="button" class="theme-btn" role="radio" data-theme-val="macchiato" aria-label="Macchiato theme">
         <svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M6 2h12l-1.5 18a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2L6 2z"></path>
           <path d="M6.8 8h10.4"></path>
@@ -120,7 +152,7 @@
         </svg>
         <span class="theme-btn-label">Macchiato</span>
       </button>
-      <button type="button" class="theme-btn" data-theme-val="mocha" aria-label="Mocha Theme" title="Mocha (Deep Dark)">
+      <button type="button" class="theme-btn" role="radio" data-theme-val="mocha" aria-label="Mocha theme">
         <svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
           <path d="M19 2v4"></path>
@@ -128,7 +160,7 @@
         </svg>
         <span class="theme-btn-label">Mocha</span>
       </button>
-      <button type="button" class="theme-btn" data-theme-val="latte" aria-label="Latte Theme" title="Latte (Daylight)">
+      <button type="button" class="theme-btn" role="radio" data-theme-val="latte" aria-label="Latte theme">
         <svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="4"></circle>
           <path d="M12 2v2"></path>
@@ -149,9 +181,11 @@
   <header class="hero" id="hero">
     <div class="hero-content fade-in-up">
       <div class="profile-image">
-        <img src="https://github.com/h0tp-ftw.png" alt="h0tp-ftw" width="460" height="460" fetchpriority="high" decoding="async" />
+        <img src="https://github.com/h0tp-ftw.png" alt="h0tp-ftw" width="460" height="460" fetchpriority="high" decoding="async" onerror="this.onerror=null;this.src='assets/avatar-fallback.svg?v=20261127a'" />
       </div>
+      <p class="hero-eyebrow"><span class="hero-handle">h0tp-ftw</span><span class="hero-role">FOSS developer &amp; AI enthusiast</span></p>
       <h1 class="username">Hi, I'm <span class="gradient-text">h0tp</span> <a href="https://petdex.dev/pets/clawd-4" target="_blank" rel="noopener noreferrer" class="clawd-mascot-link" title="Clawd · Original Claude Code pixel mascot by @fecet on petdex.dev" aria-label="Clawd pixel mascot by fecet on Petdex"><img src="assets/clawd-idle.gif?v=20260902f" alt="Clawd pixel crab mascot" class="clawd-mascot-img pixelated" id="clawd-mascot" width="52" height="56" /></a></h1>
+      <p class="hero-lede">Building autonomous agent systems, dev tools, and learning utilities like <a href="https://github.com/h0tp-ftw/ankimon" target="_blank" rel="noopener">Ankimon</a>.</p>
       <div class="terminal-window" id="terminal-window" tabindex="0" role="region" aria-label="Interactive Terminal">
         <canvas id="terminal-matrix-canvas" class="terminal-matrix-canvas" style="display: none;"></canvas>
         <div class="terminal-header">
@@ -195,14 +229,18 @@
         </a>
       </div>
     </div>
+    <a class="scroll-cue" href="#my-setup" aria-label="Scroll to my development setup">
+      <span class="scroll-cue-label">scroll</span>
+      <span class="scroll-cue-line" aria-hidden="true"></span>
+    </a>
   </header>
 
+  <main id="main" tabindex="-1">
   <!-- My Setup Section - FIXED LAYOUT! -->
   <section class="my-setup" id="my-setup">
     <div class="section-header fade-in-up">
-      <h2 class="section-title">
-        💻 <span class="gradient-text">My Development Setup</span>
-      </h2>
+      <p class="section-eyebrow"><span class="section-index">01</span><span class="section-path">~/setup</span></p>
+      <h2 class="section-title">My Development Setup</h2>
       <p class="section-subtitle">
         The tools and tech that power my workflow
       </p>
@@ -218,15 +256,15 @@
         </span>
         <div class="setup-chips">
           <a href="https://www.microsoft.com/windows" target="_blank" rel="noopener" class="setup-chip">
-            <img src="https://img.icons8.com/color/512/windows-11.png" alt="Windows" class="chip-logo" />
+            <span class="chip-icon chip-icon--windows" aria-hidden="true"></span>
             <span>Windows</span>
           </a>
           <a href="https://ubuntu.com/" target="_blank" rel="noopener" class="setup-chip">
-            <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/ubuntu/ubuntu-original.svg" alt="Ubuntu" class="chip-logo chip-logo-round" />
+            <span class="chip-icon chip-icon--ubuntu" aria-hidden="true"></span>
             <span>Ubuntu</span>
           </a>
           <a href="https://antigravity.google" target="_blank" rel="noopener" class="setup-chip">
-            <img src="https://antigravity.google/favicon.ico" alt="Antigravity" class="chip-logo chip-logo-round" />
+            <span class="chip-icon chip-icon--antigravity" aria-hidden="true"></span>
             <span>Antigravity</span>
           </a>
         </div>
@@ -239,10 +277,10 @@
           Core Skills
         </span>
         <div class="setup-chips">
-          <span class="setup-chip no-link">&#x1F916; <span>Agentic AI &amp; ML/RL</span></span>
-          <span class="setup-chip no-link">&#x1F310; <span>Full-Stack Dev</span></span>
-          <span class="setup-chip no-link">&#x1F9EC; <span>Computational Biology</span></span>
-          <span class="setup-chip no-link">&#x1F512; <span>Cybersecurity</span></span>
+          <span class="setup-chip no-link"><span class="chip-icon chip-icon--agent" aria-hidden="true"></span><span>Agentic AI &amp; ML/RL</span></span>
+          <span class="setup-chip no-link"><span class="chip-icon chip-icon--stack" aria-hidden="true"></span><span>Full-Stack Dev</span></span>
+          <span class="setup-chip no-link"><span class="chip-icon chip-icon--dna" aria-hidden="true"></span><span>Computational Biology</span></span>
+          <span class="setup-chip no-link"><span class="chip-icon chip-icon--shield" aria-hidden="true"></span><span>Cybersecurity</span></span>
         </div>
       </div>
 
@@ -254,15 +292,15 @@
         </span>
         <div class="setup-chips">
           <a href="https://docs.anthropic.com/en/docs/agents-and-tools/claude-code/overview" target="_blank" rel="noopener" class="setup-chip">
-            <img src="https://cdn.jsdelivr.net/npm/simple-icons@v11/icons/anthropic.svg" alt="Claude Code" class="chip-logo chip-logo-monochrome" />
+            <span class="chip-icon chip-icon--claudecode" aria-hidden="true"></span>
             <span>Claude Code</span>
           </a>
           <a href="https://openai.com/" target="_blank" rel="noopener" class="setup-chip">
-            <img src="https://cdn.jsdelivr.net/npm/simple-icons@v11/icons/openai.svg" alt="Codex" class="chip-logo chip-logo-monochrome" />
+            <span class="chip-icon chip-icon--openai" aria-hidden="true"></span>
             <span>Codex</span>
           </a>
           <a href="https://jules.google.com/" target="_blank" rel="noopener" class="setup-chip">
-            <img src="https://jules.google/docs/_astro/logo.CRRa4vtC.svg" alt="Jules" class="chip-logo" />
+            <span class="chip-icon chip-icon--jules" aria-hidden="true"></span>
             <span>Jules</span>
           </a>
         </div>
@@ -276,15 +314,15 @@
         </span>
         <div class="setup-chips">
           <a href="https://claude.ai/" target="_blank" rel="noopener" class="setup-chip">
-            <img src="https://cdn.jsdelivr.net/npm/simple-icons@v11/icons/anthropic.svg" alt="Claude" class="chip-logo chip-logo-monochrome" />
+            <span class="chip-icon chip-icon--claude" aria-hidden="true"></span>
             <span>Claude Opus 4.6</span>
           </a>
           <a href="https://gemini.google.com/" target="_blank" rel="noopener" class="setup-chip">
-            <img src="https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg" alt="Gemini" class="chip-logo" />
+            <span class="chip-icon chip-icon--gemini" aria-hidden="true"></span>
             <span id="gemini-model-name">Gemini Flash</span>
           </a>
           <a href="https://www.perplexity.ai/" target="_blank" rel="noopener" class="setup-chip">
-            <img src="https://uxwing.com/wp-content/themes/uxwing/download/brands-and-social-media/perplexity-ai-icon.png" alt="Perplexity" class="chip-logo" />
+            <span class="chip-icon chip-icon--perplexity" aria-hidden="true"></span>
             <span>Perplexity</span>
           </a>
         </div>
@@ -295,6 +333,7 @@
   <!-- Featured Projects Section -->
   <section class="featured-projects" id="featured-projects">
     <div class="section-header fade-in-up">
+      <p class="section-eyebrow"><span class="section-index">02</span><span class="section-path">~/projects</span></p>
       <h2 class="section-title">My Projects</h2>
       <p class="section-subtitle">
         Repositories I've created and contributed to
@@ -311,9 +350,8 @@
   <!-- Discover Starred Projects -->
   <section class="surprise-section" id="surprise-section">
     <div class="section-header fade-in-up">
-      <h2 class="section-title">
-        ✨ <span class="gradient-text">Discover Starred Projects</span>
-      </h2>
+      <p class="section-eyebrow"><span class="section-index">03</span><span class="section-path">~/stars</span></p>
+      <h2 class="section-title">Discover Starred Projects</h2>
       <p class="section-subtitle">
         Explore amazing projects I've starred on GitHub
       </p>
@@ -363,9 +401,8 @@
   <!-- Cool People Section -->
   <section class="cool-people" id="cool-people">
     <div class="section-header fade-in-up">
-      <h2 class="section-title">
-        😎 <span class="gradient-text">Cool People I Follow</span>
-      </h2>
+      <p class="section-eyebrow"><span class="section-index">04</span><span class="section-path">~/people</span></p>
+      <h2 class="section-title">Cool People I Follow</h2>
       <p class="section-subtitle">Amazing developers on GitHub</p>
     </div>
     <div class="people-grid" id="people-grid">
@@ -376,27 +413,60 @@
     </div>
   </section>
 
+  </main>
+
   <!-- Footer -->
-  <footer class="footer">
-    <p class="footer-text">Built with ❤️ by h0tp</p>
-    <p class="footer-disclaimer" style="
-          font-size: 0.8rem;
-          margin-top: 1rem;
-          opacity: 0.7;
-          max-width: 600px;
-          margin-left: auto;
-          margin-right: auto;
-        ">
-      Disclaimer: All content provided on this website is for educational
-      purposes only. I am not responsible for any liabilities or actions taken
-      based on this information.
-    </p>
+  <footer class="footer" id="footer">
+    <div class="footer-inner">
+      <div class="footer-signoff">
+        <p class="footer-prompt" aria-hidden="true"><span class="terminal-user">h0tp</span>@<span class="terminal-prompt">portfolio</span>:<span class="terminal-path">~</span>$ exit<span class="footer-caret"></span></p>
+        <p class="footer-text">Built with <span class="footer-heart" role="img" aria-label="love">♥</span> by h0tp</p>
+        <p class="footer-note">Just another caffeinated FOSS developer. Thanks for scrolling.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div class="footer-col">
+          <p class="footer-col-label">~/elsewhere</p>
+          <ul>
+            <li><a class="footer-link" href="https://github.com/h0tp-ftw" target="_blank" rel="noopener">GitHub<span class="footer-link-arrow" aria-hidden="true"></span></a></li>
+            <li><a class="footer-link" href="https://discordapp.com/users/445586026451173377" target="_blank" rel="noopener">Discord<span class="footer-link-arrow" aria-hidden="true"></span></a></li>
+            <li><a class="footer-link" href="https://github.com/h0tp-ftw/ankimon" target="_blank" rel="noopener">Ankimon<span class="footer-link-arrow" aria-hidden="true"></span></a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <p class="footer-col-label">~/here</p>
+          <ul>
+            <li><a class="footer-link" href="#my-setup">Setup</a></li>
+            <li><a class="footer-link" href="#featured-projects">Projects</a></li>
+            <li><a class="footer-link" href="#surprise-section">Stars</a></li>
+            <li><a class="footer-link" href="#cool-people">People</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <p class="footer-col-label">~/guides</p>
+          <ul>
+            <li><a class="footer-link" href="/youtube-music-together/">YouTube Music Together</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-bottom">
+      <p class="footer-disclaimer">
+        Disclaimer: All content provided on this website is for educational
+        purposes only. I am not responsible for any liabilities or actions taken
+        based on this information.
+      </p>
+      <a class="footer-top" href="#hero">
+        <span>back to top</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+      </a>
+    </div>
   </footer>
 
   <script src="assets/site-config.js?v=20260902f"></script>
   <script src="assets/vanilla-tilt.js?v=20260902f"></script>
   <script src="assets/port-logic.js?v=20260902f"></script>
   <script src="assets/oneko.js?v=20260902f"></script>
+  <script src="assets/foundation.js?v=20261127a" defer></script>
 </body>
 
 </html>
