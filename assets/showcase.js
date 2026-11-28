@@ -395,14 +395,14 @@
             for (var i = 0; i < 6; i++) html += skeletonTile('sc-skel-star');
             surprise.appendChild(el('div', 'loading-state sc-skel sc-skel-stars', html));
         }
+        // The "all stars" drawer starts collapsed: no skeleton (and no spinner) in there —
+        // an invisible infinite animation would still cost style + paint every frame.
+        // showStarsSkeleton() adds one only while the drawer is open and still empty.
         var stars = doc.getElementById('stars-grid');
         var starsLoading = stars && stars.querySelector('.loading-state');
         if (starsLoading && !starsLoading.classList.contains('state-panel')) {
             stars.classList.add('sc-stars-grid');
-            var html2 = '<span class="sr-only">Loading starred projects…</span>';
-            for (var j = 0; j < 6; j++) html2 += skeletonTile('sc-skel-star');
-            starsLoading.className = 'loading-state sc-skel sc-skel-stars';
-            starsLoading.innerHTML = html2;
+            starsLoading.remove();
         }
         var people = doc.getElementById('people-grid');
         var peopleLoading = people && people.querySelector('.loading-state');
@@ -428,11 +428,19 @@
     // missing. Inside our grids it is dressed as a terminal listing with a way out.
 
     var STATE_KINDS = {
-        'featured-projects-grid': { path: '~/projects', tab: 'repositories' },
-        'surprise-cards-grid': { path: '~/stars', tab: 'stars' },
-        'stars-grid': { path: '~/stars', tab: 'stars' },
-        'people-grid': { path: '~/people', tab: 'following' }
+        'featured-projects-grid': { path: '~/projects', tab: 'repositories', data: 'repos', noun: 'projects' },
+        'surprise-cards-grid': { path: '~/stars', tab: 'stars', data: 'starred', noun: 'starred repos' },
+        'stars-grid': { path: '~/stars', tab: 'stars', data: 'starred', noun: 'starred repos' },
+        'people-grid': { path: '~/people', tab: 'following', data: 'following', noun: 'this list' }
     };
+
+    // port-logic's fetchers swallow network errors and hand back [], so a failed
+    // load arrives here looking like "nothing to show". If the snapshot for this
+    // section never loaded, say so honestly instead.
+    function loadFailed(kind) {
+        try { return typeof snapshotCache !== 'undefined' && snapshotCache[kind.data] === null; }
+        catch (err) { return false; }
+    }
 
     function dressState(grid, kind) {
         var panel = grid.querySelector(':scope > .state-panel:not(.sc-state)');
@@ -442,6 +450,13 @@
         panel.insertBefore(el('p', 'sc-empty-cmd', '$ ls ' + esc(kind.path)), panel.firstChild);
         var actions = el('div', 'sc-state-actions');
         var retry = panel.querySelector('.state-retry');
+        if (!retry && loadFailed(kind)) {
+            var title = panel.querySelector('.state-title');
+            var detail = panel.querySelector('.state-detail');
+            if (title) title.textContent = "cannot access '" + kind.path + "': no answer from GitHub";
+            if (!detail) { detail = el('p', 'state-detail'); if (title) title.after(detail); else panel.appendChild(detail); }
+            detail.textContent = "Couldn't load " + kind.noun + ' right now — it all lives on GitHub too.';
+        }
         if (retry) { retry.classList.add('sc-btn', 'sc-btn--small'); actions.appendChild(retry); }
         var link = el('a', 'sc-btn sc-btn--small', 'browse on github' + ICON.arrow);
         link.href = 'https://github.com/' + encodeURIComponent(user) + '?tab=' + kind.tab;
@@ -459,6 +474,15 @@
             run();
             if ('MutationObserver' in window) new MutationObserver(run).observe(grid, { childList: true });
         });
+    }
+
+    function showStarsSkeleton() {
+        var stars = doc.getElementById('stars-grid');
+        if (!stars || stars.children.length) return;
+        stars.classList.add('sc-stars-grid');
+        var html = '<span class="sr-only">Loading starred projects…</span>';
+        for (var j = 0; j < 6; j++) html += skeletonTile('sc-skel-star');
+        stars.appendChild(el('div', 'loading-state sc-skel sc-skel-stars', html));
     }
 
     // ============================================
@@ -506,8 +530,6 @@
         card.target = '_blank';
         card.rel = 'noopener';
         if (note.accent && /^[a-z0-9]+$/i.test(note.accent)) card.style.setProperty('--tile-accent', 'var(--ctp-' + note.accent.toLowerCase() + ')');
-        card.setAttribute('aria-label', (note.title || repo.name) + ' — ' + (item.text ? item.text + ' ' : '') +
-            item.stars + ' stars, ' + forks + ' forks. Open on GitHub');
         card.innerHTML =
             '<span class="sc-glow" aria-hidden="true"></span>' +
             '<span class="sc-feature-art" aria-hidden="true"></span>' +
@@ -869,7 +891,9 @@
             chips.querySelectorAll('.sc-chip').forEach(function (chip) {
                 var n = byTerm.filter(function (r) { return matchesLang(r, chip.dataset.lang); }).length;
                 chip.querySelector('.sc-chip-count').textContent = n;
-                chip.classList.toggle('is-empty', n === 0 && chip.dataset.lang !== state.lang);
+                var empty = n === 0 && chip.dataset.lang !== state.lang;
+                chip.classList.toggle('is-empty', empty);
+                chip.disabled = empty;   // nothing behind it for this search
                 chip.setAttribute('aria-pressed', String(chip.dataset.lang === state.lang));
             });
             sort.querySelectorAll('.sc-seg').forEach(function (seg) {
@@ -977,14 +1001,14 @@
         chip.innerHTML =
             '<span class="sc-person-avatar" data-initial="' + esc(String(user.login || '?').charAt(0).toUpperCase()) + '">' +
                 '<img src="' + esc(safeUrl(user.avatar_url)) + '" alt="" width="40" height="40" loading="lazy" decoding="async" /></span>' +
-            '<span class="sc-person-id"><span class="sc-person-name">' + esc(name) + '</span>' +
-                '<span class="sc-person-login">@' + esc(user.login) + '</span></span>' +
+            '<span class="sc-person-id"><span class="sc-person-name">' + esc(name) + '</span> ' +
+                '<span class="sc-person-login">@' + esc(user.login) + '</span></span> ' +
             '<span class="sc-person-go" aria-hidden="true">' + ICON.arrow + '</span>' +
             '<span class="sc-person-bio"></span>';
         chip.querySelector('.sc-person-bio').textContent = bio;
         chip.__user = { login: String(user.login || ''), name: name, bio: bio, avatar: safeUrl(user.avatar_url) };
         if (duplicate) { chip.setAttribute('aria-hidden', 'true'); chip.tabIndex = -1; chip.classList.add('is-clone'); }
-        else chip.setAttribute('aria-label', name + ' (@' + user.login + ')' + (bio ? ' — ' + bio : '') + '. Open GitHub profile');
+        else chip.appendChild(el('span', 'sr-only', ' — GitHub profile'));
         return chip;
     }
 
@@ -1182,6 +1206,7 @@
             var byKeyboard = e.detail === 0;
             setTimeout(function () {
                 if (toggle.getAttribute('aria-expanded') !== 'true') return;
+                showStarsSkeleton();   // only if the list is still on its way
                 var top = drawer.getBoundingClientRect().top;
                 var vh = window.innerHeight || doc.documentElement.clientHeight;
                 if (top < 0 || top > vh * 0.4) {

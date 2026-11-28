@@ -19,11 +19,16 @@
   --sc-dot-ring: color-mix(in srgb, var(--ctp-text) 28%, transparent);
   --sc-elev: 0 14px 30px -22px var(--sc-shadow);
   --sc-elev-hover: 0 22px 38px -22px var(--sc-shadow);
+  /* small text: AA (≥4.5:1) on the card surface in every flavour */
+  --sc-caption: var(--caption, var(--ctp-subtext0));
+  --sc-accent-text: color-mix(in srgb, var(--accent) 62%, var(--ctp-text));
 }
 
 :root[data-theme="latte"] .featured-projects,
 :root[data-theme="latte"] .surprise-section,
 :root[data-theme="latte"] .cool-people {
+  --sc-caption: var(--caption, var(--ctp-subtext1));
+  --sc-accent-text: color-mix(in srgb, var(--accent) 48%, var(--ctp-text));
   /* white cards on a near-white page: a firmer hairline and a contact shadow carry the edge */
   --sc-line: color-mix(in srgb, var(--ctp-text) 16%, transparent);
   --sc-line-strong: color-mix(in srgb, var(--ctp-text) 26%, transparent);
@@ -189,7 +194,7 @@ a.sc-person:focus-visible {
   font-family: var(--font-mono);
   font-size: 0.76rem;
   letter-spacing: -0.01em;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-stat {
@@ -296,7 +301,7 @@ a.sc-person:focus-visible {
   gap: 0.75rem;
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-path {
@@ -312,7 +317,7 @@ a.sc-person:focus-visible {
   font-size: 0.68rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--tile-accent);
+  color: color-mix(in srgb, var(--tile-accent) 62%, var(--ctp-text));
   background: color-mix(in srgb, var(--tile-accent) 12%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tile-accent) 36%, transparent);
 }
@@ -350,7 +355,7 @@ a.sc-person:focus-visible {
   border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
   box-shadow: inset 0 0 0 1px var(--sc-line);
 }
 
@@ -389,7 +394,7 @@ a.sc-person:focus-visible {
   font-size: 0.7rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-bigstat-label .sc-ico {
@@ -405,7 +410,7 @@ a.sc-person:focus-visible {
   padding-bottom: 0.05rem;
   font-family: var(--font-mono);
   font-size: 0.76rem;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-open {
@@ -502,7 +507,7 @@ a.sc-person:focus-visible {
   margin: 0 0 0.9rem;
   font-size: 0.92rem;
   line-height: 1.55;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -573,11 +578,11 @@ a.sc-person:focus-visible {
   margin: 0 0 0.35rem;
   font-family: var(--font-mono);
   font-size: 0.76rem;
-  color: var(--ctp-overlay1);
+  color: var(--sc-caption);
 }
 
 .sc-index-label span {
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-row {
@@ -613,7 +618,7 @@ a.sc-person:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.8rem;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-row .sc-meta {
@@ -720,7 +725,7 @@ a.sc-person:focus-visible {
   border-radius: 999px;
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
+  color: var(--sc-accent-text);
   background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
 
@@ -794,7 +799,7 @@ a.sc-person:focus-visible {
   font-family: var(--font-mono);
   font-size: 0.9rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--sc-accent-text);
 }
 
 .sc-star-id {
@@ -811,7 +816,7 @@ a.sc-person:focus-visible {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   line-height: 1.3;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-star-name {
@@ -831,7 +836,7 @@ a.sc-person:focus-visible {
   margin: 0 0 0.5rem;
   font-size: 0.88rem;
   line-height: 1.5;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -935,7 +940,7 @@ a.sc-person:focus-visible {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 500;
-  color: var(--accent);
+  color: var(--sc-accent-text);
   background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
 
@@ -1041,7 +1046,7 @@ a.sc-person:focus-visible {
 }
 
 .search-input.sc-search::placeholder {
-  color: var(--ctp-overlay1);
+  color: var(--sc-caption);
   opacity: 1;
 }
 
@@ -1068,7 +1073,7 @@ a.sc-person:focus-visible {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
   font-family: var(--font-mono);
   font-size: 0.78rem;
   letter-spacing: -0.01em;
@@ -1083,7 +1088,7 @@ a.sc-person:focus-visible {
 }
 
 .sc-seg[aria-pressed="true"] {
-  color: var(--accent);
+  color: var(--sc-accent-text);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
@@ -1125,7 +1130,7 @@ a.sc-person:focus-visible {
 .sc-chip-count {
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
-  color: var(--ctp-overlay1);
+  color: var(--sc-caption);
 }
 
 .sc-chip[aria-pressed="true"] {
@@ -1135,11 +1140,17 @@ a.sc-person:focus-visible {
 }
 
 .sc-chip[aria-pressed="true"] .sc-chip-count {
-  color: var(--accent);
+  color: var(--sc-accent-text);
 }
 
 .sc-chip.is-empty {
   opacity: 0.42;
+  cursor: default;
+}
+
+.sc-chip.is-empty:hover {
+  color: var(--ctp-subtext1);
+  box-shadow: inset 0 0 0 1px var(--sc-line-strong);
 }
 
 .sc-chip:focus-visible,
@@ -1154,7 +1165,7 @@ a.sc-person:focus-visible {
   margin: 18px auto 14px;
   font-family: var(--font-mono);
   font-size: 0.76rem;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-result b {
@@ -1186,7 +1197,7 @@ a.sc-person:focus-visible {
 
 .sc-empty-out {
   margin-bottom: 0.75rem !important;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 /* empty / error panels from port-logic's renderState(), dressed by showcase.js */
@@ -1220,6 +1231,7 @@ a.sc-person:focus-visible {
 .sc-state .sc-empty-cmd {
   margin: 0;
   font-size: 0.88rem;
+  color: var(--ctp-text);
 }
 
 .sc-state .state-title {
@@ -1232,14 +1244,14 @@ a.sc-person:focus-visible {
 
 .sc-state .state-title::before {
   content: "ls: ";
-  color: var(--ctp-overlay1);
+  color: var(--sc-caption);
 }
 
 .sc-state .state-detail {
   max-width: none;
   margin: 0;
   font-size: 0.8rem;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-state-actions {
@@ -1402,7 +1414,7 @@ a.sc-btn .sc-arrow {
 .sc-person-login {
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
   white-space: nowrap;
 }
 
@@ -1492,7 +1504,7 @@ a.sc-btn .sc-arrow {
   overflow: hidden;
   font-size: 0.86rem;
   line-height: 1.45;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-people--rich .sc-person-bio:empty {
@@ -1615,7 +1627,7 @@ a.sc-btn .sc-arrow {
 .sc-pop-login {
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  color: var(--ctp-subtext0);
+  color: var(--sc-caption);
 }
 
 .sc-pop-bio {
@@ -1634,7 +1646,7 @@ a.sc-btn .sc-arrow {
   gap: 0.4rem;
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  color: var(--accent);
+  color: var(--sc-accent-text);
 }
 
 /* touch screens: a swipeable row of fuller cards, bio always visible */
@@ -1695,7 +1707,7 @@ a.sc-btn .sc-arrow {
     overflow: hidden;
     font-size: 0.82rem;
     line-height: 1.45;
-    color: var(--ctp-subtext0);
+    color: var(--sc-caption);
   }
 
   .sc-person-bio:empty {
@@ -1711,6 +1723,22 @@ a.sc-btn .sc-arrow {
   .sc-pop {
     display: none;
   }
+}
+
+/* Nothing animates inside a closed drawer (collapsed / inert containers still
+   lay out, so an infinite shimmer there would cost style + paint every frame). */
+.all-stars-inline.collapsed *,
+.sc-more:not(.is-open) *,
+[inert] .sc-skel-line,
+[inert] .sc-skel-chip {
+  animation-play-state: paused !important;
+}
+
+.all-stars-inline.collapsed .sc-skel-line,
+.sc-more:not(.is-open) .sc-skel-line,
+[inert] .sc-skel-line,
+[inert] .sc-skel-chip {
+  animation: none !important;
 }
 
 /* ============================================
