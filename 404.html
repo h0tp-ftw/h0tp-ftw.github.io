@@ -19,9 +19,11 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Outfit:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <!-- Self-hosted fonts, shared with the home page (same URLs, so they come from the same cache). -->
+  <link rel="preload" href="/assets/fonts/outfit-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/inter-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/jetbrains-mono-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts/fonts.css?v=20261127a">
   <style>
     /* ---- Catppuccin flavours (values mirror assets/styles.css) ---- */
     :root,:root[data-theme="frappe"]{--ctp-rosewater:#f2d5cf;--ctp-flamingo:#eebebe;--ctp-pink:#f4b8e4;--ctp-mauve:#ca9ee6;--ctp-red:#e78284;--ctp-maroon:#ea999c;--ctp-peach:#ef9f76;--ctp-yellow:#e5c890;--ctp-green:#a6d189;--ctp-teal:#81c8be;--ctp-sky:#99d1db;--ctp-sapphire:#85c1dc;--ctp-blue:#8caaee;--ctp-lavender:#babbf1;--ctp-text:#c6d0f5;--ctp-subtext1:#b5bfe2;--ctp-subtext0:#a5adce;--ctp-overlay2:#949cbb;--ctp-overlay1:#838ba7;--ctp-overlay0:#737994;--ctp-surface2:#626880;--ctp-surface1:#51576d;--ctp-surface0:#414559;--ctp-base:#303446;--ctp-mantle:#292c3c;--ctp-crust:#232634;--accent:var(--ctp-mauve);--accent-2:var(--ctp-pink);color-scheme:dark}
@@ -35,10 +37,13 @@
       --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       --hair: color-mix(in srgb, var(--ctp-text) 10%, transparent);
       --hair-strong: color-mix(in srgb, var(--ctp-text) 18%, transparent);
-      --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+      --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
+      --accent-text: var(--accent);
       --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     }
+    /* Latte: accent-coloured small text is darkened a touch for contrast (same rule as the home page) */
+    :root[data-theme="latte"] { --accent-text: color-mix(in srgb, var(--accent) 78%, var(--ctp-text)); }
     *, *::before, *::after { box-sizing: border-box; }
     * { margin: 0; }
     html { -webkit-text-size-adjust: 100%; }
@@ -77,31 +82,38 @@
     .home-link:hover svg { transform: translateX(-3px); }
     .flavours { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--ctp-mantle) 70%, transparent); border: 1px solid var(--hair); }
     .flavour {
-      display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 9px;
       border: 0; border-radius: 999px; background: transparent; color: var(--ctp-subtext0); cursor: pointer;
       transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s var(--ease-out);
     }
+    /* The current flavour spells its name out; the others stay icons (as on the home page). */
+    .flavour-name {
+      display: inline-block; max-width: 0; overflow: hidden; opacity: 0;
+      font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; line-height: 1; white-space: nowrap;
+      transition: max-width 0.32s var(--ease-out), opacity 0.2s ease, margin-left 0.32s var(--ease-out);
+    }
+    .flavour[aria-checked="true"] .flavour-name { max-width: 6rem; margin-left: 0.45rem; opacity: 1; }
     .flavour:hover { color: var(--ctp-text); background: color-mix(in srgb, var(--ctp-text) 8%, transparent); }
     .flavour:active { transform: scale(0.92); }
-    .flavour[aria-checked="true"] { color: var(--ctp-base); background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 40%, transparent); }
+    .flavour[aria-checked="true"] { color: var(--accent-text); background: var(--accent-soft); }
 
     /* ---- stage ---- */
     main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; padding: clamp(0.5rem, 2vh, 2rem) clamp(1.1rem, 4vw, 2rem) clamp(1.5rem, 4vh, 3rem); }
     .stage { position: relative; width: min(720px, 100%); text-align: center; }
-    .kicker { font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent); }
+    .kicker { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.01em; color: var(--accent-text); }
     .kicker span { color: var(--ctp-subtext0); }
     h1 {
       margin-top: 0.9rem;
-      font-family: var(--font-heading); font-weight: 800; font-size: clamp(2.6rem, 8.4vw, 4.75rem); line-height: 1; letter-spacing: -0.035em;
+      font-family: var(--font-heading); font-weight: 600; font-size: clamp(2.75rem, 9vw, 5.25rem); line-height: 0.98; letter-spacing: -0.05em;
       color: var(--ctp-text); text-wrap: balance;
     }
-    h1 .grad { font-family: var(--font-mono); font-weight: 600; font-size: 0.86em; letter-spacing: -0.06em; background: linear-gradient(120deg, var(--accent) 10%, var(--accent-2) 90%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+    h1 .grad { display: inline-block; padding-bottom: 0.08em; margin-bottom: -0.08em; font-family: var(--font-mono); font-weight: 500; font-size: 0.84em; letter-spacing: -0.07em; background: linear-gradient(100deg, var(--ctp-pink) -10%, var(--ctp-mauve) 35%, var(--ctp-blue) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
     .lede { margin: 1.1rem auto 0; max-width: 52ch; text-wrap: balance; }
 
     /* ---- terminal ---- */
     .term-wrap { position: relative; margin-top: clamp(4.4rem, 9vh, 5rem); text-align: left; }
     .terminal {
-      position: relative; border-radius: 14px; overflow: hidden;
+      position: relative; border-radius: 16px; overflow: hidden;
       background: var(--ctp-mantle); border: 1px solid var(--hair-strong);
       box-shadow: 0 1px 2px color-mix(in srgb, var(--ctp-crust) 60%, transparent), 0 30px 60px -30px color-mix(in srgb, var(--ctp-crust) 95%, transparent);
       font-family: var(--font-mono); font-size: 0.9rem; line-height: 1.7;
@@ -113,7 +125,7 @@
     .term-head i:nth-child(2) { background: var(--ctp-yellow); }
     .term-head i:nth-child(3) { background: var(--ctp-green); }
     .term-head span { margin-left: auto; font-size: 0.76rem; color: var(--ctp-subtext0); }
-    .term-body { padding: 1.1rem 1.2rem 1.2rem; color: var(--ctp-text); height: clamp(212px, 28vh, 300px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ctp-surface1) transparent; cursor: text; }
+    .term-body { padding: 1.1rem 1.2rem 1.2rem; color: var(--ctp-text); height: clamp(212px, 27vh, 300px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ctp-surface1) transparent; cursor: text; }
     .term-body p, .term-body div.row { white-space: pre-wrap; overflow-wrap: anywhere; }
     .term-body .gap { margin-top: 0.3rem; }
     .t-user { color: var(--ctp-blue); } .t-host { color: var(--ctp-green); } .t-path { color: var(--ctp-peach); }
@@ -159,17 +171,18 @@
     /* ---- actions ---- */
     .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 1.75rem; }
     .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 48px; padding: 0 1.3rem;
-      border-radius: 12px; border: 1px solid transparent; background: transparent; cursor: pointer;
-      font-family: var(--font-body); font-weight: 600; font-size: 1rem; text-decoration: none; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 3.25rem; padding: 0 1.4rem;
+      border-radius: 999px; border: 1px solid transparent; background: transparent; cursor: pointer;
+      font-family: var(--font-body); font-weight: 600; font-size: 1rem; letter-spacing: -0.01em; text-decoration: none; white-space: nowrap;
       transition: transform 0.18s var(--ease-out), box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
     }
     .btn:active { transform: translateY(1px) scale(0.99); }
-    .btn-primary { background: var(--accent); color: var(--ctp-base); box-shadow: 0 10px 26px -12px color-mix(in srgb, var(--accent) 85%, transparent); }
-    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 32px -14px var(--accent); }
-    .btn-ghost { color: var(--ctp-text); border-color: var(--hair-strong); background: color-mix(in srgb, var(--ctp-text) 5%, transparent); }
-    .btn-ghost:hover { transform: translateY(-2px); border-color: var(--accent-line); background: var(--accent-soft); }
-    .btn kbd { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 500; padding: 0.12rem 0.45rem; border-radius: 6px; background: color-mix(in srgb, var(--ctp-base) 22%, transparent); border: 1px solid color-mix(in srgb, var(--ctp-base) 30%, transparent); }
+    /* Primary: solid, highest contrast on the page — the same recipe as the home page's hero buttons */
+    .btn-primary { background: var(--ctp-text); color: var(--ctp-base); }
+    .btn-primary:hover { transform: translateY(-2px); background: var(--accent); }
+    .btn-ghost { color: var(--ctp-text); border-color: var(--hair-strong); background: color-mix(in srgb, var(--ctp-mantle) 55%, transparent); }
+    .btn-ghost:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: var(--accent-soft); }
+    .btn kbd { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 500; padding: 0.14rem 0.5rem; border-radius: 999px; background: color-mix(in srgb, var(--ctp-base) 22%, transparent); border: 1px solid color-mix(in srgb, var(--ctp-base) 30%, transparent); }
 
     footer { padding: 1.2rem 1rem 1.6rem; text-align: center; font-family: var(--font-mono); font-size: 0.74rem; color: var(--ctp-subtext0); }
 
@@ -189,8 +202,11 @@
       .clawd { width: 56px; height: 61px; margin-bottom: -14px; }
       .actions .btn { flex: 1 1 100%; }
       .home-link .long { display: none; }
+      .flavour { min-width: 40px; height: 40px; }
       .kicker span { display: none; }
     }
+    @media (max-width: 480px) { .flavour[aria-checked="true"] .flavour-name { max-width: 0; margin-left: 0; opacity: 0; } }
+    @media (max-width: 360px) { .flavour { min-width: 36px; height: 36px; padding: 0 8px; } .topbar { gap: 0.5rem; } }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
     }
@@ -211,10 +227,10 @@
   <header class="topbar">
     <a class="home-link" href="/" aria-label="Back to the portfolio"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-back"/></svg> <span><span class="long">cd </span>~/portfolio</span></a>
     <div class="flavours js-only" id="flavours" role="radiogroup" aria-label="Catppuccin colour scheme">
-      <button type="button" class="flavour" role="radio" aria-checked="true" data-flavour="frappe" aria-label="Frappé theme" title="Frappé (dark, default)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-frappe"/></svg></button>
-      <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="macchiato" aria-label="Macchiato theme" title="Macchiato (medium dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-macchiato"/></svg></button>
-      <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="mocha" aria-label="Mocha theme" title="Mocha (deep dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-mocha"/></svg></button>
-      <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="latte" aria-label="Latte theme" title="Latte (daylight)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-latte"/></svg></button>
+      <button type="button" class="flavour" role="radio" aria-checked="true" data-flavour="frappe" aria-label="Frappé theme" title="Frappé (dark, default)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-frappe"/></svg><span class="flavour-name" aria-hidden="true">frappé</span></button>
+      <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="macchiato" aria-label="Macchiato theme" title="Macchiato (medium dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-macchiato"/></svg><span class="flavour-name" aria-hidden="true">macchiato</span></button>
+      <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="mocha" aria-label="Mocha theme" title="Mocha (deep dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-mocha"/></svg><span class="flavour-name" aria-hidden="true">mocha</span></button>
+      <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="latte" aria-label="Latte theme" title="Latte (daylight)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-latte"/></svg><span class="flavour-name" aria-hidden="true">latte</span></button>
     </div>
   </header>
 

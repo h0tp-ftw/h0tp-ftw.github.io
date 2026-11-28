@@ -18,10 +18,12 @@
       } catch (_) {}
     })();
   </script>
+  <!-- Self-hosted fonts, shared with the home page (same URLs, so they come from the same cache). -->
+  <link rel="preload" href="../assets/fonts/outfit-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/inter-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/jetbrains-mono-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/fonts/fonts.css?v=20261127a">
   <link rel="stylesheet" href="guide.css?v=20261127a">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Outfit:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
 </head>
 
 <body data-theme="frappe">
@@ -68,10 +70,10 @@
     </a>
     <span class="crumb" aria-hidden="true">guides / <b>listen-together</b></span>
     <div class="flavours" id="flavours" role="radiogroup" aria-label="Catppuccin colour scheme">
-        <button type="button" class="flavour" role="radio" aria-checked="true" data-flavour="frappe" aria-label="Frappé theme" title="Frappé (dark, default)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-frappe"/></svg></button>
-        <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="macchiato" aria-label="Macchiato theme" title="Macchiato (medium dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-macchiato"/></svg></button>
-        <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="mocha" aria-label="Mocha theme" title="Mocha (deep dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-mocha"/></svg></button>
-        <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="latte" aria-label="Latte theme" title="Latte (daylight)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-latte"/></svg></button>
+        <button type="button" class="flavour" role="radio" aria-checked="true" data-flavour="frappe" aria-label="Frappé theme" title="Frappé (dark, default)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-frappe"/></svg><span class="flavour-name" aria-hidden="true">frappé</span></button>
+        <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="macchiato" aria-label="Macchiato theme" title="Macchiato (medium dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-macchiato"/></svg><span class="flavour-name" aria-hidden="true">macchiato</span></button>
+        <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="mocha" aria-label="Mocha theme" title="Mocha (deep dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-mocha"/></svg><span class="flavour-name" aria-hidden="true">mocha</span></button>
+        <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="latte" aria-label="Latte theme" title="Latte (daylight)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-latte"/></svg><span class="flavour-name" aria-hidden="true">latte</span></button>
       </div>
     <div class="progress" aria-hidden="true"><span id="progress"></span></div>
   </header>
@@ -169,7 +171,7 @@
 
         <!-- How It Works Flow -->
         <section class="section" id="how-it-works" aria-labelledby="how-it-works-title">
-          <span class="kicker" aria-hidden="true">01 <span>/ how-it-works</span></span>
+          <p class="kicker" aria-hidden="true"><span class="k-index">01</span><span>~/how-it-works</span></p>
           <h2 id="how-it-works-title">How It Works <a class="anchor" href="#how-it-works" aria-label="Copy link to “How It Works”" title="Copy link">#</a></h2>
           <p>The flow is simple — host a session, share your key, and listen together!</p>
 
@@ -183,7 +185,7 @@
 
         <!-- Setup Guide -->
         <section class="section" id="getting-started" aria-labelledby="getting-started-title">
-          <span class="kicker" aria-hidden="true">02 <span>/ getting-started</span></span>
+          <p class="kicker" aria-hidden="true"><span class="k-index">02</span><span>~/getting-started</span></p>
           <h2 id="getting-started-title">Getting Started <a class="anchor" href="#getting-started" aria-label="Copy link to “Getting Started”" title="Copy link">#</a></h2>
           <p>Follow these steps to set up Music Together and start listening with friends!</p>
 
@@ -289,7 +291,7 @@
 
         <!-- Demo Visual -->
         <section class="section" id="in-action" aria-labelledby="in-action-title">
-          <span class="kicker" aria-hidden="true">03 <span>/ in-action</span></span>
+          <p class="kicker" aria-hidden="true"><span class="k-index">03</span><span>~/in-action</span></p>
           <h2 id="in-action-title">See It In Action <a class="anchor" href="#in-action" aria-label="Copy link to “See It In Action”" title="Copy link">#</a></h2>
           <p>The host controls playback while listeners enjoy the synchronized experience.</p>
 
@@ -323,7 +325,7 @@
 
         <!-- Comparison -->
         <section class="section" id="why-pear" aria-labelledby="why-pear-title">
-          <span class="kicker" aria-hidden="true">04 <span>/ why-pear</span></span>
+          <p class="kicker" aria-hidden="true"><span class="k-index">04</span><span>~/why-pear</span></p>
           <h2 id="why-pear-title">Why Pear Desktop? <a class="anchor" href="#why-pear" aria-label="Copy link to “Why Pear Desktop?”" title="Copy link">#</a></h2>
           <p>See how Music Together on Pear Desktop compares to other methods:</p>
 
@@ -355,7 +357,7 @@
 
         <!-- Host vs Listener -->
         <section class="section" id="roles" aria-labelledby="roles-title">
-          <span class="kicker" aria-hidden="true">05 <span>/ roles</span></span>
+          <p class="kicker" aria-hidden="true"><span class="k-index">05</span><span>~/roles</span></p>
           <h2 id="roles-title">Host vs Listener Roles <a class="anchor" href="#roles" aria-label="Copy link to “Host vs Listener Roles”" title="Copy link">#</a></h2>
           <p>Understand what each role can do during a Music Together session:</p>
 
@@ -380,7 +382,7 @@
 
         <!-- Privacy Warning -->
         <section class="section" id="privacy" aria-labelledby="privacy-title">
-          <span class="kicker" aria-hidden="true">06 <span>/ privacy</span></span>
+          <p class="kicker" aria-hidden="true"><span class="k-index">06</span><span>~/privacy</span></p>
           <h2 id="privacy-title">Privacy Notice <a class="anchor" href="#privacy" aria-label="Copy link to “Privacy Notice”" title="Copy link">#</a></h2>
           <div class="callout warning" role="note">
             <span class="callout-icon"><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-warn"/></svg></span>
@@ -396,7 +398,7 @@
 
         <!-- Tips & Tricks -->
         <section class="section" id="tips" aria-labelledby="tips-title">
-          <span class="kicker" aria-hidden="true">07 <span>/ tips</span></span>
+          <p class="kicker" aria-hidden="true"><span class="k-index">07</span><span>~/tips</span></p>
           <h2 id="tips-title">Tips &amp; Tricks <a class="anchor" href="#tips" aria-label="Copy link to “Tips and Tricks”" title="Copy link">#</a></h2>
           <ul class="tips">
             <li>
@@ -416,7 +418,7 @@
 
         <!-- How It Works Technically -->
         <section class="section" id="under-the-hood" aria-labelledby="under-the-hood-title">
-          <span class="kicker" aria-hidden="true">08 <span>/ under-the-hood</span></span>
+          <p class="kicker" aria-hidden="true"><span class="k-index">08</span><span>~/under-the-hood</span></p>
           <h2 id="under-the-hood-title">Under the Hood <a class="anchor" href="#under-the-hood" aria-label="Copy link to “Under the Hood”" title="Copy link">#</a></h2>
           <p>
             Music Together uses <a href="https://peerjs.com/" target="_blank" rel="noopener"><strong>PeerJS</strong></a> for peer-to-peer communication between users.
@@ -428,7 +430,7 @@
 
         <!-- FAQ -->
         <section class="section" id="faq" aria-labelledby="faq-title">
-          <span class="kicker" aria-hidden="true">09 <span>/ faq</span></span>
+          <p class="kicker" aria-hidden="true"><span class="k-index">09</span><span>~/faq</span></p>
           <h2 id="faq-title">Frequently Asked Questions <a class="anchor" href="#faq" aria-label="Copy link to “Frequently Asked Questions”" title="Copy link">#</a></h2>
 
           <div class="faq">
@@ -468,7 +470,7 @@
   <footer class="foot">
     <div class="wrap">
       <div class="foot-row">
-        <p>Built with <span class="heart" aria-label="love">&hearts;</span> by h0tp</p>
+        <p class="foot-by">Built with <span class="heart" role="img" aria-label="love">&hearts;</span> by h0tp</p>
         <a class="back-link mono" href="../"><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-back"/></svg> <span>cd ~/portfolio</span></a>
       </div>
       <small>Disclaimer: All content provided is for educational purposes only. I am not responsible for any liabilities or actions taken based on this information.</small>
