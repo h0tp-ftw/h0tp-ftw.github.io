@@ -114,6 +114,23 @@
         var cb = revealCallbacks.get(node);
         var done = function () { node.classList.remove('sc-reveal', 'is-in'); node.style.removeProperty('--i'); };
         if (!node.classList.contains('sc-reveal')) { if (cb) cb(); return; }
+        if (canAnimate) {
+            // WAAPI with its start pinned to the revealing frame: if frames drop, the
+            // reveal catches up and lands on time instead of starting late.
+            var index = parseFloat(node.style.getPropertyValue('--i')) || 0;
+            var reduced = mqReduce.matches;
+            var anim = node.animate(reduced
+                ? [{ opacity: 0 }, { opacity: 1 }]
+                : [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'translateY(0)' }],
+                { duration: reduced ? 200 : 480, delay: reduced ? 0 : index * 40, easing: EASE, fill: 'backwards' });
+            try {
+                var now = doc.timeline && doc.timeline.currentTime;
+                if (typeof now === 'number') anim.startTime = now;
+            } catch (err) { /* keep the default start */ }
+            done();
+            if (cb) cb();
+            return;
+        }
         node.classList.add('is-in');
         node.addEventListener('animationend', function onEnd(e) {
             if (e.target !== node) return;
@@ -305,11 +322,10 @@
     function countUp(node) {
         var target = Number(node.getAttribute('data-count')) || 0;
         if (mqReduce.matches || target < 2 || doc.hidden) return;   // the markup already holds the real number
-        var duration = Math.min(850, 450 + target * 5), start = 0;
+        var duration = Math.min(850, 450 + target * 5), start = performance.now();
         node.textContent = '0';
-        function frame(now) {
-            if (!start) start = now;
-            var p = Math.min(1, (now - start) / duration);
+        function frame() {
+            var p = Math.min(1, (performance.now() - start) / duration);   // wall clock: lands on time even if frames drop
             node.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 4))));
             if (p < 1) requestAnimationFrame(frame);
         }
