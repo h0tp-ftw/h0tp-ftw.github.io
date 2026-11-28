@@ -1792,6 +1792,18 @@ function initLanyardPresence(userId = typeof DISCORD_USER_ID !== 'undefined' ? D
     connectWS();
 }
 
+// "Is this activity music?" — the one rule for the terminal's status line, the hero's status
+// line (foundation.js) and the now-playing card (music.js): Discord's "listening" type, whatever
+// the app is called, or a music player that announces itself as a game, known by its exact name.
+// (A name that merely contains "music" is not enough: "Music Racer" is a game.)
+const MUSIC_PLAYERS = ['youtube music', 'pear desktop', 'youtube music desktop app', 'apple music', 'amazon music', 'tidal', 'deezer', 'soundcloud',
+    'spotify', 'cider', 'itunes', 'plexamp', 'foobar2000', 'musicbee', 'aimp', 'winamp', 'qobuz', 'pandora', 'yandex music', 'vk music', 'netease cloud music', 'qq music', 'poweramp'];
+function isMusicActivity(activity) {
+    if (!activity || typeof activity !== 'object') return false;
+    if (activity.type === 2) return true;
+    return typeof activity.name === 'string' && MUSIC_PLAYERS.indexOf(activity.name.trim().toLowerCase()) !== -1;
+}
+
 function getDiscordAssetUrl(appId, assetKey) {
     if (!assetKey) return '';
     if (assetKey.startsWith('http://') || assetKey.startsWith('https://')) return assetKey;
@@ -1831,7 +1843,7 @@ function formatDiscordStatusHtml(data) {
     }
 
     // 2. Music (YouTube Music / other rich media)
-    const mediaAct = activities.find(a => a.type === 2 || (a.name && /music/i.test(a.name)));
+    const mediaAct = activities.find(isMusicActivity);
     if (mediaAct) {
         const title = mediaAct.details || mediaAct.state || 'Music';
         const artist = mediaAct.state && mediaAct.details ? mediaAct.state : '';

@@ -49,8 +49,9 @@
   // The only hosts the card ever links to.
   const LINK_HOSTS = ['open.spotify.com', 'music.youtube.com', 'www.youtube.com', 'youtube.com', 'youtu.be', 'soundcloud.com', 'music.apple.com', 'tidal.com', 'listen.tidal.com', 'www.deezer.com', 'deezer.com'];
   const linkHost = (h) => LINK_HOSTS.indexOf(h) !== -1;
-  // Music players that announce themselves as a game (activity type 0) rather than as "listening": known by name, exactly.
-  const PLAYERS = ['youtube music', 'pear desktop', 'youtube music desktop app', 'apple music', 'amazon music', 'tidal', 'deezer', 'soundcloud', 'cider', 'itunes', 'plexamp', 'foobar2000', 'musicbee'];
+  // "Is this activity music?" is port-logic's rule (isMusicActivity: Discord's "listening" type, or a
+  // known player by exact name), shared with the terminal's and the hero's status lines.
+  const isMusic = (x) => (typeof window.isMusicActivity === 'function' ? window.isMusicActivity(x) : !!x && x.type === 2);
 
   // ---- reading the presence -------------------------------------------------
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -111,13 +112,11 @@
       });
     }
     const acts = Array.isArray(data.activities) ? data.activities : [];
-    // The first "listening" activity (type 2, whatever it is called), or a known music player that
-    // announces itself as a game. (The terminal's status line is looser — any name containing
-    // "music" — so a game called "Music Racer" reads as music there; it does not get a card.)
+    // the first activity that is music (the same pick as the terminal's status line)
     let a = null;
     for (let i = 0; i < acts.length && !a; i++) {
       const x = acts[i];
-      if (x && typeof x === 'object' && (x.type === 2 || PLAYERS.indexOf(str(x.name).toLowerCase()) !== -1)) a = x;
+      if (x && typeof x === 'object' && isMusic(x)) a = x;
     }
     if (!a) return null;
     const details = str(a.details), state = str(a.state);

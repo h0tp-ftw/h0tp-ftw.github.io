@@ -32,7 +32,9 @@
         if (status !== 'offline') {
             const acts = (Array.isArray(data.activities) ? data.activities : []).filter(Boolean);
             const ofType = function (type) { return acts.find(function (a) { return a.type === type && a.name; }); };
-            const music = acts.find(function (a) { return a.type === 2 || /music/i.test(a.name || ''); });
+            // (the same rule as the terminal's line and the now-playing card: port-logic's isMusicActivity)
+            const isMusic = typeof window.isMusicActivity === 'function' ? window.isMusicActivity : function (a) { return a.type === 2; };
+            const music = acts.find(isMusic);
             const custom = acts.find(function (a) { return a.type === 4 && a.state; });
             if (data.listening_to_spotify && data.spotify && data.spotify.song) { doing = 'listening to ' + data.spotify.song; kind = 'music'; }
             else if (music) { doing = 'listening to ' + (music.details || music.state || music.name); kind = 'music'; }
