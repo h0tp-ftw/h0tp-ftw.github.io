@@ -9,7 +9,7 @@
 .surprise-section,
 .cool-people {
   --sc-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --sc-max: 1180px;
+  --sc-max: 100%;   /* the section column (foundation.css) sets the measure */
   --sc-line: color-mix(in srgb, var(--ctp-text) 10%, transparent);
   --sc-line-strong: color-mix(in srgb, var(--ctp-text) 18%, transparent);
   --sc-surface: color-mix(in srgb, var(--ctp-surface0) 34%, var(--ctp-base));
@@ -647,7 +647,7 @@ a.sc-person:focus-visible {
 
 .sc-actions {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;   /* same left edge as the section headers */
   margin-top: 28px;
 }
 
@@ -679,7 +679,7 @@ a.sc-person:focus-visible {
 
 .load-more-btn.sc-btn {
   display: flex;
-  margin: 28px auto 4px;
+  margin: 28px 0 4px;
 }
 
 .load-more-btn.sc-btn::before {
@@ -1223,7 +1223,7 @@ a.sc-person:focus-visible {
 .sc-marquee.is-static .sc-marquee-set {
   flex: 1;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   padding-right: 0;
 }
 
@@ -1295,6 +1295,104 @@ a.sc-person:focus-visible {
     box-shadow:
       inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
       0 12px 24px -16px var(--sc-shadow);
+  }
+}
+
+.sc-person-go {
+  display: none;
+}
+
+/* small roster: fuller cards, bio on the card, two rows drifting opposite ways */
+.people-grid.sc-people--rich {
+  gap: 2px;
+}
+
+.sc-people--rich .sc-marquee-set {
+  gap: 14px;
+  padding-right: 14px;
+}
+
+.sc-people--rich .sc-marquee.is-reverse .sc-marquee-set {
+  animation-delay: calc(var(--duration, 60s) * -0.41);
+}
+
+.sc-people--rich .sc-person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: center;
+  gap: 0.7rem 0.8rem;
+  width: 300px;
+  min-height: 124px;
+  padding: 16px 16px 16px 18px;
+  border-radius: 18px;
+}
+
+.sc-people--rich .sc-person-avatar {
+  width: 44px;
+  height: 44px;
+}
+
+.sc-people--rich .sc-person-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-heading);
+  font-size: 1.04rem;
+}
+
+.sc-people--rich .sc-person-login {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.72rem;
+}
+
+.sc-people--rich .sc-person-go {
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--ctp-overlay1);
+  box-shadow: inset 0 0 0 1px var(--sc-line);
+  transition:
+    color 200ms ease,
+    background-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.sc-people--rich .sc-person-bio {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ctp-subtext0);
+}
+
+.sc-people--rich .sc-person-bio:empty {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sc-people--rich .sc-person:hover .sc-person-go,
+  .sc-people--rich .sc-person:focus-visible .sc-person-go {
+    color: var(--ctp-base);
+    background: var(--accent);
+    box-shadow: none;
+  }
+
+  /* motion off (or everything fits): a tidy grid instead of a ragged wrap */
+  .sc-people--rich .sc-marquee.is-static .sc-marquee-set {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+
+  .sc-people--rich .sc-marquee.is-static .sc-person {
+    width: auto;
   }
 }
 
@@ -1428,9 +1526,9 @@ a.sc-person:focus-visible {
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
-    margin-inline: -1.5rem;
-    padding-inline: 1.5rem;
-    scroll-padding-inline: 1.5rem;
+    margin-inline: calc(-1 * var(--gutter, 1.5rem));
+    padding-inline: var(--gutter, 1.5rem);
+    scroll-padding-inline: var(--gutter, 1.5rem);
   }
 
   .sc-marquee.is-static::-webkit-scrollbar {
@@ -1446,15 +1544,21 @@ a.sc-person:focus-visible {
     justify-content: flex-start;
   }
 
-  .sc-person {
+  .sc-person,
+  .sc-people--rich .sc-person {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
     align-content: start;
     gap: 0.6rem 0.7rem;
     width: 236px;
+    min-height: 0;
     padding: 14px 16px 16px 14px;
     border-radius: 18px;
     scroll-snap-align: start;
+  }
+
+  .sc-people--rich .sc-person-go {
+    display: none;
   }
 
   .sc-person-bio {
@@ -1558,17 +1662,26 @@ a.sc-person:focus-visible {
 .sc-skel-foot { margin-top: auto; }
 
 .sc-skel-people {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 14px;
   padding-block: 7px !important;
 }
 
 .sc-skel-chip {
-  width: 168px;
-  height: 54px;
-  border-radius: 999px;
+  width: auto;
+  height: 124px;
+  border-radius: 18px;
+}
+
+@media (max-width: 767px) {
+  .sc-skel-people {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sc-skel-chip:nth-child(n + 6) {
+    display: none;
+  }
 }
 
 @keyframes sc-shimmer {
@@ -1770,8 +1883,8 @@ a.sc-person:focus-visible {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    margin-inline: -1.5rem;
-    padding: 2px 1.5rem;
+    margin-inline: calc(-1 * var(--gutter, 1.5rem));
+    padding: 2px var(--gutter, 1.5rem);
   }
 
   .sc-chips::-webkit-scrollbar {

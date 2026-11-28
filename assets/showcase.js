@@ -355,7 +355,7 @@
         if (peopleLoading && !peopleLoading.classList.contains('state-panel')) {
             people.classList.add('sc-people');
             var chips = '<span class="sr-only">Loading people…</span>';
-            for (var k = 0; k < 7; k++) chips += '<span class="sc-skel-chip"></span>';
+            for (var k = 0; k < 8; k++) chips += '<span class="sc-skel-chip"></span>';
             peopleLoading.className = 'loading-state sc-skel sc-skel-people';
             peopleLoading.innerHTML = chips;
         }
@@ -877,6 +877,7 @@
                 '<img src="' + esc(safeUrl(user.avatar_url)) + '" alt="" width="40" height="40" loading="lazy" decoding="async" /></span>' +
             '<span class="sc-person-id"><span class="sc-person-name">' + esc(name) + '</span>' +
                 '<span class="sc-person-login">@' + esc(user.login) + '</span></span>' +
+            '<span class="sc-person-go" aria-hidden="true">' + ICON.arrow + '</span>' +
             '<span class="sc-person-bio"></span>';
         chip.querySelector('.sc-person-bio').textContent = bio;
         chip.__user = { login: user.login, name: name, bio: bio, avatar: safeUrl(user.avatar_url) };
@@ -897,7 +898,11 @@
     function renderPeople(container, users) {
         container.innerHTML = '';
         container.classList.add('sc-people');
-        var rowsWanted = users.length <= 14 ? 1 : users.length <= 36 ? 2 : 3;
+        // A small roster gets fuller cards (bio on the card) in two offset rows;
+        // a big one gets compact chips with the bio in a popover.
+        var rich = users.length <= 16;
+        var rowsWanted = rich ? (users.length > 6 ? 2 : 1) : (users.length <= 36 ? 2 : 3);
+        container.classList.toggle('sc-people--rich', rich);
         var rows = [];
         for (var r = 0; r < rowsWanted; r++) {
             var row = el('div', 'sc-marquee');
@@ -918,7 +923,7 @@
         pop.setAttribute('aria-hidden', 'true');
         container.appendChild(pop);
 
-        peopleState = { container: container, rows: rows, pop: pop, active: null };
+        peopleState = { container: container, rows: rows, pop: pop, active: null, rich: rich };
         layoutPeople();
         reveal(container, 0);
 
@@ -980,7 +985,7 @@
             if (run) {
                 var distance = rw.set.getBoundingClientRect().width;
                 rw.track.style.setProperty('--distance', distance.toFixed(1) + 'px');
-                rw.track.style.setProperty('--duration', (distance / 34).toFixed(1) + 's');   // ~34px per second
+                rw.track.style.setProperty('--duration', (distance / (s.rich ? 24 : 34)).toFixed(1) + 's');   // px per second
             }
         });
     }
@@ -1003,6 +1008,10 @@
         if (!s || !mqHover.matches && doc.activeElement !== chip) return;
         var u = chip.__user;
         if (!u) return;
+        if (s.rich) {   // the card already shows the bio — only pop when it had to be cut short
+            var shown = chip.querySelector('.sc-person-bio');
+            if (!shown || shown.scrollHeight <= shown.clientHeight + 1) { hidePop(); return; }
+        }
         s.active = chip;
         s.pop.innerHTML =
             '<span class="sc-pop-avatar" data-initial="' + esc(u.login.charAt(0).toUpperCase()) + '"><img src="' + esc(u.avatar) + '" alt="" width="48" height="48" /></span>' +
