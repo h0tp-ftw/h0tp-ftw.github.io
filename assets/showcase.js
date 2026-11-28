@@ -639,6 +639,7 @@
             reveal(tile, order++);
         });
 
+        realignSoon();
         if (!others.length) return;
 
         var more = el('div', 'sc-more');
@@ -775,6 +776,7 @@
 
             if (first) {                       // first paint: a calm staggered rise when scrolled to
                 cards.forEach(function (card, i) { reveal(card, i); });
+                realignSoon();
                 return;
             }
             if (!animated) {
@@ -1057,6 +1059,7 @@
         peopleState = { container: container, rows: rows, pop: pop, active: null, rich: rich };
         layoutPeople();
         reveal(container, 0);
+        realignSoon();
 
         if ('ResizeObserver' in window) {
             var last = container.clientWidth;
@@ -1124,7 +1127,15 @@
     // A focused chip may have drifted out of the window: nudge the (paused) row so it is visible.
     function bringIntoView(chip) {
         var row = chip.closest('.sc-marquee');
-        if (!row || !row.classList.contains('is-running')) return;
+        if (!row) return;
+        if (!row.classList.contains('is-running')) {
+            // static swipe strip (touch screens): scroll the row so the card is fully visible
+            if (row.scrollWidth > row.clientWidth + 4 && typeof chip.scrollIntoView === 'function') {
+                try { chip.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: mqReduce.matches ? 'auto' : 'smooth' }); }
+                catch (err) { chip.scrollIntoView(false); }
+            }
+            return;
+        }
         var track = row.querySelector('.sc-marquee-track');
         // Work in un-nudged coordinates: the track may still be easing back from the
         // previous card's nudge, so subtract whatever translate it has right now.
@@ -1191,6 +1202,43 @@
                 chip.classList.toggle('sc-person--nobio', !chip.__user.bio);
             }
         });
+    }
+
+    // ---------- deep links (/#surprise-section, /#cool-people) ----------
+    // The browser jumps to the hash before the lists above it have their data, so the
+    // target ends up pushed down the screen. Re-align to it once our grids have
+    // rendered, and a couple more times while fonts/images settle — only within the
+    // first seconds of the visit and only while the visitor hasn't scrolled themselves.
+    var hashMoved = false;
+    var hashDeadline = performance.now() + 2600;
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (type) {
+        window.addEventListener(type, function () { hashMoved = true; }, { passive: true, capture: true, once: true });
+    });
+    window.addEventListener('hashchange', function () { hashMoved = true; });
+
+    function realignToHash() {
+        if (hashMoved || performance.now() > hashDeadline) return;
+        var id = (window.location.hash || '').slice(1);
+        if (!id) return;
+        var target = null;
+        try { target = doc.getElementById(decodeURIComponent(id)); } catch (err) { target = null; }
+        if (!target) return;
+        var margin = (parseFloat(getComputedStyle(target).scrollMarginTop) || 0) +
+            (parseFloat(getComputedStyle(doc.documentElement).scrollPaddingTop) || 0);
+        if (Math.abs(target.getBoundingClientRect().top - margin) < 3) return;
+        try { target.scrollIntoView({ block: 'start', behavior: 'instant' }); }
+        catch (err) { target.scrollIntoView(true); }
+    }
+
+    function realignSoon() {
+        if (hashMoved || !window.location.hash) return;
+        requestAnimationFrame(realignToHash);
+    }
+
+    if (window.location.hash) {
+        var settleRealign = function () { [150, 600, 1200, 2000].forEach(function (ms) { setTimeout(realignToHash, ms); }); };
+        if (doc.readyState === 'complete') settleRealign();
+        else window.addEventListener('load', function () { hashDeadline = performance.now() + 2600; settleRealign(); });
     }
 
     window.Showcase = {

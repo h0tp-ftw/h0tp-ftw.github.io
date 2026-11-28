@@ -1732,7 +1732,7 @@ a.sc-btn .sc-arrow {
     scrollbar-width: none;
     margin-inline: calc(-1 * var(--gutter, 1.5rem));
     padding-inline: var(--gutter, 1.5rem) 64px;
-    scroll-padding-inline: var(--gutter, 1.5rem);
+    scroll-padding-inline: var(--gutter, 1.5rem) 64px;   /* keep a focused / snapped card clear of the edge fade */
     /* the next card peeks in and dissolves: "there is more this way" */
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--gutter, 1.5rem), #000 calc(100% - 64px), transparent);
     mask-image: linear-gradient(90deg, transparent, #000 var(--gutter, 1.5rem), #000 calc(100% - 64px), transparent);
