@@ -78,7 +78,13 @@ def paginate(path, max_pages):
 
 
 def trim_repo(r):
-    """Keep only the repo fields port-logic.js renders."""
+    """Keep only the repo fields the site renders (port-logic.js / showcase.js).
+
+    topics / homepage / pushed_at / created_at are extras the showcase uses when
+    present (topic chips + search, "updated …" label, recency tie-break); the
+    front-end treats all four as optional.
+    """
+    topics = r.get("topics")
     return {
         "name": r.get("name"),
         "full_name": r.get("full_name"),
@@ -89,6 +95,10 @@ def trim_repo(r):
         "forks_count": r.get("forks_count", 0),
         "fork": bool(r.get("fork", False)),
         "owner": {"login": (r.get("owner") or {}).get("login")},
+        "topics": [t for t in topics if isinstance(t, str)][:12] if isinstance(topics, list) else [],
+        "homepage": r.get("homepage") or None,
+        "pushed_at": r.get("pushed_at"),
+        "created_at": r.get("created_at"),
     }
 
 

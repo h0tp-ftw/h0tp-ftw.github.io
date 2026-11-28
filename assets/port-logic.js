@@ -501,6 +501,13 @@ async function loadFeaturedProjects() {
             return;
         }
 
+        // Bento showcase (assets/showcase.js). If that file didn't load, the
+        // classic cards below still render.
+        if (window.Showcase && typeof Showcase.renderProjects === 'function') {
+            Showcase.renderProjects(container, filteredRepos);
+            return;
+        }
+
         // Remove the loading state before rendering repo cards
         const loadingState = container.querySelector('.loading-state');
         if (loadingState) loadingState.remove();
@@ -612,6 +619,11 @@ async function initializeSurprise() {
     if (starredProjects.length > 0) {
         const initialProjects = getRandomProjects(6);
         display5RandomCards(initialProjects);
+        // The snapshot already holds every star, so the count is known up front.
+        const starsCountElement = document.getElementById('stars-count');
+        if (starsCountElement && starredReposCache) starsCountElement.textContent = String(starredReposCache.length);
+    } else {
+        renderState(surpriseCardsGrid, { icon: '⭐', title: 'No starred repos to show', detail: 'They may still be loading — check back shortly.' });
     }
 }
 
@@ -630,11 +642,24 @@ surpriseBtn.addEventListener('click', () => {
     display5RandomCards(randomProjects);
 });
 
+let lastSurpriseHand = [];
+
 function getRandomProjects(count) {
-    return shuffleArray(starredProjects).slice(0, Math.min(count, starredProjects.length));
+    // Prefer repos that weren't in the previous hand, so every shuffle feels new.
+    const fresh = starredProjects.filter(repo => !lastSurpriseHand.includes(repo.full_name));
+    const pool = fresh.length >= count ? fresh : starredProjects;
+    const hand = shuffleArray(pool).slice(0, Math.min(count, pool.length));
+    lastSurpriseHand = hand.map(repo => repo.full_name);
+    return hand;
 }
 
 function display5RandomCards(projects) {
+    // Showcase cards + "deal" animation (assets/showcase.js); classic cards otherwise.
+    if (window.Showcase && typeof Showcase.deal === 'function') {
+        Showcase.deal(surpriseCardsGrid, projects, { origin: surpriseBtn });
+        return;
+    }
+
     surpriseCardsGrid.innerHTML = '';
 
     projects.forEach((repo, index) => {
@@ -700,7 +725,7 @@ showAllStarsBtn.addEventListener('click', async () => {
             await loadAllStars();
             const starsCountElement = document.getElementById('stars-count');
             if (starsCountElement && allStars.length > 0) {
-                starsCountElement.textContent = `(${allStars.length})`;
+                starsCountElement.textContent = String(allStars.length);
             }
             starredProjects = allStars;
         }
@@ -718,6 +743,7 @@ let allStars = [];
 let activeStars = [];
 let displayedStars = 0;
 const STARS_PER_PAGE = 12;
+let starsExplorer = null; // set when assets/showcase.js takes over search/filter/paging
 
 async function loadAllStars() {
     allStars = await fetchAllStarredRepos();
@@ -725,6 +751,17 @@ async function loadAllStars() {
     const container = document.getElementById('stars-grid');
     if (allStars.length === 0) {
         renderState(container, { icon: '⭐', title: 'No starred repos to show', detail: 'They may still be loading — check back shortly.' });
+        return;
+    }
+
+    if (window.Showcase && typeof Showcase.mountStars === 'function') {
+        starsExplorer = Showcase.mountStars({
+            repos: allStars,
+            grid: container,
+            search: document.getElementById('search-stars'),
+            select: document.getElementById('language-filter'),
+            moreBtn: document.getElementById('load-more')
+        });
         return;
     }
 
@@ -744,6 +781,7 @@ async function loadAllStars() {
 }
 
 function displayMoreStars(filtered = activeStars) {
+    if (starsExplorer) return;
     const container = document.getElementById('stars-grid');
     const loadMoreBtn = document.getElementById('load-more');
 
@@ -809,6 +847,7 @@ const languageFilter = document.getElementById('language-filter');
 const loadMoreBtn = document.getElementById('load-more');
 
 function filterStars() {
+    if (starsExplorer) return;
     const searchTerm = searchInput.value.toLowerCase();
     const selectedLang = languageFilter.value;
 
@@ -849,9 +888,12 @@ async function loadCoolPeople() {
 
         container.innerHTML = '';
 
+        // Roster marquee (assets/showcase.js) scales to more people; classic cards otherwise.
+        const useShowcase = window.Showcase && typeof Showcase.renderPeople === 'function';
         const peopleToShow = following.slice(0, 20);
+        if (useShowcase) Showcase.renderPeople(container, following.slice(0, 60));
 
-        peopleToShow.forEach((user, index) => {
+        if (!useShowcase) peopleToShow.forEach((user, index) => {
             const card = document.createElement('a');
             card.className = 'person-card';
             card.href = user.html_url;
@@ -896,6 +938,10 @@ async function loadCoolPeople() {
                     details.forEach((result, j) => {
                         if (result.status !== 'fulfilled' || !result.value) return;
                         const userData = result.value;
+                        if (useShowcase) {
+                            Showcase.setPersonBio(batch[j].login, userData.name, userData.bio);
+                            return;
+                        }
                         const card = cards[i + j];
                         if (!card) return;
                         const bioEl = card.querySelector('.person-bio');
