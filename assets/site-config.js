@@ -32,6 +32,25 @@ const HIDE_REPOS = [
     'ankimon-stale',  // dead duplicate of ankimon
 ];
 
+// Optional notes for the "My Projects" bento (assets/showcase.js).
+// Key = GitHub repo name (case-insensitive). Every field is optional:
+//   tagline  - replaces the GitHub description on the tile
+//   title    - display name, if the repo name isn't how you'd write it
+//   featured - true → gets the big flagship tile (otherwise the most-starred repo does)
+//   accent   - a Catppuccin colour name for the tile's glow: 'mauve', 'green', 'peach', …
+// Repos without a note (and without a GitHub description) get a clean minimal
+// tile with just name / language / stats.
+const PROJECT_NOTES = {
+    'ankimon': {
+        featured: true,
+        title: 'Ankimon',
+        tagline: 'An Anki add-on to gamify your learning experience.',
+    },
+    'h0tp-ftw.github.io': {
+        tagline: 'Website and profile for @h0tp-ftw — the page you are on right now.',
+    },
+};
+
 // Map GitHub languages to Devicon classes
 const LANGUAGE_ICONS = {
     'JavaScript': 'devicon-javascript-plain',
