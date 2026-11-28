@@ -113,8 +113,9 @@ a:focus-visible,
   box-shadow: none;
 }
 
+/* Programmatic focus targets (skip link, section jumps) are landing spots, not controls. */
 .terminal-cli-input:focus-visible,
-main:focus-visible {
+:is(main, section, header, footer)[tabindex="-1"]:focus-visible {
   outline: none;
 }
 
@@ -408,6 +409,9 @@ main:focus-visible {
 }
 
 .hero-links {
+  /* always one row (the legacy 768px rule stacked them) */
+  flex-direction: row;
+  align-items: center;
   justify-content: flex-start;
   gap: 0.75rem;
   margin-top: clamp(1.5rem, 3.4vh, 2.25rem);

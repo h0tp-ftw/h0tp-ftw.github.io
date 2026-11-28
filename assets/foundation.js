@@ -20,8 +20,36 @@
     syncThemeColor();
     new MutationObserver(syncThemeColor).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
-    // The flavour switcher is a radiogroup: let the arrow keys move through it.
+    // The flavour switcher is a radiogroup: one Tab stop (the current flavour), and the
+    // arrow keys move through it. Follows every theme change, whoever makes it.
     const switcher = document.getElementById('theme-switcher');
+    function syncRovingTabindex() {
+        if (!switcher) return;
+        const current = root.getAttribute('data-theme') || 'frappe';
+        switcher.querySelectorAll('.theme-btn').forEach(function (button) {
+            button.tabIndex = button.getAttribute('data-theme-val') === current ? 0 : -1;
+        });
+    }
+    syncRovingTabindex();
+    new MutationObserver(syncRovingTabindex).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+
+    // A flavour picked in another tab (or on the guide / 404 page) applies here too.
+    window.addEventListener('storage', function (event) {
+        if (event.key !== 'theme' || !event.newValue || event.newValue === root.getAttribute('data-theme')) return;
+        if (typeof applyTheme === 'function') applyTheme(event.newValue);
+    });
+
+    // After a rail / dock jump, keyboard focus follows to the section, so the next
+    // Tab continues from there instead of from the nav.
+    document.querySelectorAll('.floating-nav .nav-item').forEach(function (item) {
+        item.addEventListener('click', function () {
+            const target = document.getElementById(item.dataset.section);
+            if (!target) return;
+            if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+            target.focus({ preventScroll: true });
+        });
+    });
+
     if (switcher) {
         switcher.addEventListener('keydown', function (event) {
             const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];

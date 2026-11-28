@@ -19,6 +19,8 @@
       b.setAttribute('aria-checked', String(on));
       b.tabIndex = on ? 0 : -1;
     });
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) { const base = getComputedStyle(root).getPropertyValue('--ctp-base').trim(); if (base) themeMeta.setAttribute('content', base); }
   }
   function saveFlavour(name) {
     showFlavour(name);

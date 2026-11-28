@@ -8,6 +8,7 @@
   <meta name="description" content="This page does not exist. Head back to the h0tp-ftw portfolio.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="theme-color" content="#303446">
   <!-- GitHub Pages serves this file for every unknown path, at any depth: keep every URL root-absolute. -->
   <script>
     // Apply the saved flavour before first paint (same 'theme' key as the home page).
@@ -15,7 +16,12 @@
       var d = document.documentElement; d.classList.add('js');
       try {
         var t = localStorage.getItem('theme');
-        if (['frappe', 'macchiato', 'mocha', 'latte'].indexOf(t) !== -1) d.setAttribute('data-theme', t);
+        if (['frappe', 'macchiato', 'mocha', 'latte'].indexOf(t) !== -1) {
+          d.setAttribute('data-theme', t);
+          // Browser chrome colour = the flavour's --ctp-base.
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', { frappe: '#303446', macchiato: '#24273a', mocha: '#1e1e2e', latte: '#eff1f5' }[t]);
+        }
       } catch (_) {}
     })();
   </script>
@@ -318,6 +324,8 @@
         root.setAttribute('data-theme', name);
         document.body.setAttribute('data-theme', name);
         buttons.forEach((b) => { const on = b.dataset.flavour === name; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) { const base = getComputedStyle(root).getPropertyValue('--ctp-base').trim(); if (base) themeMeta.setAttribute('content', base); }
         return name;
       }
       function saveFlavour(name) { name = showFlavour(name); try { localStorage.setItem('theme', name); } catch (_) {} }

@@ -214,8 +214,14 @@
 
     function jumpTo(id) {
         const el = doc.getElementById(id);
-        if (id === 'hero' || !el) { window.scrollTo({ top: 0, behavior: smooth() }); return; }
-        el.scrollIntoView({ behavior: smooth(), block: 'start' });
+        if (id === 'hero' || !el) window.scrollTo({ top: 0, behavior: smooth() });
+        else el.scrollIntoView({ behavior: smooth(), block: 'start' });
+        // Keyboard focus follows the jump (instead of going back to whatever opened
+        // the palette), so the next Tab continues inside the section.
+        if (el) {
+            if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+            try { el.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
+        }
     }
 
     // Only ever navigate to https: URLs or to pages of this site. Repo and profile

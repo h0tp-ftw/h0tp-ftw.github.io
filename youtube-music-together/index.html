@@ -7,6 +7,7 @@
   <title>YouTube Music Together with Pear Desktop | h0tp-ftw</title>
   <meta name="description" content="Listen to YouTube Music with friends in real-time using Pear Desktop's Music Together addon. Complete setup guide.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="theme-color" content="#303446">
   <link rel="canonical" href="https://h0tp-ftw.github.io/youtube-music-together/">
   <script>
     // Apply the saved flavour before first paint (same 'theme' key as the home page).
@@ -14,7 +15,12 @@
       var d = document.documentElement; d.classList.add('js');
       try {
         var t = localStorage.getItem('theme');
-        if (['frappe', 'macchiato', 'mocha', 'latte'].indexOf(t) !== -1) d.setAttribute('data-theme', t);
+        if (['frappe', 'macchiato', 'mocha', 'latte'].indexOf(t) !== -1) {
+          d.setAttribute('data-theme', t);
+          // Browser chrome colour = the flavour's --ctp-base.
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', { frappe: '#303446', macchiato: '#24273a', mocha: '#1e1e2e', latte: '#eff1f5' }[t]);
+        }
       } catch (_) {}
     })();
   </script>
