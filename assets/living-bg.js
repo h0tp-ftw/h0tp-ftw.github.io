@@ -10,9 +10,11 @@
  * Text contrast is protected inside the shader: a luminance limiter derived from
  * the flavour's text colours keeps the field at or beyond WCAG AA behind body text.
  *
- * Degrades gracefully: no WebGL / lost context / software renderer -> the pure-CSS
- * gradient in living-bg.css (or one still frame); prefers-reduced-motion -> a
- * single still frame; hidden tab -> paused.
+ * Start-up never competes with the page: the pure-CSS gradient in living-bg.css shows
+ * first; WebGL is set up after load + idle and the canvas fades in over it.
+ * Degrades gracefully: no WebGL / lost context -> the CSS gradient stays;
+ * prefers-reduced-motion -> one still frame; software GL or a machine that cannot keep
+ * up -> one small, soft still frame that is never redrawn for scroll; hidden tab -> paused.
  *
  * Turn it off:  localStorage.setItem('living-bg', 'off')   (or ?living-bg=off)
  * Debug hook:   window.__livingBg  (setTime, play, pause, info, ...)
@@ -39,7 +41,8 @@
   const THEME_FADE_MS = 900;
   const INTRO_MS = 2200;
   const MAX_PIXELS = 1.3e6;       // internal resolution budget (desktop)
-  const MAX_PIXELS_SMALL = 0.5e6; // phones / touch
+  const MAX_PIXELS_SMALL = 0.5e6;
+  let MAX_PIXELS_HEAVY = 0.2e6;   // software GL / too slow: one soft still frame, cheap to draw // phones / touch
   const AA = 4.75;                // contrast target behind text (WCAG AA is 4.5; the rest is margin for grain)
   const PALETTE = ['mauve', 'pink', 'blue', 'lavender', 'teal'];
 
@@ -68,6 +71,7 @@ uniform float uIntro;    // 0 -> 1 entrance
 uniform float uLight;    // 0 dark flavour, 1 light flavour
 uniform vec2  uLimit;    // luminance ceiling (dark) / darkness ceiling (light): x hero, y calm
 uniform float uGrain;    // grain seed (changes per frame, constant when still)
+uniform float uGrainAmt; // 1 normally; just enough to dither when the frame is upscaled (CSS adds the grain then)
 uniform vec3  uBase;     // page colour        (linear)
 uniform vec3  uDeep;     // crust              (linear)
 uniform vec3  uInk;      // text colour        (linear)
@@ -124,7 +128,7 @@ float stars(vec2 px, float cell, float seed, float t) {
   vec2 h = hash22(id + seed);
   float pick = step(0.66, hash12(id * 1.7 + seed + 3.1));
   vec2 d = (fract(g) - (0.15 + 0.7 * h)) * cell;
-  float r = mix(0.55, 1.25, h.x * h.y) * uPx;
+  float r = max(mix(0.55, 1.25, h.x * h.y) * uPx, 0.55);   // never thinner than a buffer pixel can show
   float tw = 0.55 + 0.45 * sin(t * (0.6 + 1.6 * h.y) + h.x * 40.0);
   return pick * tw * exp(-dot(d, d) / (r * r));
 }
@@ -238,7 +242,7 @@ void main() {
   // ---- starfield (dark flavours only) ---------------------------------------
   float st = stars(frag + vec2(m.x, -m.y) * presence * 10.0 * uPx + vec2(0.0, -uScroll * 0.05 * uRes.y), 150.0 * uPx, 11.0, t)
            + 0.6 * stars(frag + vec2(m.x, -m.y) * presence * 4.0 * uPx + vec2(0.0, -uScroll * 0.02 * uRes.y), 97.0 * uPx, 47.0, t * 0.7);
-  colD += uInk * st * 0.5 * uIntro * mix(1.0, 0.6, uCalm);
+  colD += uInk * st * 0.5 * uIntro * mix(1.0, 0.6, uCalm) * min(1.0, uPx * 1.5);   // upscaled stars are bigger: dim them
   // In the hero the folds' rim light sits above the ceiling on purpose (hairlines only).
   colD += rim * (1.0 - strict);
 
@@ -250,7 +254,7 @@ void main() {
   float n1 = hash12(frag + uGrain);
   float n2 = hash12(frag * 1.31 + uGrain + 17.0);
   float grain = (n1 + n2 - 1.0);                          // triangular, -1..1
-  col += grain * mix(0.020, 0.012, uLight);
+  col += grain * mix(0.020, 0.012, uLight) * uGrainAmt;
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -284,7 +288,7 @@ void main() {
       // darkness ceiling: how far below white the field may go and keep 4.5:1
       limHero = 1 - Math.min(AA * (lt + 0.05) - 0.05, 1);
       limCalm = 1 - Math.min(AA * (ls + 0.05) - 0.05, 1);
-      // the flavour's own page colour is the reference: never darker than it by more than a hair
+      // the flavour's own page colour is the reference: never darker than it
       limHero = Math.max(limHero, 1 - lb);
       limCalm = Math.max(limCalm, 1 - lb);
     } else {
@@ -298,80 +302,139 @@ void main() {
     return out;
   }
 
-  // ---- GL setup -----------------------------------------------------------
+  // ---- renderer -----------------------------------------------------------
+  // Everything that touches WebGL lives in this one function.
+  // A frame is one Float32Array: [time, px, pointer xyz, scroll, calm, hero, intro, light,
+  // limit xy, grain, grainAmt, base, deep, ink, pal x5, quiet x3 (vec4), quietLim x3, width, height].
+  function createRenderer(canvas, cfg, report) {
+    const attrs = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'default', preserveDrawingBuffer: false };
+    const NAMES = ['uRes', 'uPx', 'uTime', 'uPointer', 'uScroll', 'uCalm', 'uHero', 'uQuiet', 'uQuietLim', 'uIntro', 'uLight', 'uLimit', 'uGrain', 'uGrainAmt', 'uBase', 'uDeep', 'uInk', 'uPal'];
+    let gl = null, U = null, w0 = 0, h0 = 0;
+
+    function init() {
+      U = null;
+      gl = canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs);
+      if (!gl) return report({ t: 'ready', ok: false });
+      const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+      if (!hp || hp.precision < 23) return report({ t: 'ready', ok: false }); // the hashes need highp
+      let renderer = '';
+      try {
+        // Firefox reports the real renderer directly (and warns about the extension)
+        renderer = String(gl.getParameter(gl.RENDERER) || '');
+        if (!cfg.firefox) {
+          const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+          if (dbg) renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || renderer);
+        }
+      } catch (_) { /* unknown renderer: treated as a real GPU */ }
+
+      // Compile and link without asking for the result until the driver says it is done
+      // (KHR_parallel_shader_compile), so a slow compile stalls nobody.
+      const parallel = gl.getExtension('KHR_parallel_shader_compile');
+      const vs = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vs, cfg.vert);
+      gl.compileShader(vs);
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, (gl.getExtension('OES_standard_derivatives') ? '#define DERIV\n' : '') + '#define SHEETS ' + cfg.sheets + '\n' + cfg.frag);
+      gl.compileShader(fs);
+      const p = gl.createProgram();
+      gl.attachShader(p, vs);
+      gl.attachShader(p, fs);
+      gl.linkProgram(p);
+
+      const finish = () => {
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+          console.warn('living-bg: ' + (gl.getShaderInfoLog(fs) || gl.getShaderInfoLog(vs) || gl.getProgramInfoLog(p)));
+          return report({ t: 'ready', ok: false });
+        }
+        gl.useProgram(p);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(p, 'aPos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        const u = {};
+        for (let i = 0; i < NAMES.length; i++) u[NAMES[i]] = gl.getUniformLocation(p, NAMES[i]);
+        U = u;
+        w0 = h0 = 0;
+        report({ t: 'ready', ok: true, renderer: renderer });
+      };
+      if (!parallel) return finish();
+      const poll = () => {
+        if (gl.isContextLost()) return;
+        if (gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) finish();
+        else setTimeout(poll, 40);
+      };
+      poll();
+    }
+
+    function render(f) {
+      if (!gl || !U) return;
+      const w = f[53], h = f[54];
+      if (w !== w0 || h !== h0) {
+        canvas.width = w0 = w;
+        canvas.height = h0 = h;
+        gl.viewport(0, 0, w, h);
+      }
+      gl.uniform2f(U.uRes, w, h);
+      gl.uniform1f(U.uTime, f[0]);
+      gl.uniform1f(U.uPx, f[1]);
+      gl.uniform3f(U.uPointer, f[2], f[3], f[4]);
+      gl.uniform1f(U.uScroll, f[5]);
+      gl.uniform1f(U.uCalm, f[6]);
+      gl.uniform1f(U.uHero, f[7]);
+      gl.uniform1f(U.uIntro, f[8]);
+      gl.uniform1f(U.uLight, f[9]);
+      gl.uniform2f(U.uLimit, f[10], f[11]);
+      gl.uniform1f(U.uGrain, f[12]);
+      gl.uniform1f(U.uGrainAmt, f[13]);
+      gl.uniform3f(U.uBase, f[14], f[15], f[16]);
+      gl.uniform3f(U.uDeep, f[17], f[18], f[19]);
+      gl.uniform3f(U.uInk, f[20], f[21], f[22]);
+      gl.uniform3fv(U.uPal, f.subarray(23, 38));
+      gl.uniform4fv(U.uQuiet, f.subarray(38, 50));
+      gl.uniform1fv(U.uQuietLim, f.subarray(50, 53));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); U = null; report({ t: 'lost' }); });
+    canvas.addEventListener('webglcontextrestored', init);
+    init();
+
+    return {
+      render: render,
+      // debug only: wait for the GPU to finish (ms), or read the frame back
+      finish: function () { const t = performance.now(); if (gl && U) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - t; },
+      pixels: function () { if (!gl || !U) return { w: 0, h: 0, px: new Uint8Array(0) }; const px = new Uint8Array(w0 * h0 * 4); gl.readPixels(0, 0, w0, h0, gl.RGBA, gl.UNSIGNED_BYTE, px); return { w: w0, h: h0, px: px }; },
+    };
+  }
+
+  // ---- state --------------------------------------------------------------
   const canvas = document.createElement('canvas');
   canvas.className = 'living-bg';
   canvas.setAttribute('aria-hidden', 'true');
   host.appendChild(canvas);
 
-  let gl = null, prog = null, U = {};
-  let software = false;
-
-  function compile(type, src) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      const log = gl.getShaderInfoLog(s);
-      gl.deleteShader(s);
-      throw new Error('living-bg shader: ' + log);
-    }
-    return s;
-  }
-
-  function initGL() {
-    const attrs = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'default', preserveDrawingBuffer: false };
-    gl = canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs);
-    if (!gl) return false;
-    const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
-    if (!hp || hp.precision < 23) return false; // hashes need highp; fall back to CSS
-    try {
-      // Firefox reports the real renderer directly (and warns about the extension)
-      let renderer = String(gl.getParameter(gl.RENDERER) || '');
-      if (!/firefox/i.test(navigator.userAgent)) {
-        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-        if (dbg) renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || renderer);
-      }
-      // only names that are unmistakably CPU rasterisers; anything unknown or hidden counts as a real GPU
-      software = /swiftshader|llvmpipe|softpipe|swrast|software rasterizer|software renderer|basic render driver/i.test(renderer);
-    } catch (_) { software = false; }
-    const sheets = smallQuery.matches ? 3 : 4;
-    const vs = compile(gl.VERTEX_SHADER, VERT);
-    const fs = compile(gl.FRAGMENT_SHADER, (gl.getExtension('OES_standard_derivatives') ? '#define DERIV\n' : '') + '#define SHEETS ' + sheets + '\n' + FRAG);
-    prog = gl.createProgram();
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('living-bg link: ' + gl.getProgramInfoLog(prog));
-    gl.useProgram(prog);
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(prog, 'aPos');
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    U = {};
-    for (const n of ['uRes', 'uPx', 'uTime', 'uPointer', 'uScroll', 'uCalm', 'uHero', 'uQuiet', 'uQuietLim', 'uIntro', 'uLight', 'uLimit', 'uGrain', 'uBase', 'uDeep', 'uInk', 'uPal']) {
-      U[n] = gl.getUniformLocation(prog, n);
-    }
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.BLEND);
-    return true;
-  }
-
-  // ---- state --------------------------------------------------------------
-  let cssW = 1, cssH = 1, scale = 1, quality = 1;
+  let local = null, glReady = false, everReady = false, software = false;
+  let cssW = 1, cssH = 1, bufW = 2, bufH = 2, scale = 1, quality = 1;
   let time = START_TIME, frozenTime = null;
   let last = 0, lastTick = 0, raf = 0, running = false, lost = false, still = false;
   let intro = 0, introStart = 0;
   let calm = 0, scrollV = 0, edgeV = 0, heroEnd = 0;
+  const pointer = { x: 0, y: 0, tx: 0, ty: 0, p: 0, tp: 0 };
+  let themeFrom = null, themeTo = null, themeNow = null, themeStart = 0;
+  let slowMs = 0, frameEma = 16, skip = false, grainSeed = 0;
+  let draws = 0;
+  let heavy = false;              // drawing is expensive here (software GL, or it proved too slow)
+  const frameData = new Float32Array(55);
+
   const heroEl = document.getElementById('hero') || document.querySelector('.hero');
   // Small text that sits directly on the background inside the hero. Each gets a calm pool
-  // behind it (strict contrast ceiling). Add data-living-bg-quiet to opt another element in.
+  // behind it (its own contrast ceiling). Add data-living-bg-quiet to opt another element in.
   const QUIET_SELECTOR = '[data-living-bg-quiet], .hero-eyebrow, .hero-lede, .scroll-cue';
   const QUIET_PAD = 14;
   let quiet = [], remeasureTimer = 0;
-  const quietUv = new Float32Array(12), quietLim = new Float32Array(3);
 
   // luminance of the hardest-to-read text colour inside el (its own or a descendant's)
   function textLuma(el, light) {
@@ -418,26 +481,17 @@ void main() {
       quiet.push(q);
     }
   }
-  const pointer = { x: 0, y: 0, tx: 0, ty: 0, p: 0, tp: 0 };
-  let themeFrom = null, themeTo = null, themeNow = null, themeStart = 0;
-  let slowMs = 0, frameEma = 16, skip = false, grainSeed = 0;
-  let draws = 0;
-  let heavy = false;              // drawing is expensive here (software GL, or it proved too slow)
 
   function resize() {
     measure();
     const r = host.getBoundingClientRect();
     cssW = Math.max(1, r.width);
     cssH = Math.max(1, r.height);
-    const budget = smallQuery.matches ? MAX_PIXELS_SMALL : MAX_PIXELS;
+    const budget = heavy ? MAX_PIXELS_HEAVY : smallQuery.matches ? MAX_PIXELS_SMALL : MAX_PIXELS;
     const dpr = Math.min(window.devicePixelRatio || 1, smallQuery.matches ? 1.25 : 1.5);
     scale = Math.min(dpr, Math.sqrt(budget / (cssW * cssH))) * quality;
-    const w = Math.max(2, Math.round(cssW * scale)), h = Math.max(2, Math.round(cssH * scale));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-      if (gl) gl.viewport(0, 0, w, h);
-    }
+    bufW = Math.max(2, Math.round(cssW * scale));   // the renderer resizes the canvas itself
+    bufH = Math.max(2, Math.round(cssH * scale));
   }
 
   function lerpTheme(now) {
@@ -474,33 +528,37 @@ void main() {
     return { v: y / vh, calm: Math.min(1, Math.max(0, (y / vh - 0.12) / 0.78)) };
   }
 
+  // Pack one frame and hand it to the renderer.
   function draw(now) {
-    if (!gl || lost) return;
+    if (!glReady || lost || !local) return;
     lerpTheme(now);
-    const T = themeNow;
-    gl.uniform2f(U.uRes, canvas.width, canvas.height);
-    gl.uniform1f(U.uPx, canvas.width / cssW);
-    gl.uniform1f(U.uTime, frozenTime != null ? frozenTime : time);
-    const fieldH = cssH;
-    gl.uniform3f(U.uPointer, (pointer.x - cssW / 2) / fieldH, -(pointer.y - cssH / 2) / fieldH, pointer.p);
-    gl.uniform1f(U.uScroll, scrollV);
-    gl.uniform1f(U.uCalm, calm);
+    const T = themeNow, f = frameData;
     const vh = window.innerHeight || cssH;
     const scrollPx = edgeV * vh;
+    f[0] = frozenTime != null ? frozenTime : time;
+    f[1] = bufW / cssW;
+    f[2] = (pointer.x - cssW / 2) / cssH;
+    f[3] = -(pointer.y - cssH / 2) / cssH;
+    f[4] = pointer.p;
+    f[5] = scrollV;
+    f[6] = calm;
     // (heavy mode draws one frame for every scroll position: no strict zone in the shader,
-    //  the CSS calm layer below does that job on the compositor instead)
-    gl.uniform1f(U.uHero, heavy ? 9 : (heroEnd - scrollPx) / cssH);
+    //  the CSS calm layer does that job on the compositor instead)
+    f[7] = heavy ? 9 : (heroEnd - scrollPx) / cssH;
+    f[8] = intro;
+    f[9] = T[0];
+    f[10] = T[1];
+    f[11] = T[2];
+    f[12] = grainSeed;
+    f[13] = heavy ? 0.3 : 1;
+    for (let i = 0; i < 24; i++) f[14 + i] = T[3 + i];          // base, deep, ink, palette
     for (let i = 0; i < 3; i++) {
       const q = quiet[i];
-      quietUv[i * 4] = q ? q[0] / cssW : 0;
-      quietUv[i * 4 + 1] = q ? (q[1] - scrollPx) / cssH : 0;
-      quietUv[i * 4 + 2] = q ? q[2] / cssW : 0;
-      quietUv[i * 4 + 3] = q ? (q[3] - scrollPx) / cssH : 0;
-    }
-    gl.uniform4fv(U.uQuiet, quietUv);
-    // per-pool ceiling from that text's own luminance, never looser than the hero's, never tighter than the strict one
-    for (let i = 0; i < 3; i++) {
-      const q = quiet[i];
+      f[38 + i * 4] = q ? q[0] / cssW : 0;
+      f[39 + i * 4] = q ? (q[1] - scrollPx) / cssH : 0;
+      f[40 + i * 4] = q ? q[2] / cssW : 0;
+      f[41 + i * 4] = q ? (q[3] - scrollPx) / cssH : 0;
+      // per-pool ceiling from that text's own luminance: never looser than the hero's, never tighter than the strict one
       let target = T[2];
       if (q) {
         const want = T[0] > 0.5 ? 1 - (AA * (q[4] + 0.05) - 0.05) : (q[4] + 0.05) / AA - 0.05;
@@ -508,19 +566,25 @@ void main() {
         q[5] = running && q[5] != null ? q[5] + (target - q[5]) * 0.12 : target;
         target = q[5];
       }
-      quietLim[i] = target;
+      f[50 + i] = target;
     }
-    gl.uniform1fv(U.uQuietLim, quietLim);
-    gl.uniform1f(U.uIntro, intro);
-    gl.uniform1f(U.uLight, T[0]);
-    gl.uniform2f(U.uLimit, T[1], T[2]);
-    gl.uniform1f(U.uGrain, grainSeed);
-    gl.uniform3f(U.uBase, T[3], T[4], T[5]);
-    gl.uniform3f(U.uDeep, T[6], T[7], T[8]);
-    gl.uniform3f(U.uInk, T[9], T[10], T[11]);
-    gl.uniform3fv(U.uPal, new Float32Array(T.slice(12, 27)));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    f[53] = bufW;
+    f[54] = bufH;
     draws++;
+    local.render(f);
+  }
+
+  // If frames run long for a while, render fewer pixels; if that is not enough, stop animating.
+  // (The first seconds of a page load are janky for reasons that are not ours: they don't count.)
+  function pace(ema, spanMs, now) {
+    if (!running || now - introStart < 4000) return false;
+    if (ema > 40) slowMs += spanMs; else slowMs = Math.max(0, slowMs - spanMs);
+    if (slowMs <= 2500 || mode === 'live') return false;
+    slowMs = 0;
+    frameEma = 16;
+    if (quality > 0.5) { quality *= 0.8; resize(); return false; }
+    freeze(true); // still too slow at the floor: keep one frame, stop animating
+    return true;
   }
 
   function frame() {
@@ -529,17 +593,9 @@ void main() {
     const rawMs = Math.max(0, now - lastTick);
     lastTick = now;
 
-    // adaptive resolution: if the display can't keep up for a while, render fewer pixels
-    // (the first seconds of a page load are janky for reasons that are not ours: don't count them)
-    if (now - introStart > 4000 && rawMs < 250) {
+    if (rawMs < 250) {
       frameEma += (rawMs - frameEma) * 0.05;
-      if (frameEma > 40) slowMs += rawMs; else slowMs = Math.max(0, slowMs - rawMs);
-    }
-    if (slowMs > 2500 && mode !== 'live') {
-      slowMs = 0;
-      frameEma = 16;
-      if (quality > 0.5) { quality *= 0.8; resize(); }
-      else { freeze(true); return; } // still too slow at the floor: keep one frame, stop animating
+      if (pace(frameEma, rawMs, now)) return;
     }
 
     // The drift is slow enough that 30fps is indistinguishable; go full rate only
@@ -574,7 +630,7 @@ void main() {
   }
 
   function start() {
-    if (running || lost || still || document.hidden) return;
+    if (running || lost || still || !glReady || document.hidden) return;
     running = true;
     last = lastTick = performance.now();
     if (!introStart) introStart = last;
@@ -588,7 +644,7 @@ void main() {
   function freeze(slow) {
     stop();
     still = true;
-    if (slow) heavy = true;
+    if (slow && !heavy) { heavy = true; resize(); }
     intro = 1;
     pointer.p = pointer.tp = 0;
     syncStill(true);
@@ -617,16 +673,37 @@ void main() {
     draw(performance.now());
   }
 
-  // Heavy mode (software GL / too slow): drawing even one frame costs real time, so below the hero
-  // the field is calmed by a plain CSS layer — a veil of the page colour that starts at the hero's
-  // edge and is moved with a transform. Scrolling then needs no GL draw at all.
+  // Heavy mode (software GL / too slow): even one frame costs real time there, so the frame is
+  // small and soft, and below the hero the field is calmed by a plain CSS layer — a veil of the
+  // page colour that starts at the hero's edge and is moved with a transform. Scrolling then
+  // needs no GL work at all.
   let calmEl = null;
+  // The heavy-mode frame is upscaled, so its film grain is laid over it at native resolution
+  // instead: a tiny random tile, generated once.
+  function grainLayer() {
+    const el = document.createElement('div');
+    el.className = 'living-bg-grain';
+    try {
+      const n = 160, c = document.createElement('canvas');
+      c.width = c.height = n;
+      const ctx = c.getContext('2d'), img = ctx.createImageData(n, n), d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = Math.random() + Math.random() - 1;          // triangular, like the shader's
+        d[i] = d[i + 1] = d[i + 2] = v > 0 ? 255 : 0;
+        d[i + 3] = Math.abs(v) * 11;
+      }
+      ctx.putImageData(img, 0, 0);
+      el.style.backgroundImage = 'url(' + c.toDataURL('image/png') + ')';
+    } catch (_) { /* no grain is fine */ }
+    return el;
+  }
   function placeCalm() {
     if (!heavy) return;
     if (!calmEl) {
       calmEl = document.createElement('div');
       calmEl.className = 'living-bg-calm';
       host.appendChild(calmEl);
+      host.appendChild(grainLayer());
       host.classList.add('is-heavy');
     }
     const vh = window.innerHeight || cssH;
@@ -643,14 +720,12 @@ void main() {
 
   // ---- events -------------------------------------------------------------
   // Nothing heavy ever runs on the scroll path. While animating, the loop reads scrollY itself.
-  // When still: a capable GPU redraws at most once per frame (and not at all once the hero is
+  // When still: a capable GPU gets at most one frame per tick (and none once the hero is
   // off-screen); a slow/software one never redraws for scroll — it only moves a CSS layer.
   let stillRaf = 0;
   function onScroll() {
-    if (!still) return;
-    if (!stillRaf) {
-      stillRaf = requestAnimationFrame(() => { stillRaf = 0; syncStill(); });
-    }
+    if (!still || stillRaf) return;
+    stillRaf = requestAnimationFrame(() => { stillRaf = 0; syncStill(); });
   }
   // one coalesced draw for everything else that happens outside the loop (resize, re-measure)
   let drawRaf = 0;
@@ -667,14 +742,15 @@ void main() {
     pointer.tp = 1;
   }
 
-  function boot() {
-    let ok = false;
-    try { ok = initGL(); } catch (err) { ok = false; if (window.console) console.warn(err); }
-    if (!ok) { canvas.remove(); probe.remove(); return; }
+  // performance.mark('living-bg:…') breadcrumbs: init → context → linked → first-frame
+  const mark = (name) => { try { performance.mark('living-bg:' + name); } catch (_) { /* fine */ } };
 
+  // first successful context: wire the page up and show the canvas
+  function ready() {
+    mark('linked');
+    heavy = software && mode !== 'live';
     resize();
     setTheme(false, true);
-    heavy = software && mode !== 'live';
     const s = scrollState();
     scrollV = edgeV = s.v;
     calm = s.calm;
@@ -684,11 +760,11 @@ void main() {
     }
     // web fonts change the text boxes without resizing the hero
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (measure()) requestDraw(); });
-    window.addEventListener('load', () => { if (measure()) requestDraw(); }, { once: true });
 
-    if (reducedQuery.matches || (software && mode !== 'live') || mode === 'still') freeze();
+    if (reducedQuery.matches || heavy || mode === 'still') freeze();
     else { draw(performance.now()); start(); }
-    host.classList.add('is-live');
+    host.classList.add('is-live'); // the canvas fades in over the CSS gradient
+    mark('first-frame');
 
     // Cross-fade on a plain theme change; snap when the page is revealing the new theme itself
     // (motion.js marks <html class="m-theming"> around its circular view transition) so the
@@ -702,40 +778,95 @@ void main() {
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
     const onMotionPref = () => {
       if (reducedQuery.matches) freeze();
-      else if (still && !(software && mode !== 'live')) { still = false; start(); }
+      else if (still && !heavy && mode !== 'still') { still = false; start(); }
     };
     if (reducedQuery.addEventListener) reducedQuery.addEventListener('change', onMotionPref);
+    installHook();
+  }
 
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
+  // ---- start-up ---------------------------------------------------------
+  function giveUp() {
+    glReady = false;
+    stop();
+    host.classList.remove('is-live'); // the CSS gradient stays
+  }
+  function onRenderer(m) {
+    if (m.t === 'ready') {
+      if (!m.ok) return giveUp();
+      // only names that are unmistakably CPU rasterisers; anything unknown or hidden counts as a real GPU
+      software = /swiftshader|llvmpipe|softpipe|swrast|software rasterizer|software renderer|basic render driver/i.test(m.renderer || '');
+      glReady = true;
+      lost = false;
+      if (!everReady) { everReady = true; ready(); return; }
+      host.classList.add('is-live');               // context restored
+      if (still) syncStill(true); else { draw(performance.now()); start(); }
+    } else if (m.t === 'lost') {
       lost = true;
       stop();
       host.classList.remove('is-live'); // the CSS gradient underneath takes over
-    });
-    canvas.addEventListener('webglcontextrestored', () => {
-      lost = false;
-      try {
-        if (!initGL()) return;
-        gl.viewport(0, 0, canvas.width, canvas.height);
-        host.classList.add('is-live');
-        if (still) syncStill(); else { draw(performance.now()); start(); }
-      } catch (_) { /* stay on the CSS fallback */ }
-    });
+    }
   }
 
-  boot();
-  if (!gl) return;
+  // Nothing here may compete with the page's own start-up: the CSS gradient is what shows first.
+  // WebGL is set up only once the page has loaded (or 2.5s in, if images are slow), the hero's
+  // entrance has played (motion.js marks <html class="m-hero-done">) and the main thread is
+  // idle; the canvas then fades in over the gradient.
+  let booted = false;
+  function boot() {
+    if (booted) return;
+    booted = true;
+    const go = () => {
+      mark('init');
+      // reports are deferred a tick so that 'local' is assigned before the first one arrives
+      try {
+        local = createRenderer(canvas, { vert: VERT, frag: FRAG, sheets: smallQuery.matches ? 3 : 4, firefox: /firefox/i.test(navigator.userAgent) },
+          (m) => Promise.resolve().then(() => onRenderer(m)));
+      } catch (err) {
+        local = null;
+        giveUp();
+        if (window.console) console.warn(err);
+      }
+      mark('context');
+    };
+    const idle = () => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 }); else setTimeout(go, 120); };
+    // let the hero's entrance finish first, but never wait on it for long
+    const entranceDone = () => !root.classList.contains('motion') || root.classList.contains('m-hero-done');
+    if (entranceDone()) return idle();
+    const t0 = performance.now();
+    const wait = () => { if (entranceDone() || performance.now() - t0 > 2500) idle(); else setTimeout(wait, 100); };
+    wait();
+  }
+  if (document.readyState === 'complete') boot();
+  else {
+    window.addEventListener('load', boot, { once: true });
+    const late = () => setTimeout(boot, 2500);
+    if (document.readyState === 'interactive') late();
+    else document.addEventListener('DOMContentLoaded', late, { once: true });
+  }
 
   // ---- debug / tuning hook ------------------------------------------------
-  window.__livingBg = {
-    /** Freeze on an exact time (seconds) and draw that frame. */
-    setTime(t) { stop(); frozenTime = +t; intro = 1; const s = scrollState(); scrollV = edgeV = s.v; calm = s.calm; themeFrom = null; draw(performance.now()); },
-    play() { frozenTime = null; if (!still) start(); },
-    pause() { stop(); },
-    redraw() { const s = scrollState(); scrollV = edgeV = s.v; calm = s.calm; draw(performance.now()); },
-    set(o) { if ('calm' in o) calm = o.calm; if ('intro' in o) intro = o.intro; if ('scroll' in o) scrollV = o.scroll; if ('pointer' in o) { pointer.x = pointer.tx = o.pointer[0]; pointer.y = pointer.ty = o.pointer[1]; pointer.p = pointer.tp = 1; } draw(performance.now()); },
-    info() { return { running, still, heavy, draws, lost, software, scale, quality, size: [canvas.width, canvas.height], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
-    /** Read back the rendered frame (RGBA, bottom-up) — used to verify text contrast. */
-    pixels() { draw(performance.now()); const px = new Uint8Array(canvas.width * canvas.height * 4); gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px); return { w: canvas.width, h: canvas.height, px }; },
-  };
+  function installHook() {
+    const sync = () => { const s = scrollState(); scrollV = edgeV = s.v; calm = s.calm; };
+    window.__livingBg = {
+      /** Freeze on an exact time (seconds) and draw that frame. */
+      setTime(t) { stop(); frozenTime = +t; intro = 1; sync(); themeFrom = null; draw(performance.now()); },
+      play() { frozenTime = null; if (!still) start(); },
+      pause() { stop(); },
+      redraw() { sync(); draw(performance.now()); },
+      set(o) { if ('calm' in o) calm = o.calm; if ('intro' in o) intro = o.intro; if ('scroll' in o) scrollV = o.scroll; if ('pointer' in o) { pointer.x = pointer.tx = o.pointer[0]; pointer.y = pointer.ty = o.pointer[1]; pointer.p = pointer.tp = 1; } draw(performance.now()); },
+      info() { return { running, still, heavy, draws, lost, software, scale, quality, size: [bufW, bufH], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
+      /** The rendered frame (RGBA, bottom-up) — used to verify text contrast. */
+      pixels() { draw(performance.now()); return local.pixels(); },
+      /** Time one finished draw (ms), optionally at another heavy-mode pixel budget. */
+      cost(budget) {
+        if (budget) { MAX_PIXELS_HEAVY = budget; resize(); }
+        draw(performance.now());
+        local.finish();
+        const t0 = performance.now();
+        local.render(frameData);
+        local.finish();
+        return { ms: performance.now() - t0, size: [bufW, bufH] };
+      },
+    };
+  }
 })();
