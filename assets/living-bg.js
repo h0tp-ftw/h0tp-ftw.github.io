@@ -392,7 +392,17 @@ void main() {
     for (let n = el; n; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
     return [x - QUIET_PAD, y - QUIET_PAD, x + el.offsetWidth + QUIET_PAD, y + el.offsetHeight + QUIET_PAD];
   }
+  let measureSig = '';
+  // returns true when something the frame depends on actually moved
   function measure() {
+    measureBoxes();
+    const sig = Math.round(heroEnd) + '|' + quiet.map((q) => q.slice(0, 4).map(Math.round).join(',') + ',' + q[4].toFixed(3)).join('|');
+    const changed = sig !== measureSig;
+    measureSig = sig;
+    if (changed) placeCalm();
+    return changed;
+  }
+  function measureBoxes() {
     // bottom edge of the hero in page px (0 if there is no hero: strict everywhere)
     heroEnd = heroEl ? heroEl.getBoundingClientRect().bottom + (window.scrollY || 0) : 0;
     const prev = quiet;
@@ -411,6 +421,8 @@ void main() {
   const pointer = { x: 0, y: 0, tx: 0, ty: 0, p: 0, tp: 0 };
   let themeFrom = null, themeTo = null, themeNow = null, themeStart = 0;
   let slowMs = 0, frameEma = 16, skip = false, grainSeed = 0;
+  let draws = 0;
+  let heavy = false;              // drawing is expensive here (software GL, or it proved too slow)
 
   function resize() {
     measure();
@@ -437,7 +449,7 @@ void main() {
     return true;
   }
 
-  function setTheme(animate) {
+  function setTheme(animate, quietly) {
     const next = readTheme();
     if (animate && themeNow && !still) {
       themeFrom = themeNow.slice();
@@ -450,7 +462,9 @@ void main() {
     // text colours may still be transitioning: measure now (errs on the calm side) and again once settled
     measure();
     clearTimeout(remeasureTimer);
-    remeasureTimer = setTimeout(() => { measure(); if (!running) draw(performance.now()); }, 500);
+    remeasureTimer = setTimeout(() => { if (measure()) requestDraw(); }, 500);
+    placeCalm();
+    if (quietly) return;
     if (!running || !themeFrom) draw(performance.now()); // a snap must be on screen this very frame
   }
 
@@ -473,7 +487,9 @@ void main() {
     gl.uniform1f(U.uCalm, calm);
     const vh = window.innerHeight || cssH;
     const scrollPx = edgeV * vh;
-    gl.uniform1f(U.uHero, (heroEnd - scrollPx) / cssH);
+    // (heavy mode draws one frame for every scroll position: no strict zone in the shader,
+    //  the CSS calm layer below does that job on the compositor instead)
+    gl.uniform1f(U.uHero, heavy ? 9 : (heroEnd - scrollPx) / cssH);
     for (let i = 0; i < 3; i++) {
       const q = quiet[i];
       quietUv[i * 4] = q ? q[0] / cssW : 0;
@@ -504,6 +520,7 @@ void main() {
     gl.uniform3f(U.uInk, T[9], T[10], T[11]);
     gl.uniform3fv(U.uPal, new Float32Array(T.slice(12, 27)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    draws++;
   }
 
   function frame() {
@@ -522,7 +539,7 @@ void main() {
       slowMs = 0;
       frameEma = 16;
       if (quality > 0.5) { quality *= 0.8; resize(); }
-      else { freeze(); return; } // still too slow at the floor: keep one frame, stop animating
+      else { freeze(true); return; } // still too slow at the floor: keep one frame, stop animating
     }
 
     // The drift is slow enough that 30fps is indistinguishable; go full rate only
@@ -568,26 +585,78 @@ void main() {
     cancelAnimationFrame(raf);
   }
   // one composed frame, no animation (reduced motion, software GL, or too slow)
-  function freeze() {
+  function freeze(slow) {
     stop();
     still = true;
+    if (slow) heavy = true;
     intro = 1;
     pointer.p = pointer.tp = 0;
-    syncStill();
+    syncStill(true);
   }
-  function syncStill() {
+  // A still frame depends on scroll in just two ways: how calm it is, and where the hero's
+  // edge sits on screen. Once the hero is off-screen neither changes, so nothing is redrawn.
+  let stillKey = '';
+  function syncStill(force) {
     const s = scrollState();
+    if (heavy) {
+      // one frame serves every scroll position; the calm layer is moved instead (no GL work)
+      placeCalm();
+      if (force !== true) return;
+      scrollV = edgeV = 0;
+      calm = 0;
+      draw(performance.now());
+      return;
+    }
+    const edge = Math.max(-0.02, Math.min(1.3, heroEnd / (window.innerHeight || cssH) - s.v));
+    const key = s.calm.toFixed(3) + '|' + edge.toFixed(3);
+    if (force !== true && key === stillKey) return;
+    stillKey = key;
     scrollV = 0;       // no parallax when still...
     edgeV = s.v;       // ...but the hero's edge is still where it is
     calm = s.calm;
     draw(performance.now());
   }
 
+  // Heavy mode (software GL / too slow): drawing even one frame costs real time, so below the hero
+  // the field is calmed by a plain CSS layer — a veil of the page colour that starts at the hero's
+  // edge and is moved with a transform. Scrolling then needs no GL draw at all.
+  let calmEl = null;
+  function placeCalm() {
+    if (!heavy) return;
+    if (!calmEl) {
+      calmEl = document.createElement('div');
+      calmEl.className = 'living-bg-calm';
+      host.appendChild(calmEl);
+      host.classList.add('is-heavy');
+    }
+    const vh = window.innerHeight || cssH;
+    const y = Math.max(-0.3 * vh, Math.min(1.02 * cssH, heroEnd - (window.scrollY || 0) - 0.24 * vh));
+    calmEl.style.transform = 'translate3d(0,' + Math.round(y) + 'px,0)';
+    // how opaque the veil must be for the hero-strength field to meet the strict ceiling under it
+    const T = themeTo;
+    if (T) {
+      const baseTerm = T[0] > 0.5 ? 1 - luma(T.slice(3, 6)) : luma(T.slice(3, 6));
+      const a = T[1] - baseTerm > 1e-4 ? (T[1] - T[2]) / (T[1] - baseTerm) + 0.04 : 1;
+      host.style.setProperty('--lbg-calm', Math.round(Math.max(0, Math.min(1, a)) * 100) + '%');
+    }
+  }
+
   // ---- events -------------------------------------------------------------
+  // Nothing heavy ever runs on the scroll path. While animating, the loop reads scrollY itself.
+  // When still: a capable GPU redraws at most once per frame (and not at all once the hero is
+  // off-screen); a slow/software one never redraws for scroll — it only moves a CSS layer.
   let stillRaf = 0;
-  function requestStill() {
-    if (!still || stillRaf) return;
-    stillRaf = requestAnimationFrame(() => { stillRaf = 0; syncStill(); });
+  function onScroll() {
+    if (!still) return;
+    if (!stillRaf) {
+      stillRaf = requestAnimationFrame(() => { stillRaf = 0; syncStill(); });
+    }
+  }
+  // one coalesced draw for everything else that happens outside the loop (resize, re-measure)
+  let drawRaf = 0;
+  function requestDraw(evenIfRunning) {
+    if ((running && !evenIfRunning) || drawRaf) return;
+    drawRaf = requestAnimationFrame(() => { drawRaf = 0; draw(performance.now()); });
   }
 
   function onPointer(e) {
@@ -604,20 +673,18 @@ void main() {
     if (!ok) { canvas.remove(); probe.remove(); return; }
 
     resize();
-    setTheme(false);
+    setTheme(false, true);
+    heavy = software && mode !== 'live';
     const s = scrollState();
     scrollV = edgeV = s.v;
     calm = s.calm;
     if (heroEl && window.ResizeObserver) {
       // the terminal grows as commands run; keep the hero's edge current
-      new ResizeObserver(() => {
-        measure();
-        if (!running) draw(performance.now());
-      }).observe(heroEl);
+      new ResizeObserver(() => { if (measure()) requestDraw(); }).observe(heroEl);
     }
     // web fonts change the text boxes without resizing the hero
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); if (!running) draw(performance.now()); });
-    window.addEventListener('load', () => { measure(); if (!running) draw(performance.now()); }, { once: true });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (measure()) requestDraw(); });
+    window.addEventListener('load', () => { if (measure()) requestDraw(); }, { once: true });
 
     if (reducedQuery.matches || (software && mode !== 'live') || mode === 'still') freeze();
     else { draw(performance.now()); start(); }
@@ -628,8 +695,8 @@ void main() {
     // new-theme snapshot never shows old colours.
     new MutationObserver(() => setTheme(!root.classList.contains('m-theming')))
       .observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-    window.addEventListener('resize', () => { resize(); draw(performance.now()); }, { passive: true });
-    window.addEventListener('scroll', requestStill, { passive: true });
+    window.addEventListener('resize', () => { resize(); requestDraw(true); }, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('pointermove', onPointer, { passive: true });
     document.documentElement.addEventListener('pointerleave', () => { pointer.tp = 0; }, { passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
@@ -667,7 +734,7 @@ void main() {
     pause() { stop(); },
     redraw() { const s = scrollState(); scrollV = edgeV = s.v; calm = s.calm; draw(performance.now()); },
     set(o) { if ('calm' in o) calm = o.calm; if ('intro' in o) intro = o.intro; if ('scroll' in o) scrollV = o.scroll; if ('pointer' in o) { pointer.x = pointer.tx = o.pointer[0]; pointer.y = pointer.ty = o.pointer[1]; pointer.p = pointer.tp = 1; } draw(performance.now()); },
-    info() { return { running, still, lost, software, scale, quality, size: [canvas.width, canvas.height], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
+    info() { return { running, still, heavy, draws, lost, software, scale, quality, size: [canvas.width, canvas.height], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
     /** Read back the rendered frame (RGBA, bottom-up) — used to verify text contrast. */
     pixels() { draw(performance.now()); const px = new Uint8Array(canvas.width * canvas.height * 4); gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px); return { w: canvas.width, h: canvas.height, px }; },
   };

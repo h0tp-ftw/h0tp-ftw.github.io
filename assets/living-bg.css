@@ -48,6 +48,30 @@
   opacity: 1;
 }
 
+/* Software-GL / slow machines only (living-bg.js adds it): instead of redrawing the canvas as
+   the page scrolls, a veil of the page colour starting at the hero's edge calms the field
+   below it. Moved with a transform, so scrolling costs no GL work. */
+.background-animation > .living-bg-calm {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 132vh; /* the veil's start can sit anywhere from just above the viewport to just below it */
+  pointer-events: none;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  background: linear-gradient(
+    to bottom,
+    transparent 0,
+    color-mix(in srgb, var(--ctp-base) var(--lbg-calm, 78%), transparent) 24vh
+  );
+}
+
+.background-animation.is-live > .living-bg-calm {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .background-animation > canvas.living-bg {
     transition: none;
