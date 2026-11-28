@@ -265,13 +265,13 @@
       lines.forEach(function (line, i) {
         track(line.animate(
           [{ opacity: 0, translate: '-6px 0' }, { opacity: 1, translate: '0 0' }],
-          { duration: 420, delay: 620 + i * 65, easing: EASE, fill: 'backwards' }));
+          { duration: 420, delay: 580 + i * 55, easing: EASE, fill: 'backwards' }));
       });
     }
 
-    // t = 780ms   the two calls to action
+    // t = 660ms   the two calls to action
     links.forEach(function (link, i) {
-      last = track(rise(link, 780 + i * 90, { y: 18, duration: 700 }));
+      last = track(rise(link, 660 + i * 80, { y: 18, duration: 650 }));
     });
 
     // Anything else a redesign adds to the hero still gets a graceful entrance.
@@ -379,7 +379,15 @@
         [{ opacity: 0, translate: '0 ' + (quick ? 12 : 34) + 'px', scale: quick ? '1' : '0.97' },
          { opacity: 1, translate: '0 0', scale: '1' }],
         { duration: quick ? 380 : 760, delay: delay, easing: EASE, fill: 'backwards' });
-      if (!quick) countUpWithin(el, delay + 150);
+      if (!quick) {
+        countUpWithin(el, delay + 150);
+        // chips inside a setup panel follow their panel in, one by one
+        $all('.setup-chip', el).slice(0, 12).forEach(function (chip, i) {
+          chip.animate(
+            [{ opacity: 0, translate: '-10px 0' }, { opacity: 1, translate: '0 0' }],
+            { duration: 520, delay: delay + 220 + i * 55, easing: EASE, fill: 'backwards' });
+        });
+      }
     } else {
       anim = el.animate(
         [{ opacity: 0, translate: '0 22px' }, { opacity: 1, translate: '0 0' }],
@@ -424,11 +432,14 @@
       });
       // Rows and columns from geometry: a diagonal wave across the grid.
       var row = -1, col = 0, rowTop = -Infinity, maxDelay = 0;
+      var hasTitle = items.some(function (item) { return item.el.__motion === 'title'; });
       items.forEach(function (item) {
         if (item.rect.top - rowTop > 12) { row++; col = 0; rowTop = item.rect.top; } else { col++; }
         var quick = item.el.__motionQuick;
         var step = quick ? 28 : (item.el.__motion === 'card' ? 70 : 100);
         var d = Math.min((row + col) * step, quick ? 200 : 560);
+        // a subtitle waits for its title's words to land
+        if (hasTitle && item.el.__motion !== 'title') d += 220;
         maxDelay = Math.max(maxDelay, d);
         play(item.el, base + d);
       });
