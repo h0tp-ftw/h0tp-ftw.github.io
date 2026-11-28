@@ -104,7 +104,8 @@
                 if (i === 0) base = -Math.min(j, 8) * 0.4;
                 else {
                     const consec = j >= 1 ? prev[j - 1] + CONSEC : NEG;
-                    if (consec >= run) { base = consec; from = j - 1; } else { base = run; from = runIdx; }
+                    // short queries may only skip ahead to a word start ("gh" → GitHub, not "aNkI")
+                    if (consec >= run || (m <= 3 && bonus[j] === 0)) { base = consec; from = j - 1; } else { base = run; from = runIdx; }
                     if (base <= NEG / 2) continue;
                 }
                 cur[j] = base + CHAR + bonus[j];
@@ -194,10 +195,10 @@
     try { recent = JSON.parse(store.get(RECENT_KEY) || '[]').filter((x) => typeof x === 'string').slice(0, RECENT_MAX); } catch (_) { recent = []; }
 
     const SCOPES = {
-        repos:  { label: '~/projects', prefix: '/', placeholder: 'Search my repositories…' },
-        stars:  { label: '~/stars',    prefix: '*', placeholder: 'Search starred repositories…' },
-        people: { label: '~/people',   prefix: '@', placeholder: 'Search people I follow…' },
-        run:    { label: '~/terminal', prefix: '>', placeholder: 'Run a command in the hero terminal…' },
+        repos:  { label: '~/projects', prefix: '/', placeholder: 'Search my repositories…', short: 'Search my repos…' },
+        stars:  { label: '~/stars',    prefix: '*', placeholder: 'Search starred repositories…', short: 'Search stars…' },
+        people: { label: '~/people',   prefix: '@', placeholder: 'Search people I follow…', short: 'Search people…' },
+        run:    { label: '~/terminal', prefix: '>', placeholder: 'Run a command in the hero terminal…', short: 'Run a command…' },
     };
     const PREFIX_TO_SCOPE = { '/': 'repos', '*': 'stars', '@': 'people', '>': 'run' };
     const GROUP_LABEL = {
@@ -253,13 +254,16 @@
         state.themeAtOpen = name;
     }
 
+    // Smooth scrolling has no "finished" event everywhere yet: call back once the
+    // page has held still for a moment (or after a generous cap).
     function waitForScrollEnd(done) {
-        let last = window.scrollY, still = 0, frames = 0;
+        const started = Date.now();
+        let last = window.scrollY, stillSince = started;
         (function tick() {
-            frames++;
-            if (Math.abs(window.scrollY - last) < 1) still++; else still = 0;
-            last = window.scrollY;
-            if (still >= 6 || frames > 90) done(); else requestAnimationFrame(tick);
+            const now = Date.now();
+            if (Math.abs(window.scrollY - last) >= 1) { last = window.scrollY; stillSince = now; }
+            if (now - stillSince >= 140 || now - started > 1600) done();
+            else setTimeout(tick, 40);
         })();
     }
 
@@ -273,7 +277,9 @@
             return;
         }
         clearTimeout(typingTimer);
-        (win || input).scrollIntoView({ behavior: smooth(), block: 'center' });
+        const frame = (win || input).getBoundingClientRect();
+        const inView = frame.top >= 0 && frame.bottom <= window.innerHeight;
+        if (!inView) (win || input).scrollIntoView({ behavior: smooth(), block: 'center' });
         const submit = () => {
             input.value = command;
             // Same path as a person pressing Enter, so history and any future
@@ -438,7 +444,7 @@
     }
 
     function langMeta(language) {
-        if (!language) return '';
+        if (!language) return '<span class="cmdk-lang"></span>';
         const hue = LANG_HUE[language.toLowerCase()] || 'overlay1';
         return '<span class="cmdk-lang"><i style="background: var(--ctp-' + hue + ')"></i>' + esc(language) + '</span>';
     }
@@ -522,7 +528,7 @@
             const mt = matchItem(it, tokens, joined);
             if (!mt) continue;
             // eggs and the quieter commands only answer to a confident match
-            if ((it.hidden || it.quiet) && !scope && !tokens.every((tok) => tok.length > 1 && (it._t.toLowerCase().includes(tok) || it._kw.includes(tok)))) continue;
+            if ((it.hidden || it.quiet) && !scope && !tokens.every((tok) => tok.length > 1 && (it._t.toLowerCase().includes(tok) || it._kw.split(' ').includes(tok)))) continue;
             const ri = recent.indexOf(it.id);
             const score = mt.score + (it.boost || 0) + (ri >= 0 ? 5 - ri * 0.5 : 0);
             if (!buckets.has(it.group)) buckets.set(it.group, []);
@@ -791,7 +797,8 @@
         el.scopeChip.hidden = !sc;
         el.lead.hidden = !!sc;
         el.scopeChip.textContent = sc ? sc.label : '';
-        el.input.placeholder = sc ? sc.placeholder : (window.matchMedia('(max-width: 640px)').matches ? 'Search repos, people, commands…' : 'Search repos, stars, people, commands…');
+        const narrow = window.matchMedia('(max-width: 640px)').matches;
+        el.input.placeholder = sc ? (narrow ? sc.short : sc.placeholder) : (narrow ? 'Search repos, people, commands…' : 'Search repos, stars, people, commands…');
     }
 
     function onInput() {

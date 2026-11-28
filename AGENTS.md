@@ -51,3 +51,13 @@ Deploy is git-push to `main` — GitHub Pages serves it automatically.
 
 - **Devicons** — language icons on project cards
 - **Google Fonts** — Inter, Outfit, Fira Code
+
+### command-palette
+
+- **Files:** `assets/command-palette.js` + `assets/command-palette.css` (both new, everything namespaced `.cmdk-*`). The only edits elsewhere are one `<link>` and one `<script>` in `index.html`; the trigger chip is created by the script and inserted into `.top-nav-container`.
+- **Open:** ⌘K / Ctrl+K anywhere, `/` when not typing in a field, or the "Search" chip beside the theme switcher. `window.__cmdk.open()/close()/toggle()` for other scripts.
+- **What it searches:** sections, the four themes (arrowing over one previews it; Enter saves, Esc reverts), every repo / starred repo / followed user from `assets/data/*.json` (reuses `loadSnapshot()`'s cache, honours `HIDE_REPOS`), hero-terminal commands (read from `COMMANDS_LIST` and `TERMINAL_FILES` at open time, so new commands appear automatically), links and a few actions. Prefixes scope the search: `>` terminal, `@` people, `*` stars, `/` my repos.
+- **How it acts on the page:** only through existing hooks — clicks the real `.theme-btn`, types into `#terminal-cli-input` and dispatches Enter, scrolls to section ids. The cat toggle just sets `html.cmdk-cat-off` (CSS hides `#oneko`).
+- **Storage:** `localStorage` keys `cmdk:recent` (recent item ids) and `cmdk:cat`.
+- **Adding an item:** push one object in `staticItems()` (`id`, `group`, `title`, `sub`, `icon`, `keywords`, `hint`, `run`). Easter eggs use `hidden: true` and only show on an exact word match.
+- **Turn it off:** delete the two tags in `index.html`. Nothing else depends on it.
