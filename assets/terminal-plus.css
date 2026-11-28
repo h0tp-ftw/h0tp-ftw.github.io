@@ -59,7 +59,7 @@
 }
 
 /* the title now carries the working directory: keep it to one line */
-.terminal-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.terminal-title { min-width: 0; max-width: calc(100% - 10rem); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* prompt and input sit on one baseline, with no stray gaps between the prompt parts */
 .terminal-interactive-line { gap: 0; flex-wrap: wrap; }
@@ -202,6 +202,9 @@
   text-align: center;
   color: var(--ctp-subtext1);
 }
+
+/* the typewriter line of the intro, when a long word would otherwise wrap it (set by fitBody) */
+.tp-oneline { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* message of the day */
 .tp-motd {
@@ -529,7 +532,7 @@
 .terminal-body { container: tp-term / inline-size; }
 
 @media (max-width: 600px) {
-  .terminal-window { --tp-body-h: 25rem; }
+  .terminal-window { --tp-body-h: 21.5rem; }   /* fallback only: terminal-plus.js measures the real resting height */
 }
 
 @container tp-term (max-width: 620px) {

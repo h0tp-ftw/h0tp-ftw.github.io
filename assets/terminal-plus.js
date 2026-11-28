@@ -45,7 +45,10 @@
     const link = (url, label) => '<a class="tp-link" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label == null ? url : label) + '</a>';
     const runBtn = (command, label, cls) => '<button type="button" class="tp-run ' + (cls || '') + '" data-run="' + esc(command) + '">' + esc(label == null ? command : label) + '</button>';
     const c = (color, text) => '<span class="tp-' + color + '">' + text + '</span>';
-    const err = (text) => '<div class="tp-red">' + text + '</div>';
+    // Anything printed through err() marks the running command as failed (see report()).
+    let failed = false;
+    const err = (text) => { failed = true; return '<div class="tp-red">' + text + '</div>'; };
+    const emit = (type, detail) => { try { document.dispatchEvent(new CustomEvent(type, { detail })); } catch (_) { /* very old browser */ } };
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
     const store = {
         get(key, fallback) { try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch (_) { return fallback; } },
@@ -87,7 +90,7 @@
 
     function print(html, extraClass) {
         const el = document.createElement('div');
-        el.className = 'terminal-cmd-result tp-out' + (extraClass ? ' ' + extraClass : '');
+        el.className = 'terminal-cmd-result tp-out' + (extraClass ? ' ' + extraClass : '') + (failed ? ' tp-error' : '');
         el.innerHTML = html;
         out.appendChild(el);
         while (out.childElementCount > 400) out.firstElementChild.remove();     // a long session should not grow without bound
@@ -259,7 +262,8 @@
         const g = GROUPS.find((x) => x[0] === group);
         if (g) g[1].push(name);
     }
-    const allCommandNames = () => Array.from(new Set(Object.keys(MAN).concat(Object.keys(commands), BUILTINS))).filter((n) => n !== 'bio').sort();
+    const available = (name) => !(MAN[name] && typeof MAN[name].when === 'function' && !MAN[name].when());
+    const allCommandNames = () => Array.from(new Set(Object.keys(MAN).concat(Object.keys(commands), BUILTINS))).filter((n) => n !== 'bio' && available(n)).sort();
 
     // Flags like -la are split from positional args.
     function parseArgs(args) {
@@ -448,7 +452,8 @@
             ['uptime', '<span class="tp-uptime">' + fmtDuration(Date.now() - HT.state.siteStartTime) + '</span>'],
             ['shell', 'h0tp-sh ' + c('dim', '(vanilla js)')],
             ['theme', 'Catppuccin <span class="tp-theme-name">' + esc(theme.name) + '</span>'],
-            ['display', window.innerWidth + '×' + window.innerHeight + ' @' + (Math.round((window.devicePixelRatio || 1) * 100) / 100) + 'x'],
+            hasPets() ? ['pets', '<span class="tp-pets-state">' + petsLine() + '</span>']
+                : ['display', window.innerWidth + '×' + window.innerHeight + ' @' + (Math.round((window.devicePixelRatio || 1) * 100) / 100) + 'x'],
             data.loaded ? ['repos', data.repos.length + ' public ' + c('dim', '·') + ' ' + c('yellow', '★ ' + totalStars)] : null,
             flagship ? ['flagship', esc(flagship.name.charAt(0).toUpperCase() + flagship.name.slice(1)) + ' ' + c('yellow', '★ ' + (flagship.stargazers_count || 0))] : null,
             ['income', '$0.00 ' + c('dim', '(open source)')]
@@ -465,6 +470,8 @@
             if (document.hidden) return;
             el.querySelector('.tp-uptime').textContent = fmtDuration(Date.now() - HT.state.siteStartTime);
             el.querySelector('.tp-theme-name').textContent = (THEMES.find((t) => t.id === currentTheme()) || THEMES[0]).name;
+            const petsEl = el.querySelector('.tp-pets-state');
+            if (petsEl && hasPets()) petsEl.innerHTML = petsLine();
         }, 1000);
     });
     def('fetch', null, null, null, (args) => commands.neofetch(args));
@@ -563,6 +570,68 @@
                 .map((r) => '<div class="tp-kv"><span class="tp-k">' + r[0] + '</span><span class="tp-v">' + esc(r[1]) + '</span></div>').join('') + '</div>');
     });
 
+    // ---- the neighbours: pets.js (Clawd + the cat) and the command palette ----
+    const hasPets = () => !!(window.Pets && typeof window.Pets.toggle === 'function');
+    const hasPalette = () => !!(window.__cmdk && typeof window.__cmdk.open === 'function');
+    const clawdState = () => { try { return String((window.Pets.clawd && window.Pets.clawd.state) || 'idle'); } catch (_) { return 'idle'; } };
+    const CLAWD_MOODS = { idle: 'idling', rest: 'resting', sleep: 'asleep', drowsy: 'nodding off', wake: 'waking up', patrol: 'on patrol', think: 'thinking', type: 'watching you type', react: 'reacting', celebrate: 'celebrating', error: 'face down', jump: 'mid-air', pose: 'posing' };
+    function petsLine() {
+        if (!window.Pets.enabled) return c('dim', 'off duty');
+        const state = clawdState();
+        return 'Clawd ' + c('dim', '(' + esc(CLAWD_MOODS[state] || state) + ')') + ' + 1 cat';
+    }
+    def('pets', 'play', 'send Clawd and the cat home (or call them back)', 'pets [on | off]', (args) => {
+        if (!hasPets()) return print(err('pets: no pets on this page.') + c('dim', 'they are probably asleep in /dev/null.'));
+        const want = (args[0] || '').toLowerCase();
+        if (want && want !== 'on' && want !== 'off') return print(err('usage: pets [on | off]'));
+        const on = want ? want === 'on' : !window.Pets.enabled;
+        if (on === !!window.Pets.enabled) return print(c('dim', 'pets: already ' + (on ? 'on duty.' : 'off duty.')));
+        if (typeof window.Pets.set === 'function') window.Pets.set(on); else window.Pets.toggle();
+        print(on ? '<div>' + c('green', 'pets: on duty.') + ' ' + c('dim', 'Clawd clocks in. the cat was never really gone.') + '</div>'
+            : '<div>' + c('peach', 'pets: off duty.') + ' ' + c('dim', 'bring them back with ') + runBtn('pets on') + '</div>');
+    }, { when: hasPets, examples: ['pets', 'pets off', 'pets on'], details: 'Turns the page mascots on or off. The choice is remembered. See also ' + runBtn('man clawd', 'clawd') + '.' });
+
+    const CLAWD_ACTIONS = ['jump', 'celebrate', 'think', 'patrol', 'sleep', 'wake'];
+    def('clawd', 'play', 'boss the mascot around', 'clawd [' + CLAWD_ACTIONS.join(' | ') + ' | say <text>]', (args) => {
+        if (!hasPets() || !window.Pets.clawd) return print(err('clawd: not home.'));
+        const action = (args[0] || '').toLowerCase();
+        if (!action) {
+            return print('<div>Clawd is ' + c('peach tp-b', esc(window.Pets.enabled ? (CLAWD_MOODS[clawdState()] || clawdState()) : 'off duty')) + '. ' + c('dim', 'tell him to:') + '</div><div class="tp-menu">' +
+                CLAWD_ACTIONS.map((a) => runBtn('clawd ' + a, a, 'tp-chip')).join('') + '</div>');
+        }
+        if (!window.Pets.enabled) return print(err('clawd: off duty.') + '<div class="tp-dim">call him back with ' + runBtn('pets on') + '</div>');
+        if (action === 'say') {
+            const text = args.slice(1).join(' ').trim();
+            if (!text) return print(err('usage: clawd say &lt;text&gt;'));
+            const said = typeof window.Pets.say === 'function' && window.Pets.say(text);
+            return print(said !== false ? c('dim', 'clawd: “' + esc(text.slice(0, 40)) + '”') : c('dim', 'clawd: he heard you. he is choosing not to. (try ') + runBtn('clawdsay ' + text.slice(0, 40), 'clawdsay') + c('dim', ')'));
+        }
+        if (!CLAWD_ACTIONS.includes(action)) {
+            const near = nearest(action, CLAWD_ACTIONS);
+            return print(err('clawd: does not know how to ' + esc("'" + args[0] + "'")) + '<div class="tp-dim">' + (near ? 'did you mean ' + runBtn('clawd ' + near) + '? ' : '') + 'he knows: ' + CLAWD_ACTIONS.join(', ') + '</div>');
+        }
+        if (action === 'wake' && !/sleep|drowsy/.test(clawdState())) return print(c('dim', 'clawd: he is already up.'));
+        // He is usually mid-reaction to this very command: ask once he has settled, and keep asking for a moment.
+        const ask = (triesLeft) => {
+            let done = false;
+            try { done = window.Pets.clawd.do(action); } catch (_) { done = false; }
+            if (done === false && triesLeft > 0) setTimeout(() => ask(triesLeft - 1), 450);
+        };
+        setTimeout(() => ask(14), 260);
+        print(c('dim', 'clawd: ' + esc(action) + '. ' + pick(['fine.', 'on it.', 'if I must.', 'yes boss.'])));
+    }, { when: hasPets, examples: ['clawd', 'clawd patrol', 'clawd say ship it'] });
+
+    def('palette', 'shell', 'open the command palette', 'palette [repos | stars | people]', (args) => {
+        if (!hasPalette()) return print(err('palette: not available on this page.'));
+        const scope = (args[0] || '').toLowerCase();
+        const scopes = ['repos', 'stars', 'people', 'run'];
+        if (scope && !scopes.includes(scope)) return print(err('palette: unknown scope ' + esc("'" + args[0] + "'")) + c('dim', 'scopes: repos, stars, people'));
+        print(c('dim', 'opening the palette… ') + '<kbd>esc</kbd>' + c('dim', ' closes it.'));
+        // after this key press has finished, so the palette does not swallow the same Enter
+        setTimeout(() => { try { input.blur(); window.__cmdk.open(scope ? { scope } : undefined); } catch (_) { /* palette went away */ } }, 60);
+    }, { when: hasPalette, examples: ['palette', 'palette stars'], details: 'Same thing as <kbd>ctrl</kbd><kbd>k</kbd> / <kbd>⌘</kbd><kbd>k</kbd>: jump anywhere, search projects, stars and people.' });
+    def('search', null, null, null, (args) => commands.palette(args));
+
     // ---- shell --------------------------------------------------------
     function setTheme(id) {
         const btn = document.querySelector('.theme-btn[data-theme-val="' + id + '"]');
@@ -610,8 +679,9 @@
 
     def('help', 'shell', 'this list', 'help [command]', (args) => {
         if (args[0]) return commands.man(args);
+        const lead = { snake: -2, matrix: -1 };     // the headliners go first
         const rows = GROUPS.map(([label, names]) => '<div class="tp-help-label">' + label + '</div><div class="tp-help-cmds">' +
-            names.map((n) => '<button type="button" class="tp-run tp-help-cmd" data-run="' + esc(/^(cat|grep|open|man|cd)$/.test(n) ? (MAN[n].examples || [n])[0] : n) + '" title="' + esc(MAN[n].summary) + '">' + esc(n) + '</button>').join('') + '</div>').join('');
+            names.filter(available).sort((a, b) => (lead[a] || 0) - (lead[b] || 0)).map((n) => '<button type="button" class="tp-run tp-help-cmd" data-run="' + esc(/^(cat|grep|open|man|cd)$/.test(n) ? (MAN[n].examples || [n])[0] : n) + '" title="' + esc(MAN[n].summary) + '">' + esc(n) + '</button>').join('') + '</div>').join('');
         print('<div class="tp-help">' + rows + '</div><div class="tp-help-foot">' +
             '<span><kbd>tab</kbd> completes</span><span><kbd>↑</kbd><kbd>↓</kbd> history</span><span><kbd>ctrl</kbd><kbd>l</kbd> clears</span><span>' + runBtn('man snake', 'man <cmd>') + ' explains</span></div>');
     });
@@ -637,8 +707,8 @@
         if (/^rm\b/.test(rest) && isNuke(args.slice(1))) return melt();
         if (/^make me a sandwich/i.test(rest)) return print('<div>okay.</div>');
         if (/^(hire|pay)\b/i.test(rest)) return print('<div>' + c('green', '[sudo] offer accepted.') + ' ' + link(DISCORD, 'discord @h0tp') + ' · ' + link(GITHUB, 'github') + '</div>');
+        failed = true;
         print('<div>' + c('green', '[sudo] password for guest:') + ' ••••••••</div><div>' + c('red', 'guest is not in the sudoers file. This incident will be reported to Clawd.') + '</div>' + sudoCta);
-        if (typeof window.triggerClawdJump === 'function') window.triggerClawdJump(true);
     });
     MAN.sudo = { summary: 'do it anyway', synopsis: 'sudo <command>', details: 'Asks nicely. Gets reported.' };
 
@@ -668,8 +738,10 @@
     // rm -rf /  — the page melts, then thinks better of it
     // ------------------------------------------------------------------
     let busy = null;    // { cancel() } while a scripted sequence owns the terminal
+    let touched = false;    // true once the visitor has run something (the resting layout is no longer ours to size)
     function melt() {
         if (busy) return;
+        failed = true;
         const vh = window.innerHeight;
         const targets = Array.from(document.querySelectorAll('.hero-content > *:not(.terminal-window), section, footer.footer')).filter((el) => {
             if (el.contains(win)) return false;
@@ -733,7 +805,9 @@
         body.scrollTop = 0;
         body.appendChild(el);
         body.classList.add('tp-alt');
+        win.setAttribute('data-tp-screen', name);
         setTitle(name);
+        emit('terminal:screen', { mode: name });
         el.addEventListener('click', (e) => e.stopPropagation());
         const session = {
             el,
@@ -743,7 +817,9 @@
                 try { if (onClose) onClose(); } catch (_) { /* keep closing */ }
                 el.remove();
                 body.classList.remove('tp-alt');
+                win.removeAttribute('data-tp-screen');
                 setTitle();
+                emit('terminal:screen', { mode: null });
                 scrollToBottom();
                 if (!coarsePointer.matches) input.focus({ preventScroll: true });
             }
@@ -1172,6 +1248,14 @@
     }
 
     let silentEcho = false;   // true while running the parts of an "a && b" chain
+    let batch = null;         // collects the outcome of a chain so it is announced once
+
+    // Tell the rest of the page how a command went:
+    //   document 'terminal:command'  detail { line, name, ok }   (once per entered line)
+    function report(line, name, ok) {
+        if (batch) { batch.ok = batch.ok && ok; if (!batch.name) batch.name = name; return; }
+        emit('terminal:command', { line: String(line), name, ok: !!ok });
+    }
 
     // Returns true when handled here; false hands over to the built-in switch.
     function exec(raw) {
@@ -1183,16 +1267,22 @@
         const name = tokens[0].toLowerCase();
         const args = tokens.slice(1);
         const fn = Object.prototype.hasOwnProperty.call(commands, name) ? commands[name] : null;
+        touched = true;
+        failed = false;
         if (fn) {
             if (!silentEcho && name !== 'clear') echo(raw);
             try { fn(args, raw); } catch (e) { print(err(esc(name) + ': something broke. it is not you, it is me.')); if (window.console) console.error(e); }
             scrollToBottom();
+            report(raw, name, !failed);
+            failed = false;
             return true;
         }
-        if (BUILTINS.includes(name)) return false;
+        if (BUILTINS.includes(name)) { report(raw, name, true); return false; }
         if (!silentEcho) echo(raw);
         notFound(tokens[0]);
         scrollToBottom();
+        report(raw, name, false);
+        failed = false;
         return true;
     }
 
@@ -1204,6 +1294,7 @@
         else if (asPath && asPath.node.type === 'file') hint = 'that is a file — ' + runBtn('cat ' + quotePath(displayPath(asPath.abs)));
         else if (near) hint = 'did you mean ' + runBtn(near) + '?';
         else hint = 'type ' + runBtn('help') + ' to see what works.';
+        failed = true;
         print('<div class="tp-red">command not found: ' + esc(word) + '</div><div class="tp-dim">' + hint + '</div>');
     }
 
@@ -1227,6 +1318,7 @@
         const parts = splitChain(line);
         if (parts.length <= 1) { window.executeTerminalCommand(line); return scrollToBottom(); }
         echo(line);
+        batch = { ok: true, name: null };
         for (const part of parts) {
             const mark = out.childElementCount;
             silentEcho = true;
@@ -1236,6 +1328,9 @@
             if (first && first.classList.contains('terminal-history-entry')) first.remove();
             if (alt || busy) break;
         }
+        const outcome = batch;
+        batch = null;
+        report(line, outcome.name || '', outcome.ok);
         scrollToBottom();
     }
 
@@ -1385,8 +1480,9 @@
         return true;
     };
     HT.exec = exec;
-    // For other scripts: run a line as if it was typed, or add a command of their own.
+    // For other scripts: run a line as if it was typed, list what exists, or add a command of their own.
     HT.run = (line) => submit(line);
+    HT.commands = () => allCommandNames().filter((n) => MAN[n]).map((n) => ({ name: n, summary: MAN[n].summary, usage: MAN[n].synopsis }));
     HT.register = (name, handler, summary) => {
         name = String(name || '').toLowerCase();
         if (!name || typeof handler !== 'function') return;
@@ -1431,9 +1527,12 @@
         const looksStatic = lines.length === 6 && lines.every((l) => !l.classList.contains('terminal-history-entry'));
         const motd = addMotd();
         // If the hero has been on screen for a while already (slow script), do not yank the lines away.
+        // Only take the lines over while they are still arriving (the hero is fading in, or the motion
+        // layer is still lifting the window in). Once a visitor has seen them, they stay as they are.
         const hero = win.closest('.hero-content');
-        const alreadySeen = hero && Number(getComputedStyle(hero).opacity) > 0.4 && performance.now() > 1200;
-        if (reducedMotion.matches || !looksStatic || alreadySeen) return;
+        const entrance = (el) => (el && typeof el.getAnimations === 'function' ? el.getAnimations().filter((a) => a.playState === 'running' || a.playState === 'pending') : []);
+        const arriving = (hero && Number(getComputedStyle(hero).opacity) < 0.4) || entrance(win).length > 0 || entrance(lines[5]).length > 0;
+        if (reducedMotion.matches || !looksStatic || (!arriving && performance.now() > 1200)) return;
         const typed = [];
         for (let i = 0; i < 6; i += 2) {
             const node = lines[i].lastChild;
@@ -1445,7 +1544,11 @@
         const later = (ms, fn) => bootTimers.push(setTimeout(fn, ms));
         const caret = document.createElement('i');
         caret.className = 'tp-caret';
+        // Start typing as the window lands, not while it is still travelling.
         let at = 420;
+        entrance(win).forEach((a) => {
+            try { const timing = a.effect.getComputedTiming(); at = Math.max(at, Math.min(1500, Number(timing.endTime) - Number(a.currentTime || 0) - 260)); } catch (_) { /* keep the default */ }
+        });
         typed.forEach((t, index) => {
             const span = document.createElement('span');
             t.node.textContent = '$ ';
@@ -1466,6 +1569,39 @@
     }
 
     // ------------------------------------------------------------------
+    // Resting size: the body is a fixed-height viewport. Until the visitor runs something it is
+    // sized to hold the intro exactly (measured with the longest rotating word, so the typewriter
+    // in line two can never push the prompt out of view), within sensible limits.
+    // ------------------------------------------------------------------
+    const fullPlaceholder = input.placeholder;
+    function fitBody() {
+        input.placeholder = win.clientWidth && win.clientWidth < 470 ? "type 'help'…" : fullPlaceholder;
+        if (touched || alt || busy) return;
+        const rot = $('rotating-text');
+        const words = typeof ROTATING_WORDS !== 'undefined' && Array.isArray(ROTATING_WORDS) ? ROTATING_WORDS : [];
+        const longest = words.reduce((a, b) => (String(b).length > a.length ? String(b) : a), '');
+        const shown = rot ? rot.textContent : '';
+        const line = rot ? rot.parentElement : null;
+        const inline = body.style.height;
+        body.style.height = 'auto';
+        if (line && longest) {
+            // Where the sentence fits on one line except for the longest words, keep it on one line
+            // (clipped with an ellipsis for those few seconds) rather than let every line below jump.
+            line.classList.remove('tp-oneline');
+            rot.textContent = '';
+            const single = line.offsetHeight;
+            rot.textContent = longest;
+            if (line.offsetHeight > single * 1.4 && single > 0) line.classList.add('tp-oneline');
+        }
+        const natural = body.offsetHeight;
+        body.style.height = inline;
+        if (rot) rot.textContent = shown;
+        if (!natural) return;
+        const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+        win.style.setProperty('--tp-body-h', Math.round(Math.max(21 * rem, Math.min(27 * rem, natural))) + 'px');
+    }
+
+    // ------------------------------------------------------------------
     // Init
     // ------------------------------------------------------------------
     function init() {
@@ -1478,8 +1614,18 @@
         buildFs();
         setCwd(HOME);
         loadData().catch(() => { /* the terminal works without the snapshots */ });
-        if (window.innerWidth < 480) input.placeholder = "type 'help'…";
+        // Let the command palette (it reads this list) offer the new commands too.
+        try {
+            if (typeof COMMANDS_LIST !== 'undefined' && Array.isArray(COMMANDS_LIST)) {
+                ['snake', 'ls', 'tree', 'fortune', 'clawdsay', 'coffee', 'weather', 'history', 'uptime'].concat(hasPets() ? ['pets', 'clawd'] : [])
+                    .forEach((n) => { if (!COMMANDS_LIST.includes(n)) COMMANDS_LIST.push(n); });
+            }
+        } catch (_) { /* the list is only a convenience */ }
         boot();
+        fitBody();
+        if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') document.fonts.ready.then(fitBody);
+        let resizeTimer = 0;
+        window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(fitBody, 160); }, { passive: true });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
