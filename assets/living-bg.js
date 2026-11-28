@@ -139,7 +139,7 @@ void main() {
   float aspect = uRes.x / uRes.y;
   vec2 p = (frag - 0.5 * uRes) / uRes.y;      // y: -0.5..0.5, up is +
   // portrait screens: zoom out a little so the composition still reads
-  p *= mix(1.0, 0.72, smoothstep(1.0, 0.55, aspect));
+  p *= mix(0.72, 1.0, smoothstep(0.55, 1.0, aspect));
 
   float t = uTime;
   float presence = uPointer.z;
@@ -424,7 +424,8 @@ void main() {
   let calm = 0, scrollV = 0, edgeV = 0, heroEnd = 0;
   const pointer = { x: 0, y: 0, tx: 0, ty: 0, p: 0, tp: 0 };
   let themeFrom = null, themeTo = null, themeNow = null, themeStart = 0;
-  let slowMs = 0, frameEma = 16, skip = false, grainSeed = 0;
+  let slowMs = 0, frameEma = 16, grainSeed = 0;
+  let paceAfter = 0, winBest = 1e9, winSpan = 0, winTicks = 0, winBusy = false, retried = false;
   let draws = 0;
   let heavy = false;              // drawing is expensive here (software GL, or it proved too slow)
   const frameData = new Float32Array(55);
@@ -574,17 +575,35 @@ void main() {
     local.render(f);
   }
 
-  // If frames run long for a while, render fewer pixels; if that is not enough, stop animating.
-  // (The first seconds of a page load are janky for reasons that are not ours: they don't count.)
-  function pace(ema, spanMs, now) {
-    if (!running || now - introStart < 4000) return false;
-    if (ema > 40) slowMs += spanMs; else slowMs = Math.max(0, slowMs - spanMs);
+  // If the display cannot keep up for a sustained while, render fewer pixels; if that is not
+  // enough, settle for one still frame — and give animation one more chance a minute later.
+  // (The first seconds after a start are janky for reasons that are not ours: they don't count.)
+  function pace(bestMs, spanMs, now) {
+    if (!running || now < paceAfter) return false;
+    if (bestMs > 40) slowMs += spanMs; else slowMs = Math.max(0, slowMs - spanMs);
     if (slowMs <= 2500 || mode === 'live') return false;
     slowMs = 0;
-    frameEma = 16;
     if (quality > 0.5) { quality *= 0.8; resize(); return false; }
     freeze(true); // still too slow at the floor: keep one frame, stop animating
+    if (!retried) { retried = true; setTimeout(recover, 60000); }
     return true;
+  }
+  function recover() {
+    if (software || !still || !heavy || lost || reducedQuery.matches || mode === 'still') return;
+    if (document.hidden) { document.addEventListener('visibilitychange', recover, { once: true }); return; }
+    heavy = false;
+    still = false;
+    quality = 0.64;
+    host.classList.remove('is-heavy');
+    resize();
+    syncScroll();
+    draw(performance.now());
+    start();
+  }
+  function syncScroll() {
+    const s = scrollState();
+    scrollV = edgeV = s.v;
+    calm = s.calm;
   }
 
   function frame() {
@@ -593,23 +612,31 @@ void main() {
     const rawMs = Math.max(0, now - lastTick);
     lastTick = now;
 
+    // Pace check, in windows of 30 ticks. A window only counts as slow if even its BEST tick was
+    // slow — other scripts' jank makes some ticks long, a struggling GPU makes all of them long —
+    // and windows in which the browser reported a long task are thrown away.
     if (rawMs < 250) {
       frameEma += (rawMs - frameEma) * 0.05;
-      if (pace(frameEma, rawMs, now)) return;
+      winBest = Math.min(winBest, rawMs);
+      winSpan += rawMs;
+      if (++winTicks >= 30) {
+        const fair = !winBusy;
+        const best = winBest, span = winSpan;
+        winBest = 1e9; winSpan = 0; winTicks = 0; winBusy = false;
+        if (fair && pace(best, span, now)) return;
+      }
+    } else {
+      winBusy = true; // a stall or a tab switch: not a measurement
     }
 
-    // The drift is slow enough that 30fps is indistinguishable; go full rate only
-    // while something quick is happening (entrance, theme fade, pointer, scrolling).
+    // The drift is slow enough that ~30fps is indistinguishable; draw faster (up to ~60-70fps,
+    // whatever the display's refresh rate) only while something quick is happening:
+    // entrance, theme fade, pointer, scrolling.
     const s = scrollState();
     const busy = intro < 1 || themeFrom
       || Math.abs(pointer.tx - pointer.x) > 0.5 || Math.abs(pointer.ty - pointer.y) > 0.5 || Math.abs(pointer.tp - pointer.p) > 0.01
       || Math.abs(s.v - scrollV) > 0.002 || Math.abs(s.calm - calm) > 0.002;
-    if (!busy || smallQuery.matches) {
-      skip = !skip;
-      if (skip) return;
-    } else {
-      skip = false;
-    }
+    if (now - last < (busy && !smallQuery.matches ? 13 : 30)) return;
     const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
     last = now;
 
@@ -634,6 +661,8 @@ void main() {
     running = true;
     last = lastTick = performance.now();
     if (!introStart) introStart = last;
+    paceAfter = last + 4000;
+    winBest = 1e9; winSpan = 0; winTicks = 0; winBusy = false;
     raf = requestAnimationFrame(frame);
   }
   function stop() {
@@ -677,7 +706,7 @@ void main() {
   // small and soft, and below the hero the field is calmed by a plain CSS layer — a veil of the
   // page colour that starts at the hero's edge and is moved with a transform. Scrolling then
   // needs no GL work at all.
-  let calmEl = null;
+  let calmEl = null, calmY = null, calmPct = '';
   // The heavy-mode frame is upscaled, so its film grain is laid over it at native resolution
   // instead: a tiny random tile, generated once.
   function grainLayer() {
@@ -704,17 +733,25 @@ void main() {
       calmEl.className = 'living-bg-calm';
       host.appendChild(calmEl);
       host.appendChild(grainLayer());
-      host.classList.add('is-heavy');
     }
+    if (!host.classList.contains('is-heavy')) host.classList.add('is-heavy');
+    // (style is only written when a value actually changes: this runs on the scroll path)
     const vh = window.innerHeight || cssH;
-    const y = Math.max(-0.3 * vh, Math.min(1.02 * cssH, heroEnd - (window.scrollY || 0) - 0.24 * vh));
-    calmEl.style.transform = 'translate3d(0,' + Math.round(y) + 'px,0)';
+    const y = Math.round(Math.max(-0.3 * vh, Math.min(1.02 * cssH, heroEnd - (window.scrollY || 0) - 0.24 * vh)));
+    if (y !== calmY) {
+      calmY = y;
+      calmEl.style.transform = 'translate3d(0,' + y + 'px,0)';
+    }
     // how opaque the veil must be for the hero-strength field to meet the strict ceiling under it
     const T = themeTo;
     if (T) {
       const baseTerm = T[0] > 0.5 ? 1 - luma(T.slice(3, 6)) : luma(T.slice(3, 6));
       const a = T[1] - baseTerm > 1e-4 ? (T[1] - T[2]) / (T[1] - baseTerm) + 0.04 : 1;
-      host.style.setProperty('--lbg-calm', Math.round(Math.max(0, Math.min(1, a)) * 100) + '%');
+      const pct = Math.round(Math.max(0, Math.min(1, a)) * 100) + '%';
+      if (pct !== calmPct) {
+        calmPct = pct;
+        calmEl.style.setProperty('--lbg-calm', pct);
+      }
     }
   }
 
@@ -765,6 +802,8 @@ void main() {
     else { draw(performance.now()); start(); }
     host.classList.add('is-live'); // the canvas fades in over the CSS gradient
     mark('first-frame');
+    // once the opaque canvas has faded in, the gradient underneath no longer needs painting
+    setTimeout(() => { if (glReady && !lost) host.classList.add('is-covered'); }, 1000);
 
     // Cross-fade on a plain theme change; snap when the page is revealing the new theme itself
     // (motion.js marks <html class="m-theming"> around its circular view transition) so the
@@ -781,6 +820,16 @@ void main() {
       else if (still && !heavy && mode !== 'still') { still = false; start(); }
     };
     if (reducedQuery.addEventListener) reducedQuery.addEventListener('change', onMotionPref);
+    // the page being busy is not the GPU being slow: such windows are not measured
+    try { new PerformanceObserver(() => { winBusy = true; }).observe({ entryTypes: ['longtask'] }); } catch (_) { /* not everywhere */ }
+    // a zoom, or a move to another monitor, changes devicePixelRatio without a resize event
+    const watchDpr = () => {
+      if (!window.matchMedia) return;
+      const mq = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+      const changed = () => { resize(); requestDraw(true); watchDpr(); };
+      if (mq.addEventListener) mq.addEventListener('change', changed, { once: true });
+    };
+    watchDpr();
     installHook();
   }
 
@@ -788,7 +837,7 @@ void main() {
   function giveUp() {
     glReady = false;
     stop();
-    host.classList.remove('is-live'); // the CSS gradient stays
+    host.classList.remove('is-live', 'is-covered'); // the CSS gradient stays
   }
   function onRenderer(m) {
     if (m.t === 'ready') {
@@ -799,18 +848,18 @@ void main() {
       lost = false;
       if (!everReady) { everReady = true; ready(); return; }
       host.classList.add('is-live');               // context restored
+      setTimeout(() => { if (glReady && !lost) host.classList.add('is-covered'); }, 1000);
       if (still) syncStill(true); else { draw(performance.now()); start(); }
     } else if (m.t === 'lost') {
       lost = true;
       stop();
-      host.classList.remove('is-live'); // the CSS gradient underneath takes over
+      host.classList.remove('is-live', 'is-covered'); // the CSS gradient underneath takes over
     }
   }
 
-  // Nothing here may compete with the page's own start-up: the CSS gradient is what shows first.
-  // WebGL is set up only once the page has loaded (or 2.5s in, if images are slow), the hero's
-  // entrance has played (motion.js marks <html class="m-hero-done">) and the main thread is
-  // idle; the canvas then fades in over the gradient.
+  // The CSS gradient is what shows first. WebGL is set up in the first idle moment after
+  // DOMContentLoaded (500ms at most); the canvas then fades in over the gradient as part of
+  // the page's entrance.
   let booted = false;
   function boot() {
     if (booted) return;
@@ -828,21 +877,13 @@ void main() {
       }
       mark('context');
     };
-    const idle = () => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 }); else setTimeout(go, 120); };
-    // let the hero's entrance finish first, but never wait on it for long
-    const entranceDone = () => !root.classList.contains('motion') || root.classList.contains('m-hero-done');
-    if (entranceDone()) return idle();
-    const t0 = performance.now();
-    const wait = () => { if (entranceDone() || performance.now() - t0 > 2500) idle(); else setTimeout(wait, 100); };
-    wait();
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 500 }); else setTimeout(go, 60);
   }
+  // As a deferred script this runs just before DOMContentLoaded: the first idle moment after
+  // that is the earliest point that does not delay the page's own first paint.
   if (document.readyState === 'complete') boot();
-  else {
-    window.addEventListener('load', boot, { once: true });
-    const late = () => setTimeout(boot, 2500);
-    if (document.readyState === 'interactive') late();
-    else document.addEventListener('DOMContentLoaded', late, { once: true });
-  }
+  else document.addEventListener('DOMContentLoaded', boot, { once: true });
+  window.addEventListener('load', boot, { once: true });
 
   // ---- debug / tuning hook ------------------------------------------------
   function installHook() {
@@ -854,7 +895,7 @@ void main() {
       pause() { stop(); },
       redraw() { sync(); draw(performance.now()); },
       set(o) { if ('calm' in o) calm = o.calm; if ('intro' in o) intro = o.intro; if ('scroll' in o) scrollV = o.scroll; if ('pointer' in o) { pointer.x = pointer.tx = o.pointer[0]; pointer.y = pointer.ty = o.pointer[1]; pointer.p = pointer.tp = 1; } draw(performance.now()); },
-      info() { return { running, still, heavy, draws, lost, software, scale, quality, size: [bufW, bufH], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
+      info() { return { running, still, heavy, draws, quiet: quiet.map((q) => q.map((v) => +v.toFixed(3))), heroEnd, lost, software, scale, quality, size: [bufW, bufH], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
       /** The rendered frame (RGBA, bottom-up) — used to verify text contrast. */
       pixels() { draw(performance.now()); return local.pixels(); },
       /** Time one finished draw (ms), optionally at another heavy-mode pixel budget. */
