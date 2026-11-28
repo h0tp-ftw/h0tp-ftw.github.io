@@ -1344,10 +1344,16 @@ a.setup-chip:focus-visible::after {
   }
 }
 
-/* Very narrow phones: one list per row. */
+/* Very narrow phones: one list per row, each flowing as wrapping rows. */
 @media (max-width: 359.98px) {
   .setup-panel {
     grid-column: 1 / -1;
+  }
+
+  .setup-panel .setup-chips {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 2px 0;
   }
 }
 
