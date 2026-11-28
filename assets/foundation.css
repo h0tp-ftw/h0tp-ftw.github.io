@@ -377,7 +377,10 @@ a:focus-visible,
   margin-bottom: clamp(1.25rem, 3vh, 2rem);
 }
 
+/* Avatar, presence dot and identity line are all placed explicitly: the dot shares the
+   avatar's cell, and an auto-placed avatar would be pushed aside when the dot appears. */
 .profile-image {
+  grid-area: 1 / 1;
   width: 4.5rem;
   height: 4.5rem;
   margin: 0;
@@ -438,8 +441,12 @@ a:focus-visible,
 
 /* Identity chip beside the avatar */
 .hero-eyebrow {
+  grid-area: 1 / 2;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
@@ -461,6 +468,7 @@ a:focus-visible,
   /* one step brighter than other captions: it sits on the animated backdrop */
   color: var(--ctp-subtext1);
   /* live status is one line, however long the song title */
+  min-width: 0;
   max-width: min(26rem, 100%);
   overflow: hidden;
   text-overflow: ellipsis;
