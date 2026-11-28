@@ -46,11 +46,13 @@
       --hair-strong: color-mix(in srgb, var(--ctp-text) 18%, transparent);
       --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
       --accent-text: var(--accent);
+      /* small secondary text: one shade darker in Latte to keep 4.5:1 on the page colour */
+      --caption: var(--ctp-subtext0);
       --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     }
     /* Latte: accent-coloured small text is darkened a touch for contrast (same rule as the home page) */
-    :root[data-theme="latte"] { --accent-text: color-mix(in srgb, var(--accent) 78%, var(--ctp-text)); }
+    :root[data-theme="latte"] { --accent-text: color-mix(in srgb, var(--accent) 78%, var(--ctp-text)); --caption: var(--ctp-subtext1); }
     *, *::before, *::after { box-sizing: border-box; }
     * { margin: 0; }
     html { -webkit-text-size-adjust: 100%; }
@@ -86,7 +88,7 @@
     .flavours { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--ctp-mantle) 70%, transparent); border: 1px solid var(--hair); }
     .flavour {
       display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 9px;
-      border: 0; border-radius: 999px; background: transparent; color: var(--ctp-subtext0); cursor: pointer;
+      border: 0; border-radius: 999px; background: transparent; color: var(--caption); cursor: pointer;
       transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s var(--ease-out);
     }
     /* The current flavour spells its name out; the others stay icons (as on the home page). */
@@ -104,7 +106,7 @@
     main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; padding: clamp(0.5rem, 2vh, 2rem) clamp(1.1rem, 4vw, 2rem) clamp(1.5rem, 4vh, 3rem); }
     .stage { position: relative; width: min(720px, 100%); text-align: center; }
     .kicker { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.01em; color: var(--accent-text); }
-    .kicker span { color: var(--ctp-subtext0); }
+    .kicker span { color: var(--caption); }
     h1 {
       margin-top: 0.9rem;
       font-family: var(--font-heading); font-weight: 600; font-size: clamp(2.75rem, 9vw, 5.25rem); line-height: 0.98; letter-spacing: -0.03em; font-variant-ligatures: none;
@@ -127,12 +129,12 @@
     .term-head i { width: 12px; height: 12px; border-radius: 50%; background: var(--ctp-red); }
     .term-head i:nth-child(2) { background: var(--ctp-yellow); }
     .term-head i:nth-child(3) { background: var(--ctp-green); }
-    .term-head span { margin-left: auto; font-size: 0.76rem; color: var(--ctp-subtext0); }
+    .term-head span { margin-left: auto; font-size: 0.76rem; color: var(--caption); }
     .term-body { padding: 1.1rem 1.2rem 1.2rem; color: var(--ctp-text); height: clamp(212px, 27vh, 300px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ctp-surface1) transparent; cursor: text; }
     .term-body p, .term-body div.row { white-space: pre-wrap; overflow-wrap: anywhere; }
     .term-body .gap { margin-top: 0.3rem; }
     .t-user { color: var(--ctp-blue); } .t-host { color: var(--ctp-green); } .t-path { color: var(--ctp-peach); }
-    .t-err { color: var(--ctp-red); } .t-dim { color: var(--ctp-subtext0); } .t-ok { color: var(--ctp-green); } .t-acc { color: var(--accent); } .t-warn { color: var(--ctp-yellow); }
+    .t-err { color: var(--ctp-red); } .t-dim { color: var(--caption); } .t-ok { color: var(--ctp-green); } .t-acc { color: var(--accent); } .t-warn { color: var(--ctp-yellow); }
     /* Latte: the raw palette colours are too light for 14px text on the terminal's mantle
        surface — mix each towards the text colour until it clears 4.5:1. */
     :root[data-theme="latte"] .t-user,
@@ -162,10 +164,10 @@
       flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: transparent;
       font: inherit; color: var(--ctp-text); caret-color: var(--accent);
     }
-    .prompt-line input::placeholder { color: var(--ctp-subtext0); opacity: 0.75; }
+    .prompt-line input::placeholder { color: var(--caption); opacity: 0.75; }
     /* Same chip as the home terminal's "# try" row (.tp-chip in assets/terminal-plus.css). */
     .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; padding: 0.7rem 1.2rem 0.85rem; border-top: 1px solid var(--hair); }
-    .chips span { font-size: 0.77rem; color: var(--ctp-subtext0); margin-right: 0.2rem; }
+    .chips span { font-size: 0.77rem; color: var(--caption); margin-right: 0.2rem; }
     .chip { position: relative; padding: 0.05em 0.6em; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--ctp-text) 12%, transparent); background: color-mix(in srgb, var(--ctp-text) 5%, transparent); font-family: var(--font-mono); font-size: 0.77rem; line-height: 1.7; color: var(--ctp-subtext1); cursor: pointer; transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease; }
     :root[data-theme="latte"] .chip { border-color: color-mix(in srgb, var(--ctp-text) 16%, transparent); }
     .chip:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent-text); }
@@ -203,7 +205,7 @@
     .btn-ghost:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: var(--accent-soft); }
     .btn kbd { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 500; padding: 0.14rem 0.5rem; border-radius: 999px; background: color-mix(in srgb, var(--ctp-base) 22%, transparent); border: 1px solid color-mix(in srgb, var(--ctp-base) 30%, transparent); }
 
-    footer { padding: 1.2rem 1rem 1.6rem; text-align: center; font-family: var(--font-mono); font-size: 0.74rem; color: var(--ctp-subtext0); }
+    footer { padding: 1.2rem 1rem 1.6rem; text-align: center; font-family: var(--font-mono); font-size: 0.74rem; color: var(--caption); }
 
     /* ---- entrance (CSS only) ---- */
     @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
