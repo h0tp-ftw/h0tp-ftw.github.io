@@ -35,7 +35,7 @@
         { id: 'latte', name: 'Latte', note: 'light · for the brave' }
     ];
     // Commands the built-in engine (port-logic.js) still answers itself.
-    const BUILTINS = ['whoami', 'bio', 'skills', 'projects', 'setup', 'stars', 'status', 'discord', 'spotify', 'echo', 'date', 'exit'];
+    const BUILTINS = ['whoami', 'bio', 'skills', 'setup', 'status', 'discord', 'spotify', 'echo', 'date', 'exit'];
 
     // ------------------------------------------------------------------
     // Small helpers
@@ -177,7 +177,14 @@
     }
 
     function loadData() {
-        const grab = (name) => fetch('assets/data/' + name + '.json').then((r) => (r.ok ? r.json() : [])).then((v) => (Array.isArray(v) ? v : [])).catch(() => []);
+        // The page has already asked for these snapshots: share port-logic's cached loader rather than
+        // fetching them a second time (our own fetch is only for a page without it).
+        const grab = (name) => {
+            let pending = null;
+            try { if (typeof window.loadSnapshot === 'function') pending = window.loadSnapshot(name); } catch (_) { pending = null; }
+            if (!pending || typeof pending.then !== 'function') pending = fetch('assets/data/' + name + '.json').then((r) => (r.ok ? r.json() : []));
+            return Promise.resolve(pending).then((v) => (Array.isArray(v) ? v : [])).catch(() => []);
+        };
         return Promise.all([grab('repos'), grab('starred'), grab('following')]).then(([repos, stars, people]) => {
             const showcase = (typeof SHOWCASE_FORKS !== 'undefined' ? SHOWCASE_FORKS : []).map((n) => n.toLowerCase());
             const hidden = (typeof HIDE_REPOS !== 'undefined' ? HIDE_REPOS : []).map((n) => n.toLowerCase());
@@ -287,7 +294,7 @@
         if (!hit) return print(err('ls: cannot access ' + esc("'" + target + "'") + ': No such file or directory'));
         if (hit.node.type === 'file') return print('<div>' + esc(target) + '</div>');
         const names = listNames(hit.node, flags.has('a'));
-        if (!names.length) return print(c('dim', !data.loaded && /\/(projects|stars|people)$/.test(hit.abs) ? '(still fetching from GitHub — try again in a second)' : '(empty)'));
+        if (!names.length) return print(c('dim', !/\/(projects|stars|people)$/.test(hit.abs) ? '(empty)' : !data.loaded ? '(still fetching from GitHub — try again in a second)' : '(empty — the GitHub snapshot did not load)'));
         const rel = (name) => quotePath((hit.abs === cwd ? '' : displayPath(hit.abs).replace(/\/$/, '') + '/') + name);
         const item = (name) => {
             const node = hit.node.children[name];
@@ -461,7 +468,7 @@
             ['theme', 'Catppuccin <span class="tp-theme-name">' + esc(theme.name) + '</span>'],
             hasPets() ? ['pets', '<span class="tp-pets-state">' + petsLine() + '</span>']
                 : ['display', window.innerWidth + '×' + window.innerHeight + ' @' + (Math.round((window.devicePixelRatio || 1) * 100) / 100) + 'x'],
-            data.loaded ? ['repos', data.repos.length + ' public ' + c('dim', '·') + ' ' + c('yellow', '★ ' + totalStars)] : null,
+            data.repos.length ? ['repos', data.repos.length + ' public ' + c('dim', '·') + ' ' + c('yellow', '★ ' + totalStars)] : null,
             flagship ? ['flagship', esc(flagship.name.charAt(0).toUpperCase() + flagship.name.slice(1)) + ' ' + c('yellow', '★ ' + (flagship.stargazers_count || 0))] : null,
             ['income', '$0.00 ' + c('dim', '(open source)')]
         ].filter(Boolean);
@@ -496,8 +503,27 @@
     });
 
     // Built-ins keep their behaviour; they only need a manual entry and a place in help.
-    [['whoami', 'who is this guy'], ['skills', 'what he is good at'], ['projects', 'top repositories, with links'], ['setup', 'daily drivers'],
-        ['stars', 'how many repos he has starred'], ['status', 'live presence'], ['discord', 'live Discord status'], ['spotify', 'what is playing right now']
+    [['whoami', 'who is this guy'], ['skills', 'what he is good at'], ['setup', 'daily drivers']
+    ].forEach(([name, summary]) => { MAN[name] = { summary, synopsis: name }; GROUPS[1][1].push(name); });
+
+    // projects / stars read the same snapshot as the rest of the filesystem, so every number on
+    // screen agrees — and when the data is missing they say so instead of guessing.
+    const noData = (what) => print(!data.loaded ? c('dim', what + ': still fetching from GitHub — try again in a second.')
+        : err(what + ': could not load the list right now.') + '<div class="tp-dim">it all lives at ' + link(GITHUB, 'github.com/h0tp-ftw') + '</div>');
+    def('projects', 'about', 'top repositories, with links', 'projects', () => {
+        if (!data.repos.length) return noData('projects');
+        const rows = data.repos.slice(0, 6).map((r) => '<div class="tp-proj"><div class="tp-proj-head">' + link(r.html_url, r.name) +
+            c('yellow', '★ ' + (r.stargazers_count || 0)) + (r.language ? c('blue', esc(r.language)) : '') + '</div>' +
+            '<div class="tp-proj-desc">' + (r.description ? esc(r.description.trim()) : 'no description. the code is the documentation.') + '</div></div>').join('');
+        print('<div class="tp-projs">' + rows + '</div><div class="tp-dim tp-gap">' + data.repos.length + ' in total — ' + runBtn('ls -l projects') + ' lists them, ' + runBtn('open ' + data.repos[0].name, 'open <name>') + ' visits one.</div>');
+    }, { examples: ['projects', 'ls -l projects', 'open ankimon'] });
+    def('stars', 'about', 'what he has starred on GitHub', 'stars', () => {
+        if (!data.stars.length) return noData('stars');
+        const latest = data.stars.slice(0, 5).map((r) => link(r.html_url, r.name)).join(c('dim', ' · '));
+        print('<div>' + c('yellow tp-b', '★ ' + data.stars.length) + ' starred repositories</div><div>' + c('dim', 'latest: ') + latest + c('dim', ' …') + '</div>' +
+            '<div class="tp-dim">' + runBtn('ls stars') + ' lists them, ' + runBtn('grep agent stars', 'grep <word> stars') + ' searches them — or scroll to the Stars section for the shuffle.</div>');
+    }, { examples: ['stars', 'ls stars', 'grep anki stars'] });
+    [['status', 'live presence'], ['discord', 'live Discord status'], ['spotify', 'what is playing right now']
     ].forEach(([name, summary]) => { MAN[name] = { summary, synopsis: name }; GROUPS[1][1].push(name); });
 
     // ---- play ---------------------------------------------------------
@@ -802,6 +828,18 @@
     // Alternate screen (snake, matrix): takes over the terminal body, then gives it back
     // ------------------------------------------------------------------
     let alt = null;     // { el, close() }
+    // A game needs the whole window on screen (on phones it starts half below the fold):
+    // centre it between the fixed bars, or pin its top under the bar if it is taller than the gap.
+    function bringIntoView() {
+        const r = win.getBoundingClientRect();
+        const compact = window.innerWidth < 1024;
+        const top = compact ? 72 : 12, bottom = compact ? 104 : 12;      // room for the top bar / bottom dock
+        const vh = window.innerHeight;
+        if (r.top >= top && r.bottom <= vh - bottom) return;
+        const room = vh - top - bottom;
+        const target = r.height <= room ? r.top - top - (room - r.height) / 2 : r.top - top;
+        try { window.scrollBy({ top: Math.round(target), behavior: reducedMotion.matches ? 'auto' : 'smooth' }); } catch (_) { window.scrollBy(0, Math.round(target)); }
+    }
     function enterAlt(name, onClose) {
         if (alt) alt.close();
         const el = document.createElement('div');
@@ -833,6 +871,7 @@
         };
         alt = session;
         el.focus({ preventScroll: true });
+        bringIntoView();
         return session;
     }
 

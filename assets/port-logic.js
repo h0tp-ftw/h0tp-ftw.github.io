@@ -24,18 +24,27 @@ function escapeHtml(value) {
 const DATA_BASE = 'assets/data';
 const snapshotCache = {};
 
-async function loadSnapshot(name) {
-    if (name in snapshotCache) return snapshotCache[name];
-    try {
-        const res = await fetch(`${DATA_BASE}/${name}.json`, { cache: 'no-cache' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        snapshotCache[name] = data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0) ? data : null;
-    } catch (error) {
-        console.warn(`[snapshot] ${name} unavailable, falling back to live API:`, error.message);
-        snapshotCache[name] = null;
-    }
-    return snapshotCache[name];
+const snapshotInFlight = {};
+
+function loadSnapshot(name) {
+    if (name in snapshotCache) return Promise.resolve(snapshotCache[name]);
+    // Several features ask for the same snapshot while the page loads (sections, terminal,
+    // palette): they all share one request instead of each starting their own.
+    if (snapshotInFlight[name]) return snapshotInFlight[name];
+    snapshotInFlight[name] = (async () => {
+        try {
+            const res = await fetch(`${DATA_BASE}/${name}.json`, { cache: 'no-cache' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            snapshotCache[name] = data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0) ? data : null;
+        } catch (error) {
+            console.warn(`[snapshot] ${name} unavailable, falling back to live API:`, error.message);
+            snapshotCache[name] = null;
+        }
+        delete snapshotInFlight[name];
+        return snapshotCache[name];
+    })();
+    return snapshotInFlight[name];
 }
 
 // Renders a friendly empty/error panel into a container. Pass onRetry to show a
@@ -1328,8 +1337,10 @@ function executeTerminalCommand(raw) {
                 `).join('');
                 appendTerminalHistory(raw, listHtml);
             } else {
+                // No snapshot and no API answer: say so rather than quote numbers that may be stale.
                 appendTerminalHistory(raw, `
-                    <div>Featured projects: <a href="https://github.com/h0tp-ftw/ankimon" target="_blank" rel="noopener" style="color: var(--accent);">ankimon (66★)</a>, <a href="https://github.com/h0tp-ftw/anki-vscode" target="_blank" rel="noopener" style="color: var(--accent);">anki-vscode (13★)</a>, <a href="https://github.com/h0tp-ftw/anki-prettify" target="_blank" rel="noopener" style="color: var(--accent);">anki-prettify (2★)</a></div>
+                    <div>Couldn't load the repository list right now.</div>
+                    <div style="color: var(--ctp-subtext0); font-size: 0.85rem; margin-top: 0.2rem;">They all live at <a href="https://github.com/h0tp-ftw?tab=repositories" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: underline;">github.com/h0tp-ftw</a>.</div>
                 `);
             }
             break;
@@ -1348,9 +1359,11 @@ function executeTerminalCommand(raw) {
 
         case 'stars': {
             const stars = starredReposCache || [];
-            const count = stars.length > 0 ? stars.length : '100+';
+            const countHtml = stars.length > 0
+                ? `<strong style="color: var(--ctp-yellow);">${stars.length} total stars</strong>`
+                : `<span style="color: var(--ctp-subtext0);">couldn't load the list right now</span>`;
             appendTerminalHistory(raw, `
-                <div>Starred Repositories: <strong style="color: var(--ctp-yellow);">${count} total stars</strong></div>
+                <div>Starred Repositories: ${countHtml}</div>
                 <div style="color: var(--ctp-subtext0); font-size: 0.85rem; margin-top: 0.2rem;">Use the "Discover Starred Projects" section or the "Surprise Me!" button below to explore them!</div>
             `);
             break;
@@ -1521,6 +1534,31 @@ let lanyardState = {
 function initLanyardPresence(userId = typeof DISCORD_USER_ID !== 'undefined' ? DISCORD_USER_ID : '445586026451173377') {
     if (!userId) return;
 
+    // Reconnects back off (30s, 1m, 2m, 4m, then every 5m) and wait while the tab is hidden,
+    // so an offline or blocked visitor is not pinged forever.
+    const RETRY_FIRST = 30000;
+    const RETRY_MAX = 300000;
+    let retryDelay = RETRY_FIRST;
+    let retryTimer = null;
+    let retryWhenVisible = false;
+
+    function scheduleReconnect() {
+        if (retryTimer) return;
+        const wait = retryDelay;
+        retryDelay = Math.min(retryDelay * 2, RETRY_MAX);
+        retryTimer = setTimeout(() => {
+            retryTimer = null;
+            if (document.hidden) { retryWhenVisible = true; return; }
+            connectWS();
+        }, wait);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden || !retryWhenVisible) return;
+        retryWhenVisible = false;
+        connectWS();
+    });
+
     function connectWS() {
         try {
             const ws = new WebSocket('wss://api.lanyard.rest/socket');
@@ -1546,6 +1584,7 @@ function initLanyardPresence(userId = typeof DISCORD_USER_ID !== 'undefined' ? D
                         }));
                     } else if (op === 0) {
                         if (t === 'INIT_STATE' || t === 'PRESENCE_UPDATE') {
+                            retryDelay = RETRY_FIRST;       // the line works: next outage starts from the short wait again
                             lanyardState.data = d;
                             updateLanyardUI(d);
                         }
@@ -1556,15 +1595,17 @@ function initLanyardPresence(userId = typeof DISCORD_USER_ID !== 'undefined' ? D
             };
 
             ws.onerror = () => {
-                fallbackLanyardREST(userId);
+                if (!document.hidden) fallbackLanyardREST(userId);
             };
 
             ws.onclose = () => {
                 if (lanyardState.heartbeatTimer) clearInterval(lanyardState.heartbeatTimer);
-                setTimeout(connectWS, 30000);
+                if (lanyardState.ws === ws) lanyardState.ws = null;
+                scheduleReconnect();
             };
         } catch (_) {
-            fallbackLanyardREST(userId);
+            if (!document.hidden) fallbackLanyardREST(userId);
+            scheduleReconnect();
         }
     }
 

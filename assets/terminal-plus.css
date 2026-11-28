@@ -15,24 +15,66 @@
   --tp-green: var(--ctp-green);
   --tp-teal: var(--ctp-teal);
   --tp-blue: var(--ctp-blue);
+  --tp-mauve: var(--ctp-mauve);
+  --tp-accent: var(--accent);
   --tp-ink: var(--ctp-crust);
   --tp-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Latte's pastels are too pale for small text on a light surface: deepen them a little. */
+/* Latte's pastels are too pale for body-size text on the light terminal surface. Each one is
+   darkened (mixed towards black, keeping its hue) until it clears 4.5:1 against --ctp-mantle;
+   the dark flavours already do. Measured: green 4.8, yellow (ochre) 4.9, peach 5.0, teal 4.9,
+   blue 4.8, mauve 4.9, red 5.0, dim (subtext1) 5.1. */
 :root[data-theme="latte"] .terminal-window {
   --tp-dim: var(--ctp-subtext1);
   --tp-hair: color-mix(in srgb, var(--ctp-text) 16%, transparent);
-  --tp-peach: color-mix(in srgb, var(--ctp-peach) 68%, var(--ctp-text));
-  --tp-yellow: color-mix(in srgb, var(--ctp-yellow) 58%, var(--ctp-text));
-  --tp-green: color-mix(in srgb, var(--ctp-green) 70%, var(--ctp-text));
-  --tp-teal: color-mix(in srgb, var(--ctp-teal) 70%, var(--ctp-text));
+  --tp-red: color-mix(in srgb, var(--ctp-red) 92%, black);
+  --tp-peach: color-mix(in srgb, var(--ctp-peach) 66%, black);
+  --tp-yellow: color-mix(in srgb, var(--ctp-yellow) 62%, black);
+  --tp-green: color-mix(in srgb, var(--ctp-green) 72%, black);
+  --tp-teal: color-mix(in srgb, var(--ctp-teal) 74%, black);
+  --tp-blue: color-mix(in srgb, var(--ctp-blue) 82%, black);
+  --tp-mauve: color-mix(in srgb, var(--ctp-mauve) 92%, black);
+  --tp-accent: var(--tp-blue);
   --tp-ink: var(--ctp-text);
 }
 
+/* the original prompt colours, the title and everything port-logic.js prints with inline
+   "color: var(--ctp-…)" styles (the rotating word, the presence line, built-in command output) */
 :root[data-theme="latte"] .terminal-cmd-text { color: var(--tp-yellow); }
 :root[data-theme="latte"] .terminal-prompt { color: var(--tp-green); }
 :root[data-theme="latte"] .terminal-path { color: var(--tp-peach); }
+:root[data-theme="latte"] .terminal-user { color: var(--tp-blue); }
+:root[data-theme="latte"] .terminal-title { color: var(--tp-dim); }
+:root[data-theme="latte"] .terminal-window [style*="--ctp-yellow"] { color: var(--tp-yellow) !important; }
+:root[data-theme="latte"] .terminal-window [style*="--ctp-green"] { color: var(--tp-green) !important; }
+:root[data-theme="latte"] .terminal-window [style*="--ctp-peach"] { color: var(--tp-peach) !important; }
+:root[data-theme="latte"] .terminal-window [style*="--ctp-teal"] { color: var(--tp-teal) !important; }
+:root[data-theme="latte"] .terminal-window [style*="--ctp-red"] { color: var(--tp-red) !important; }
+:root[data-theme="latte"] .terminal-window [style*="--ctp-mauve"] { color: var(--tp-mauve) !important; }
+:root[data-theme="latte"] .terminal-window :is([style*="--ctp-blue"], [style*="--accent"]) { color: var(--tp-blue) !important; }
+:root[data-theme="latte"] .terminal-window [style*="--ctp-lavender"] { color: color-mix(in srgb, var(--ctp-lavender) 70%, black) !important; }
+:root[data-theme="latte"] .terminal-window :is([style*="--ctp-subtext0"], [style*="--ctp-overlay"]) { color: var(--tp-dim) !important; }
+:root[data-theme="latte"] .terminal-window .terminal-cmd-result code { color: var(--ctp-text); }
+
+:root[data-theme="latte"] .terminal-window :is(.tp-out, .tp-screen) kbd { color: var(--ctp-text); }
+/* the original neofetch (`nyan`): its box is a dark wash that only works on dark flavours */
+:root[data-theme="latte"] .terminal-neofetch {
+  background: color-mix(in srgb, var(--ctp-text) 4%, transparent);
+  border-color: var(--tp-hair);
+}
+:root[data-theme="latte"] .neofetch-key { color: var(--tp-mauve); }
+:root[data-theme="latte"] .nyan-r1 { color: var(--tp-red); }
+:root[data-theme="latte"] .nyan-r2 { color: var(--tp-peach); }
+:root[data-theme="latte"] .nyan-r3,
+:root[data-theme="latte"] .nyan-star { color: var(--tp-yellow); }
+:root[data-theme="latte"] .nyan-r4 { color: var(--tp-green); }
+:root[data-theme="latte"] .nyan-r5 { color: var(--tp-teal); }
+:root[data-theme="latte"] .nyan-r6 { color: var(--tp-mauve); }
+:root[data-theme="latte"] .nyan-pop { color: color-mix(in srgb, var(--ctp-pink) 60%, black); }
+
+/* the placeholder is read too: dim, but not below AA in any flavour */
+.terminal-cli-input::placeholder { color: var(--tp-dim); opacity: 1; }
 
 /* ---- the window is a viewport: it scrolls inside instead of growing ---- */
 
@@ -110,16 +152,16 @@
 .tp-yellow { color: var(--tp-yellow); }
 .tp-green { color: var(--tp-green); }
 .tp-blue { color: var(--tp-blue); }
-.tp-accent { color: var(--accent); }
+.tp-accent { color: var(--tp-accent); }
 .tp-b { font-weight: 700; }
 .tp-small { font-size: 0.88em; }
-.tp-h { color: var(--accent); font-weight: 700; }
+.tp-h { color: var(--tp-accent); font-weight: 700; }
 .tp-pre { white-space: pre-wrap; color: var(--ctp-text); }
 .tp-gap { margin-top: 0.45rem; }
 
 .tp-out a,
 .tp-link {
-  color: var(--accent);
+  color: var(--tp-accent);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
   text-underline-offset: 3px;
@@ -145,7 +187,7 @@
   text-underline-offset: 3px;
   transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
 }
-.tp-run:hover { color: var(--accent); text-decoration-style: solid; }
+.tp-run:hover { color: var(--tp-accent); text-decoration-style: solid; }
 .tp-run:focus-visible,
 .tp-out a:focus-visible,
 .tp-ov-btn:focus-visible,
@@ -161,10 +203,10 @@
 .tp-run.tp-dir { color: var(--tp-blue); font-weight: 700; }
 .tp-run.tp-dir:hover,
 .tp-run.tp-file:hover,
-.tp-run.tp-grep-path:hover { color: var(--accent); text-decoration: underline; }
+.tp-run.tp-grep-path:hover { color: var(--tp-accent); text-decoration: underline; }
 .tp-run.tp-file.tp-dim { color: var(--tp-dim); }
 .tp-run.tp-more { color: var(--tp-dim); }
-.tp-run.tp-more:hover { color: var(--accent); }
+.tp-run.tp-more:hover { color: var(--tp-accent); }
 
 .tp-chip {
   padding: 0.05em 0.6em;
@@ -176,7 +218,7 @@
 }
 .tp-chip:hover,
 .tp-chip.tp-chip-on {
-  color: var(--accent);
+  color: var(--tp-accent);
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
@@ -288,7 +330,7 @@
   margin: 0 -0.4em;
   padding: 0 0.4em;
   border-radius: 4px;
-  background: var(--accent);
+  background: var(--tp-accent);
   color: var(--ctp-base);
 }
 
@@ -303,11 +345,11 @@
 .tp-history { white-space: pre; overflow-x: auto; scrollbar-width: none; }
 .tp-tree { line-height: 1.25; }
 .tp-grep-row { padding-left: 1.2em; text-indent: -1.2em; }
-.tp-run.tp-grep-path { color: var(--ctp-mauve); }
+.tp-run.tp-grep-path { color: var(--tp-mauve); }
 .tp-mark {
   padding: 0 0.12em;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--ctp-yellow) 30%, transparent);
+  background: color-mix(in srgb, var(--ctp-yellow) 22%, transparent);
   color: var(--ctp-text);
   font-weight: 700;
 }
@@ -333,7 +375,7 @@
 }
 .tp-help-cmds { display: flex; flex-wrap: wrap; gap: 0.1rem 1.05rem; }
 .tp-run.tp-help-cmd { color: var(--tp-green); font-weight: 600; }
-.tp-run.tp-help-cmd:hover { color: var(--accent); text-decoration: underline; }
+.tp-run.tp-help-cmd:hover { color: var(--tp-accent); text-decoration: underline; }
 .tp-help-foot {
   display: flex;
   flex-wrap: wrap;
@@ -349,7 +391,7 @@
 
 /* key / value rows (neofetch, weather) */
 .tp-kv { display: contents; }
-.tp-k { color: var(--accent); font-weight: 600; }
+.tp-k { color: var(--tp-accent); font-weight: 600; }
 .tp-v { color: var(--ctp-text); min-width: 0; }
 
 /* neofetch */
@@ -419,7 +461,24 @@
 /* theme list */
 .tp-theme-row { display: grid; grid-template-columns: 1.6em 11ch 1fr; align-items: baseline; color: var(--tp-dim); }
 .tp-theme-row.tp-on .tp-theme-mark,
-.tp-theme-row.tp-on .tp-theme-id { color: var(--accent); font-weight: 700; }
+.tp-theme-row.tp-on .tp-theme-id { color: var(--tp-accent); font-weight: 700; }
+
+/* projects */
+.tp-projs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
+.tp-proj { min-width: 0; }
+.tp-proj-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; }
+.tp-proj-head .tp-link { font-weight: 700; }
+.tp-proj-head .tp-yellow,
+.tp-proj-head .tp-blue { font-size: 0.92em; }
+.tp-proj-desc { color: var(--tp-dim); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Output printed by the original engine (port-logic.js) has inline styles and long unbroken
+   links; inside a narrow terminal it must wrap rather than scroll the body sideways. */
+.terminal-output > * { min-width: 0; max-width: 100%; }
+.terminal-cmd-result,
+.terminal-cmd-result a { overflow-wrap: anywhere; }
+.terminal-neofetch { min-width: 0; max-width: 100%; overflow: hidden; }
+.terminal-neofetch-info { min-width: 0; }
 
 /* ---- alternate screen (snake, matrix) ---- */
 
@@ -538,7 +597,7 @@
 }
 .tp-ov-btn:hover { color: var(--ctp-text); border-color: color-mix(in srgb, var(--ctp-text) 28%, transparent); }
 .tp-ov-btn.tp-ov-primary {
-  color: var(--accent);
+  color: var(--tp-accent);
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
@@ -584,6 +643,8 @@
 }
 
 @container tp-term (max-width: 460px) {
+  .terminal-neofetch { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.6rem; }
+  .nyan-anim-box { min-width: 0; font-size: 0.62rem; }
   .tp-fetch { grid-template-columns: 1fr; gap: 0.9rem; }
   .tp-clawd { width: 7rem; }
   .tp-clawd-sm { width: 4.4rem; }
