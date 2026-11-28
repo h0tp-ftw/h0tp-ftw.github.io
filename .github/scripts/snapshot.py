@@ -17,22 +17,24 @@ site without data):
     (it waits for the limit to reset, within a time budget).
   * The four files are independent. If one fetch fails for good, the other
     three are still written and the failed one keeps its previous contents.
-  * A good file is never replaced by an empty one because of one odd answer
-    (an empty result has to repeat on 3 runs before it is believed).
-  * The people list is fetched in one GraphQL request per 100 people; the old
-    "one request per person" path is only the fallback.
+  * A file that has data is never replaced by an empty one. (The site treats
+    an empty file as "no snapshot" and would send every visitor to the live
+    API.) If a list really became empty, delete its JSON file by hand once.
+  * A person's name and bio are looked up best-effort; when a lookup fails the
+    values from the previous snapshot are kept.
   * meta.json records when each file was last refreshed and what went wrong,
     so "is the snapshot working?" can be answered by opening one file.
+  * snapshot.js carries the same data as a script, for the one place a page
+    cannot fetch JSON: index.html opened straight from disk.
 
 Exit status: 0 when every dataset is fine, 1 when at least one could not be
-refreshed (the workflow still commits what did succeed, then fails the run so
+refreshed or was kept because GitHub answered with an empty list (the workflow still commits what did succeed, then fails the run so
 the problem is visible).
 
 Env:
   GH_USER            GitHub username (default: h0tp-ftw)
   GH_TOKEN           optional token (GITHUB_TOKEN also honoured)
   GITHUB_API_URL     API base (default https://api.github.com; set by Actions)
-  GITHUB_GRAPHQL_URL GraphQL endpoint (default <API>/graphql; set by Actions)
   SNAPSHOT_DIR       output folder (default assets/data)
 """
 import datetime
@@ -40,7 +42,6 @@ import http.client
 import json
 import os
 import re
-import socket
 import sys
 import tempfile
 import time
@@ -50,7 +51,6 @@ import urllib.request
 USER = os.environ.get("GH_USER") or "h0tp-ftw"
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
 API = (os.environ.get("GITHUB_API_URL") or "https://api.github.com").rstrip("/")
-GRAPHQL = os.environ.get("GITHUB_GRAPHQL_URL") or API + "/graphql"
 MODELS_URL = os.environ.get("MODELS_URL") or "https://openrouter.ai/api/v1/models"
 OUT_DIR = os.environ.get("SNAPSHOT_DIR") or os.path.join("assets", "data")
 
@@ -58,8 +58,8 @@ TIMEOUT = 30            # seconds per request
 MAX_ATTEMPTS = 5        # tries per request
 MAX_SINGLE_WAIT = 300   # longest single pause for a rate limit, seconds
 WAIT_BUDGET = 900       # total seconds one run may spend waiting
-EMPTY_RUNS_TO_TRUST = 3 # an empty list must repeat this often before it replaces data
-DETAIL_BUDGET = 400     # per-person lookups allowed on the REST fallback path
+DETAIL_BUDGET = 500     # per-person name/bio lookups per run
+DETAIL_SECONDS = 600    # ...and the time they may take in total; the rest keep old values
 MAX_PAGES = 100         # 100 items per page -> 10,000 items per list
 
 sleep = time.sleep      # replaced in tests
@@ -144,8 +144,9 @@ def request_json(url, payload=None, auth=True):
                 _pause(2 ** attempt, f"HTTP {e.code} on {url}")
                 continue
             raise GiveUp(f"{url}: {last}") from e
-        except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError,
-                http.client.HTTPException, json.JSONDecodeError, UnicodeDecodeError) as e:
+        except (OSError, http.client.HTTPException, ValueError) as e:
+            # OSError covers URLError, timeouts, resets and TLS errors;
+            # ValueError covers a body that is not valid UTF-8 JSON.
             last = f"{type(e).__name__}: {e}"
             if attempt < MAX_ATTEMPTS:
                 _pause(2 ** attempt, f"{last} on {url}")
@@ -165,9 +166,9 @@ def paginate(path, max_pages=MAX_PAGES):
         data = api(f"{path}{sep}per_page=100&page={page}")
         if not isinstance(data, list):
             raise GiveUp(f"{path}: expected a list, got {type(data).__name__}")
-        items.extend(data)
-        if len(data) < 100:
+        if not data:      # only an empty page ends the list (a short page may not be the last)
             break
+        items.extend(data)
     return items
 
 
@@ -207,62 +208,27 @@ def fetch_starred():
     return [trim_repo(r) for r in paginate(f"/users/{USER}/starred") if isinstance(r, dict)]
 
 
-FOLLOWING_QUERY = """
-query($login: String!, $after: String) {
-  user(login: $login) {
-    following(first: 100, after: $after) {
-      pageInfo { hasNextPage endCursor }
-      nodes { login url avatarUrl name bio }
-    }
-  }
-}
-"""
+def fetch_following(previous=None):
+    """Everyone USER follows, each with name and bio.
 
-
-def fetch_following_graphql():
-    """Everyone USER follows, with name and bio: one request per 100 people."""
-    people, after = [], None
-    for _ in range(MAX_PAGES):
-        res = request_json(GRAPHQL, {"query": FOLLOWING_QUERY, "variables": {"login": USER, "after": after}})
-        if not isinstance(res, dict) or res.get("errors") or not (res.get("data") or {}).get("user"):
-            raise GiveUp(f"GraphQL answered without the data: {json.dumps(res)[:300]}")
-        conn = res["data"]["user"]["following"]
-        for n in conn.get("nodes") or []:
-            if not n or not n.get("login"):
-                continue
-            people.append({
-                "login": n["login"],
-                "html_url": n.get("url") or f"https://github.com/{n['login']}",
-                "avatar_url": n.get("avatarUrl") or f"https://github.com/{n['login']}.png",
-                "name": n.get("name") or None,
-                "bio": n.get("bio") or None,
-            })
-        page = conn.get("pageInfo") or {}
-        if not page.get("hasNextPage"):
-            return people
-        after = page.get("endCursor")
-    return people
-
-
-def fetch_following_rest(previous):
-    """Fallback: the list, then one lookup per person for name and bio.
-
-    Lookups are best-effort and capped; anyone not looked up keeps the name
-    and bio from the previous snapshot.
+    The list itself is what counts. Names and bios are looked up one person at
+    a time, best-effort and within a budget; whoever is not looked up (or whose
+    lookup fails) keeps the name and bio from the previous snapshot.
     """
     known = {p.get("login"): p for p in previous or [] if isinstance(p, dict)}
-    people, lookups = [], 0
+    people, lookups, started = [], 0, time.monotonic()
     for u in paginate(f"/users/{USER}/following"):
         if not isinstance(u, dict) or not u.get("login"):
             continue
         login = u["login"]
         old = known.get(login) or {}
         name, bio = old.get("name"), old.get("bio")
-        if lookups < DETAIL_BUDGET:
+        if lookups < DETAIL_BUDGET and time.monotonic() - started < DETAIL_SECONDS:
             lookups += 1
             try:
                 detail = api(f"/users/{login}")
-                name, bio = detail.get("name") or None, detail.get("bio") or None
+                if isinstance(detail, dict):
+                    name, bio = detail.get("name") or None, detail.get("bio") or None
             except Exception as e:  # noqa: BLE001 - a bio is never worth failing for
                 log(f"  no details for {login} (keeping what we had): {e}")
         people.append({
@@ -273,15 +239,6 @@ def fetch_following_rest(previous):
             "bio": bio,
         })
     return people
-
-
-def fetch_following(previous=None):
-    if TOKEN:   # GraphQL needs a token; the Actions run always has one
-        try:
-            return fetch_following_graphql()
-        except Exception as e:  # noqa: BLE001
-            log(f"  GraphQL people list failed, using the REST fallback: {e}")
-    return fetch_following_rest(previous)
 
 
 def fetch_models(previous=None):
@@ -322,20 +279,50 @@ def read_json(name):
         return None
 
 
+FILES = ("repos", "starred", "following", "models")
+
+
 def write_json(name, data):
-    """Write atomically; return True if the file's contents changed."""
-    path = os.path.join(OUT_DIR, f"{name}.json")
-    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    """Write <name>.json atomically; return True if its contents changed."""
+    return write_text(f"{name}.json", json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def write_bundle():
+    """snapshot.js: the same data again, as one script file.
+
+    A page can load a script where it cannot fetch JSON — most importantly when
+    index.html is opened straight from disk (file://). The front-end only loads
+    this file when fetching the JSON failed, before it falls back to the live API.
+    """
+    bundle = {name: read_json(name) for name in FILES}
+    bundle["meta"] = read_json("meta")
+    body = json.dumps(bundle, ensure_ascii=True, separators=(",", ":"))
+    return write_text("snapshot.js", "// Generated by .github/scripts/snapshot.py from the JSON files beside it. Do not edit.\n"
+                                     f"window.GITHUB_SNAPSHOT = {body};\n")
+
+
+def write_text(filename, text):
+    """Write a file in OUT_DIR atomically; return True if its contents changed."""
+    path = os.path.join(OUT_DIR, filename)
+    name = filename
     try:
         with open(path, encoding="utf-8") as f:
             if f.read() == text:
                 return False
-    except OSError:
+    except (OSError, ValueError):
         pass
     fd, tmp = tempfile.mkstemp(dir=OUT_DIR, prefix=f".{name}.", suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(tmp, 0o644)    # mkstemp makes it private; these are public site files
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)      # never leave a half-written file for git to pick up
+        except OSError:
+            pass
+        raise
     return True
 
 
@@ -375,20 +362,17 @@ def main():
             if is_list and not isinstance(new, list):
                 raise GiveUp(f"expected a list, got {type(new).__name__}")
             if is_list and not new and old:
-                streak = int(prev.get("empty_runs") or 0) + 1
-                if streak < EMPTY_RUNS_TO_TRUST:
-                    entry.update(status="kept", empty_runs=streak,
-                                 note=f"GitHub answered with an empty list ({streak} of {EMPTY_RUNS_TO_TRUST}); kept the previous data")
-                    log(f"  {name}: empty answer {streak}/{EMPTY_RUNS_TO_TRUST}; keeping {len(old)} previous items")
-                    datasets[name] = entry
-                    continue
+                entry.update(status="kept", note="GitHub answered with an empty list; kept the previous data. "
+                                                 f"If the list really is empty now, delete {name}.json once.")
+                failed.append(name)
+                log(f"  {name}: empty answer; keeping the {len(old)} previous item(s)")
+                datasets[name] = entry
+                continue
             changed = write_json(name, new)
             entry.update(count=len(new) if is_list else 1, updated_at=stamp)
             print(f"  {name}: {entry['count']} item(s){'' if changed else ' (unchanged)'}")
         except Exception as e:  # noqa: BLE001 - one dataset must not sink the others
             entry.update(status="failed", error=str(e)[:300])
-            if prev.get("empty_runs"):
-                entry["empty_runs"] = prev["empty_runs"]
             failed.append(name)
             log(f"  {name}: FAILED, previous file left as it was: {e}")
         datasets[name] = entry
@@ -399,6 +383,7 @@ def main():
         "ok": not failed,
         "datasets": datasets,
     })
+    write_bundle()
     if failed:
         log(f"Finished with problems in: {', '.join(failed)}")
         return 1
