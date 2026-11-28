@@ -1,0 +1,292 @@
+/* ============================================
+   MOTION LAYER  (assets/motion.css + assets/motion.js)
+   --------------------------------------------
+   Progressive enhancement only. Nothing in this file hides content
+   unless motion.js has put a class on <html>:
+     .m-js      script is running (press states, progress bar, etc.)
+     .motion    full motion allowed (not prefers-reduced-motion)
+     .m-ready   scroll reveals are wired up
+     .m-theming a theme view-transition is in flight
+   Entrances are driven from JS with the Web Animations API using the
+   individual translate / scale / opacity properties, so they compose
+   with any transform the rest of the site (tilt, hover lifts) applies.
+   ============================================ */
+
+:root {
+  --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+/* --------------------------------------------
+   1. Legacy reveal classes: visible by default.
+   The old rules kept .fade-in-* and cards at opacity:0 until JS added
+   .visible, which left the page blank if a script failed.
+   -------------------------------------------- */
+.fade-in-up,
+.fade-in-left,
+.fade-in-right {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.project-card,
+.person-card {
+  opacity: 1;
+}
+
+.hero-content {
+  animation: none;
+}
+
+/* --------------------------------------------
+   2. Pre-paint holding states (only while .motion is set)
+   -------------------------------------------- */
+
+/* Hero waits (a few ms) for its entrance to be armed. */
+html.motion:not(.m-hero-init) .hero > * {
+  opacity: 0;
+}
+
+/* Static reveal targets below the hero wait for the observer. */
+html.motion:not(.m-ready) :is(.section-header, .setup-panel, .surprise-actions) {
+  opacity: 0;
+}
+
+/* Anything tagged for reveal stays hidden until it scrolls into view.
+   transition:none stops the "hide" itself from animating. */
+html.motion .m-reveal {
+  opacity: 0;
+  transition: none !important;
+}
+
+/* Characters of the hero headline while they are split for the entrance. */
+.m-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.m-ch {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+/* Word mask for section titles: a static clip edge just below the
+   descenders; the word's inner span rises from underneath it. */
+.m-mask {
+  clip-path: inset(-0.2em -0.15em -0.22em -0.15em);
+}
+
+.m-counting {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  html.motion .m-reveal,
+  html.motion .hero > *,
+  html.motion :is(.section-header, .setup-panel, .surprise-actions) {
+    opacity: 1 !important;
+  }
+}
+
+/* --------------------------------------------
+   3. Theme switch: circular reveal (View Transitions API)
+   -------------------------------------------- */
+@property --m-vt-p {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+html.m-theming::view-transition-group(root) {
+  animation: none;
+}
+
+html.m-theming::view-transition-image-pair(root) {
+  isolation: auto;
+}
+
+html.m-theming::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  z-index: 1;
+}
+
+html.m-theming::view-transition-new(root) {
+  z-index: 2;
+  mix-blend-mode: normal;
+  animation: m-theme-reveal 0.8s cubic-bezier(0.55, 0, 0.15, 1) both;
+  -webkit-mask-image: radial-gradient(circle at var(--m-vt-x, 50%) var(--m-vt-y, 50%),
+      #000 calc(var(--m-vt-p) - var(--m-vt-feather, 56px)),
+      transparent var(--m-vt-p));
+  mask-image: radial-gradient(circle at var(--m-vt-x, 50%) var(--m-vt-y, 50%),
+      #000 calc(var(--m-vt-p) - var(--m-vt-feather, 56px)),
+      transparent var(--m-vt-p));
+}
+
+@keyframes m-theme-reveal {
+  from {
+    --m-vt-p: 0px;
+  }
+
+  to {
+    --m-vt-p: var(--m-vt-r, 150vmax);
+  }
+}
+
+/* While the new flavour is being captured nothing may be mid-transition,
+   otherwise the reveal would show half-old colours inside the circle. */
+html.m-theme-snap *,
+html.m-theme-snap *::before,
+html.m-theme-snap *::after {
+  transition: none !important;
+}
+
+/* --------------------------------------------
+   4. Scroll progress: a thin comet instead of a stretched bar
+   -------------------------------------------- */
+html.m-js .scroll-progress {
+  height: 2px;
+  transform: none !important;
+  translate: calc((var(--m-progress, 0) - 1) * 100%) 0;
+  transition: none;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(90deg,
+      color-mix(in srgb, var(--ctp-mauve) 0%, transparent),
+      var(--ctp-mauve) 35%,
+      var(--ctp-pink) 70%,
+      var(--ctp-blue));
+  box-shadow: none;
+  pointer-events: none;
+}
+
+html.m-js .scroll-progress::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 96px;
+  height: 10px;
+  translate: 0 -50%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ctp-blue) 70%, transparent));
+  filter: blur(5px);
+  opacity: 0.9;
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    html.motion .scroll-progress {
+      animation: m-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+
+    @keyframes m-progress {
+      from {
+        translate: -100% 0;
+      }
+
+      to {
+        translate: 0 0;
+      }
+    }
+  }
+}
+
+/* --------------------------------------------
+   5. Micro-interactions
+   -------------------------------------------- */
+
+/* Magnetic targets: JS writes --m-mx / --m-my, CSS does the easing. */
+html.motion .m-magnet {
+  translate: var(--m-mx, 0px) var(--m-my, 0px);
+  transition:
+    all 0.3s ease,
+    translate 0.7s var(--m-ease-spring),
+    scale 0.16s ease;
+}
+
+html.motion .m-magnet.m-mag-on {
+  transition:
+    all 0.3s ease,
+    translate 0.22s var(--m-ease),
+    scale 0.16s ease;
+}
+
+html.motion .m-magnet > svg {
+  translate: calc(var(--m-mx, 0px) * 0.3) calc(var(--m-my, 0px) * 0.3);
+  transition: translate 0.7s var(--m-ease-spring);
+}
+
+html.motion .m-magnet.m-mag-on > svg {
+  transition: translate 0.22s var(--m-ease);
+}
+
+/* Press states (buttons already scale via the base stylesheet). */
+html.m-js a.hero-link:active,
+html.m-js a.setup-chip:active {
+  scale: 0.97;
+}
+
+html.m-js :is(.project-card, .person-card):active {
+  scale: 0.985;
+}
+
+/* Link underline: draws in from the left, leaves to the right. */
+a:not(.hero-link):not(.project-card):not(.person-card):not(.setup-chip):not(.spotify-card):not(.theme-btn):not(.clawd-mascot-link)::after {
+  width: 100%;
+  height: 1.5px;
+  border-radius: 1px;
+  transform: scaleX(0);
+  transform-origin: 100% 50%;
+  transition: transform 0.35s var(--m-ease);
+}
+
+a:not(.hero-link):not(.project-card):not(.person-card):not(.setup-chip):not(.spotify-card):not(.theme-btn):not(.clawd-mascot-link):is(:hover, :focus-visible)::after {
+  width: 100%;
+  transform: scaleX(1);
+  transform-origin: 0 50%;
+}
+
+/* Pointer-following light: one soft wash of accent behind the content. */
+.m-light {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 760px;
+  height: 760px;
+  margin: -380px 0 0 -380px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side,
+      color-mix(in srgb, var(--accent) 9%, transparent),
+      color-mix(in srgb, var(--accent) 4%, transparent) 45%,
+      transparent);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  will-change: transform;
+  contain: strict;
+}
+
+.m-light.m-light-on {
+  opacity: 1;
+}
+
+[data-theme="latte"] .m-light {
+  background: radial-gradient(closest-side,
+      color-mix(in srgb, var(--ctp-mauve) 10%, transparent),
+      color-mix(in srgb, var(--ctp-blue) 4%, transparent) 50%,
+      transparent);
+}
+
+@media (max-width: 768px), (hover: none), (pointer: coarse) {
+  .m-light {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-light {
+    display: none;
+  }
+}
