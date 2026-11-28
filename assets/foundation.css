@@ -1434,6 +1434,12 @@ a.setup-chip:focus-visible::after {
   }
 }
 
+/* Infinite animations rest while their element is out of sight. */
+.is-scrolled .scroll-cue-line::after,
+.footer-away .footer-caret {
+  animation-play-state: paused;
+}
+
 /* ---------- 10. Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {

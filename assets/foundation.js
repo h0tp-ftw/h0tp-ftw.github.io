@@ -71,6 +71,8 @@
         root.classList.add('dock-yields');
         new IntersectionObserver(function (entries) {
             root.classList.toggle('is-footer', entries[0].isIntersecting);
+            // …and the sign-off caret only blinks while the footer is on screen.
+            root.classList.toggle('footer-away', !entries[0].isIntersecting);
         }, { rootMargin: '0px 0px -88px 0px' }).observe(footer);
     }
 
