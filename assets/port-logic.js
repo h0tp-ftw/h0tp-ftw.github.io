@@ -271,7 +271,7 @@ function typeText() {
         if (currentCharIndex === 0) {
             isDeleting = false;
             currentWordIndex = (currentWordIndex + 1) % ROTATING_WORDS.length;
-            setTimeout(typeText, 500);
+            setTimeout(typeText, 180);
             return;
         }
     } else {
@@ -1737,8 +1737,8 @@ function initClawdMascot() {
     if (!clawd) return;
 
     const link = clawd.closest('.clawd-mascot-link') || clawd.parentElement;
-    const idleSrc = 'assets/clawd-idle.gif?v=20260902f';
-    const jumpSrc = 'assets/clawd-jump.gif?v=20260902f';
+    const idleSrc = 'assets/clawd-idle.gif?v=20261127a';
+    const jumpSrc = 'assets/clawd-jump.gif?v=20261127a';
 
     // Preload animation states into browser cache
     [idleSrc, jumpSrc].forEach(src => {
