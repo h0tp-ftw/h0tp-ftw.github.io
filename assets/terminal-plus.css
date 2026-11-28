@@ -206,6 +206,21 @@
 /* the typewriter line of the intro, when a long word would otherwise wrap it (set by fitBody) */
 .tp-oneline { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* The rotating word in the intro is typed and deleted by port-logic.js; a caret makes the moment
+   between two words read as "about to type" instead of as a hole in the sentence. */
+@media (prefers-reduced-motion: no-preference) {
+  #rotating-text::after {
+    content: "";
+    display: inline-block;
+    width: 0.5em;
+    height: 1.05em;
+    margin-left: 1px;
+    vertical-align: text-bottom;
+    background: currentColor;
+    opacity: 0.8;      /* steady, not blinking: it must be there in the half second the word is empty */
+  }
+}
+
 /* message of the day */
 .tp-motd {
   display: flex;
