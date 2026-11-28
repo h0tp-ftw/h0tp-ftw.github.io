@@ -24,6 +24,29 @@ function escapeHtml(value) {
 const DATA_BASE = 'assets/data';
 const snapshotCache = {};
 
+function usableSnapshot(data) {
+    return data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0) ? data : null;
+}
+
+// The same snapshot as a script file (assets/data/snapshot.js, written by the same
+// job). A page can load a script where it cannot fetch JSON — above all when
+// index.html is opened straight from disk. Only requested after a JSON fetch failed.
+let embeddedSnapshotPromise = null;
+
+function loadEmbeddedSnapshot() {
+    if (!embeddedSnapshotPromise) {
+        embeddedSnapshotPromise = new Promise(resolve => {
+            if (window.GITHUB_SNAPSHOT) { resolve(window.GITHUB_SNAPSHOT); return; }
+            const script = document.createElement('script');
+            script.src = `${DATA_BASE}/snapshot.js`;
+            script.onload = () => resolve(window.GITHUB_SNAPSHOT || null);
+            script.onerror = () => resolve(null);
+            document.head.appendChild(script);
+        });
+    }
+    return embeddedSnapshotPromise;
+}
+
 const snapshotInFlight = {};
 
 function loadSnapshot(name) {
@@ -35,11 +58,13 @@ function loadSnapshot(name) {
         try {
             const res = await fetch(`${DATA_BASE}/${name}.json`, { cache: 'no-cache' });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const data = await res.json();
-            snapshotCache[name] = data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0) ? data : null;
+            snapshotCache[name] = usableSnapshot(await res.json());
         } catch (error) {
-            console.warn(`[snapshot] ${name} unavailable, falling back to live API:`, error.message);
-            snapshotCache[name] = null;
+            const embedded = await loadEmbeddedSnapshot();
+            snapshotCache[name] = usableSnapshot(embedded && embedded[name]);
+            if (!snapshotCache[name]) {
+                console.warn(`[snapshot] ${name} unavailable, falling back to live API:`, error.message);
+            }
         }
         delete snapshotInFlight[name];
         return snapshotCache[name];
@@ -52,11 +77,18 @@ function loadSnapshot(name) {
 // in this browser: for an hour it is reused instead of asking again, and if GitHub
 // refuses (rate limit, offline) the last good answer is shown however old it is.
 const LIVE_CACHE_TTL = 60 * 60 * 1000;
+const LIVE_CACHE_PREFIX = 'gh-live:v1:';
+// Set when a live request failed and nothing was remembered either, so the page can
+// say "couldn't load" (with Retry) instead of "nothing to show".
+const liveFetchFailed = {};
 
 function readLiveCache(key, maxAge) {
     try {
-        const saved = JSON.parse(localStorage.getItem(`gh-live:${key}`));
-        if (!saved || !Array.isArray(saved.d) || saved.d.length === 0) return null;
+        const saved = JSON.parse(localStorage.getItem(LIVE_CACHE_PREFIX + key));
+        if (!saved || typeof saved.t !== 'number' || !Array.isArray(saved.d) || saved.d.length === 0) return null;
+        // Anything that is not a list of plain objects with the expected name is not ours.
+        const field = key === 'following' ? 'login' : 'full_name';
+        if (!saved.d.every(item => item && typeof item === 'object' && typeof item[field] === 'string')) return null;
         if (maxAge && Date.now() - saved.t > maxAge) return null;
         return saved.d;
     } catch (_) {
@@ -66,7 +98,7 @@ function readLiveCache(key, maxAge) {
 
 function writeLiveCache(key, data) {
     try {
-        localStorage.setItem(`gh-live:${key}`, JSON.stringify({ t: Date.now(), d: data }));
+        localStorage.setItem(LIVE_CACHE_PREFIX + key, JSON.stringify({ t: Date.now(), d: data }));
     } catch (_) {
         // Storage full or unavailable: the cache is only a nicety.
     }
@@ -74,21 +106,25 @@ function writeLiveCache(key, data) {
 
 function slimRepo(r) {
     return {
-        name: r.name,
-        full_name: r.full_name,
-        description: r.description,
+        name: String(r.name || ''),
+        full_name: String(r.full_name || ''),
+        description: r.description || null,
         html_url: r.html_url,
-        language: r.language,
-        stargazers_count: r.stargazers_count,
-        forks_count: r.forks_count,
+        language: r.language || null,
+        stargazers_count: Number(r.stargazers_count) || 0,
+        forks_count: Number(r.forks_count) || 0,
         fork: !!r.fork,
-        owner: { login: r.owner && r.owner.login }
+        owner: { login: r.owner && r.owner.login },
+        topics: Array.isArray(r.topics) ? r.topics.filter(t => typeof t === 'string').slice(0, 12) : [],
+        homepage: r.homepage || null,
+        pushed_at: r.pushed_at || null,
+        created_at: r.created_at || null
     };
 }
 
 function slimUser(u) {
     return {
-        login: u.login,
+        login: String(u.login || ''),
         html_url: u.html_url,
         avatar_url: u.avatar_url,
         name: u.name || null,
@@ -409,7 +445,9 @@ async function fetchMyRepos() {
         return myReposCache;
     } catch (error) {
         console.error('Error fetching repos:', error);
-        return readLiveCache('repos') || [];
+        const stale = readLiveCache('repos');
+        if (!stale) liveFetchFailed.repos = true;
+        return stale || [];
     }
 }
 
@@ -443,6 +481,7 @@ async function fetchStarredFirstPage() {
         if (stale) { starredReposCache = stale; starredFirstPageCache = stale; return stale; }
         const stalePage = readLiveCache('starred-page1');
         if (stalePage) starredFirstPageCache = stalePage;
+        else liveFetchFailed.starred = true;
         return stalePage || [];
     }
 }
@@ -486,6 +525,7 @@ async function fetchAllStarredRepos() {
         return repos;
     } catch (error) {
         console.error('Error fetching starred repos:', error);
+        if (!starredFirstPageCache || starredFirstPageCache.length === 0) liveFetchFailed.starred = true;
         return starredFirstPageCache || [];
     }
 }
@@ -527,6 +567,7 @@ async function fetchFollowing() {
     } catch (error) {
         console.error('Error fetching following:', error);
         const stale = readLiveCache('following');
+        if (!stale) liveFetchFailed.following = true;
         return stale ? shuffleArray(stale) : [];
     }
 }
@@ -568,7 +609,16 @@ async function loadFeaturedProjects() {
         const myRepos = await fetchMyRepos();
 
         if (myRepos.length === 0) {
-            renderState(container, { icon: '📦', title: 'No projects to show yet', detail: 'Public repositories will appear here.' });
+            if (liveFetchFailed.repos) {
+                renderState(container, {
+                    icon: '⚠️',
+                    title: "Couldn't load projects",
+                    detail: 'GitHub is not answering right now. Try again in a little while.',
+                    onRetry: () => { liveFetchFailed.repos = false; myReposCache = null; delete snapshotCache.repos; loadFeaturedProjects(); }
+                });
+            } else {
+                renderState(container, { icon: '📦', title: 'No projects to show yet', detail: 'Public repositories will appear here.' });
+            }
             return;
         }
 
@@ -841,7 +891,22 @@ async function loadAllStars() {
 
     const container = document.getElementById('stars-grid');
     if (allStars.length === 0) {
-        renderState(container, { icon: '⭐', title: 'No starred repos to show', detail: 'They may still be loading — check back shortly.' });
+        if (liveFetchFailed.starred) {
+            renderState(container, {
+                icon: '⚠️',
+                title: "Couldn't load starred repos",
+                detail: 'GitHub is not answering right now. Try again in a little while.',
+                onRetry: () => {
+                    liveFetchFailed.starred = false;
+                    starredReposCache = null;
+                    starredFirstPageCache = null;
+                    delete snapshotCache.starred;
+                    loadAllStars();
+                }
+            });
+        } else {
+            renderState(container, { icon: '⭐', title: 'No starred repos to show', detail: 'They may still be loading — check back shortly.' });
+        }
         return;
     }
 
@@ -973,7 +1038,16 @@ async function loadCoolPeople() {
         const following = await fetchFollowing();
 
         if (following.length === 0) {
-            renderState(container, { icon: '👤', title: 'Not following anyone yet' });
+            if (liveFetchFailed.following) {
+                renderState(container, {
+                    icon: '⚠️',
+                    title: "Couldn't load people",
+                    detail: 'GitHub is not answering right now. Try again in a little while.',
+                    onRetry: () => { liveFetchFailed.following = false; followingCache = null; delete snapshotCache.following; loadCoolPeople(); }
+                });
+            } else {
+                renderState(container, { icon: '👤', title: 'Not following anyone yet' });
+            }
             return;
         }
 
