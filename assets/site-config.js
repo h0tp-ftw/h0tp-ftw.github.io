@@ -38,8 +38,8 @@ const HIDE_REPOS = [
 //   title    - display name, if the repo name isn't how you'd write it
 //   featured - true → gets the big flagship tile (otherwise the most-starred repo does)
 //   accent   - a Catppuccin colour name for the tile's glow: 'mauve', 'green', 'peach', …
-// Repos without a note (and without a GitHub description) get a clean minimal
-// tile with just name / language / stats.
+// Repos without a note (and without a GitHub description) show
+// PROJECT_NO_DESCRIPTION (below) instead.
 const PROJECT_NOTES = {
     'ankimon': {
         featured: true,
@@ -50,6 +50,10 @@ const PROJECT_NOTES = {
         tagline: 'Website and profile for @h0tp-ftw — the page you are on right now.',
     },
 };
+
+// The faint one-liner shown on a card whose repo has no description at all
+// (yours or a starred one). Edit it, or set it to '' to show nothing.
+const PROJECT_NO_DESCRIPTION = '# no description. it works, probably.';
 
 // Map GitHub languages to Devicon classes
 const LANGUAGE_ICONS = {

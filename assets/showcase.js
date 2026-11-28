@@ -32,7 +32,7 @@
     };
 
     var ICON = {
-        star: '<svg class="sc-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg>',
+        star: '<svg class="sc-ico sc-ico--star" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg>',
         fork: '<svg class="sc-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z"/></svg>',
         arrow: '<svg class="sc-arrow" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4.5 11.5l7-7M6 4.5h5.5V10"/></svg>',
         chevron: '<svg class="sc-chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4 6l4 4 4-4"/></svg>'
@@ -88,6 +88,12 @@
         if (days < 365) { var m = Math.round(days / 30); return m + (m === 1 ? ' month ago' : ' months ago'); }
         var y = Math.round(days / 365);
         return y + (y === 1 ? ' year ago' : ' years ago');
+    }
+
+    // Optional one-liner for repos with no description (site-config.js).
+    function placeholderText() {
+        var text = typeof PROJECT_NO_DESCRIPTION !== 'undefined' ? PROJECT_NO_DESCRIPTION : '';
+        return cleanText(text);
     }
 
     function notesFor(name) {
@@ -543,7 +549,7 @@
                     '<span class="sc-bigstat"><b class="sc-num" data-count="' + forks + '">' + forks + '</b><span class="sc-bigstat-label">' + ICON.fork + 'forks</span></span>' +
                     '<span class="sc-feature-meta">' + langDot(repo.language) +
                         (updated ? '<span class="sc-updated">updated ' + esc(updated) + '</span>' : '') + '</span>' +
-                    '<span class="sc-open">open on github' + ICON.arrow + '</span>' +
+                    '<span class="sc-open">Open on GitHub' + ICON.arrow + '</span>' +
                 '</span>' +
             '</span>';
         buildSpriteField(card.querySelector('.sc-feature-art'), repo.name);
@@ -552,6 +558,7 @@
 
     function mediumTile(item) {
         var repo = item.repo;
+        var hint = item.text ? '' : placeholderText();
         var card = el('a', 'sc-card sc-tile' + (item.text ? '' : ' sc-tile--bare'));
         card.href = safeUrl(repo.html_url);
         card.target = '_blank';
@@ -561,22 +568,10 @@
             '<span class="sc-glow" aria-hidden="true"></span>' +
             '<span class="sc-tile-head"><h3 class="sc-tile-name">' + esc(item.note.title || repo.name) + '</h3>' +
                 '<span class="sc-go" aria-hidden="true">' + ICON.arrow + '</span></span>' +
-            (item.text ? '<p class="sc-tile-text">' + esc(item.text) + '</p>' : '') +
+            (item.text ? '<p class="sc-tile-text">' + esc(item.text) + '</p>'
+                : (hint ? '<p class="sc-tile-text sc-placeholder">' + esc(hint) + '</p>' : '')) +
             '<span class="sc-meta">' + langDot(repo.language) + statHtml(item) + '</span>' +
             '<span class="sr-only"> — open on GitHub</span>';
-        if (!item.text) {
-            // No description: a small line-up of this repo's own generated critters takes its place.
-            var art = el('span', 'sc-tile-art');
-            art.setAttribute('aria-hidden', 'true');
-            var seed = hash(repo.name || '');
-            for (var k = 0; k < 8; k++) {
-                var svg = spriteSvg(seed + k * 7919, 'sc-sprite');
-                svg.style.color = 'var(--ctp-' + SPRITE_TONES[(k * 5 + (seed % 7)) % SPRITE_TONES.length] + ')';
-                svg.style.setProperty('--k', k % 4 + (k > 3 ? 1 : 0));
-                art.appendChild(svg);
-            }
-            card.insertBefore(art, card.querySelector('.sc-meta'));
-        }
         return card;
     }
 
@@ -735,7 +730,8 @@
                 '<span class="sc-star-id"><span class="sc-star-owner">' + esc(owner) + '/</span>' +
                 '<h3 class="sc-star-name">' + esc(name) + '</h3></span>' +
                 '<span class="sc-go" aria-hidden="true">' + ICON.arrow + '</span></span>' +
-            (text ? '<p class="sc-star-text">' + esc(text) + '</p>' : '') +
+            (text ? '<p class="sc-star-text">' + esc(text) + '</p>'
+                : (placeholderText() ? '<p class="sc-star-text sc-placeholder">' + esc(placeholderText()) + '</p>' : '')) +
             '<span class="sc-meta">' + langDot(repo.language) +
                 '<span class="sc-stat" title="' + (Number(repo.stargazers_count) || 0).toLocaleString('en-US') + ' stars">' + ICON.star + '<span>' + compact(repo.stargazers_count) + '</span><span class="sr-only"> stars</span></span></span>' +
             '<span class="sr-only"> — open on GitHub</span>';
@@ -991,16 +987,16 @@
     var peopleState = null;
 
     function personChip(user, duplicate) {
-        var chip = el('a', 'sc-person');
         var name = cleanText(user.name) || user.login;
         var bio = cleanText(user.bio);
+        var chip = el('a', 'sc-person' + (bio ? '' : ' sc-person--nobio'));
         chip.href = safeUrl(user.html_url);
         chip.target = '_blank';
         chip.rel = 'noopener';
         chip.dataset.login = String(user.login || '');
         chip.innerHTML =
             '<span class="sc-person-avatar" data-initial="' + esc(String(user.login || '?').charAt(0).toUpperCase()) + '">' +
-                '<img src="' + esc(safeUrl(user.avatar_url)) + '" alt="" width="40" height="40" loading="lazy" decoding="async" /></span>' +
+                '<img src="' + esc(safeUrl(user.avatar_url)) + '" alt="" width="64" height="64" loading="lazy" decoding="async" /></span>' +
             '<span class="sc-person-id"><span class="sc-person-name">' + esc(name) + '</span> ' +
                 '<span class="sc-person-login">@' + esc(user.login) + '</span></span> ' +
             '<span class="sc-person-go" aria-hidden="true">' + ICON.arrow + '</span>' +
@@ -1180,7 +1176,11 @@
         s.container.querySelectorAll('.sc-person').forEach(function (chip) {
             if (chip.dataset.login !== login || !chip.__user) return;
             if (name) { chip.__user.name = name; chip.querySelector('.sc-person-name').textContent = name; }
-            if (bio) { chip.__user.bio = cleanText(bio); chip.querySelector('.sc-person-bio').textContent = chip.__user.bio; }
+            if (bio) {
+                chip.__user.bio = cleanText(bio);
+                chip.querySelector('.sc-person-bio').textContent = chip.__user.bio;
+                chip.classList.toggle('sc-person--nobio', !chip.__user.bio);
+            }
         });
     }
 

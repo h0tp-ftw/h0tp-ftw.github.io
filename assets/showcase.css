@@ -22,6 +22,9 @@
   /* small text: AA (≥4.5:1) on the card surface in every flavour */
   --sc-caption: var(--caption, var(--ctp-subtext0));
   --sc-accent-text: color-mix(in srgb, var(--accent) 62%, var(--ctp-text));
+  /* small interactive marks take the section's accent (foundation: --sec / --sec-text) */
+  --sc-mark: var(--sec, var(--accent));
+  --sc-mark-text: var(--sec-text, var(--sc-accent-text));
 }
 
 :root[data-theme="latte"] .featured-projects,
@@ -29,6 +32,7 @@
 :root[data-theme="latte"] .cool-people {
   --sc-caption: var(--caption, var(--ctp-subtext1));
   --sc-accent-text: color-mix(in srgb, var(--accent) 48%, var(--ctp-text));
+  --sc-mark-text: color-mix(in srgb, var(--sec, var(--accent)) 24%, var(--ctp-text));   /* AA on the tinted badge, even for yellow */
   /* white cards on a near-white page: a firmer hairline and a contact shadow carry the edge */
   --sc-line: color-mix(in srgb, var(--ctp-text) 16%, transparent);
   --sc-line-strong: color-mix(in srgb, var(--ctp-text) 26%, transparent);
@@ -43,7 +47,8 @@
 /* ---------- shared card surface ---------- */
 
 .sc-card {
-  --tile-accent: var(--accent);
+  /* foundation gives each section an accent (--sec); tiles can still override via PROJECT_NOTES.accent */
+  --tile-accent: var(--sec, var(--accent));
   --mx: 50%;
   --my: -40px;
   position: relative;
@@ -132,7 +137,7 @@ a.sc-person::after {
 
 a.sc-card:focus-visible,
 a.sc-person:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--sec, var(--accent));
   outline-offset: 3px;
   box-shadow: inset 0 0 0 1px var(--sc-line);
 }
@@ -157,6 +162,15 @@ a.sc-person:focus-visible {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* Outfit's tt / ft / kt ligatures fuse repo and people names ("anki-prettify") */
+.sc-feature-title,
+.sc-tile-name,
+.sc-star-name,
+.sc-person-name,
+.sc-pop-name {
+  font-variant-ligatures: none;
 }
 
 /* ---------- atoms ---------- */
@@ -211,6 +225,19 @@ a.sc-person:focus-visible {
   color: var(--ctp-overlay1);
 }
 
+/* stars are yellow, everywhere (a little deeper in latte so they hold on white) */
+.sc-ico.sc-ico--star,
+.sc-stat .sc-ico.sc-ico--star,
+.sc-bigstat-label .sc-ico.sc-ico--star {
+  color: var(--ctp-yellow);
+}
+
+:root[data-theme="latte"] .sc-ico.sc-ico--star,
+:root[data-theme="latte"] .sc-stat .sc-ico.sc-ico--star,
+:root[data-theme="latte"] .sc-bigstat-label .sc-ico.sc-ico--star {
+  color: color-mix(in srgb, var(--ctp-yellow) 84%, var(--ctp-text));
+}
+
 .sc-go {
   flex: none;
   display: grid;
@@ -249,16 +276,12 @@ a.sc-person:focus-visible {
 
   .sc-feature:hover .sc-open {
     color: var(--ctp-base);
-    background: var(--tile-accent);
-    box-shadow: none;
+    background: var(--accent);
+    transform: translateY(-2px);
   }
 
   .sc-feature:hover .sc-open .sc-arrow {
     transform: translate(2px, -2px);
-  }
-
-  .sc-tile:hover .sc-tile-art .sc-sprite {
-    --lit: 1;
   }
 }
 
@@ -414,21 +437,25 @@ a.sc-person:focus-visible {
 }
 
 .sc-open {
+  /* the site's primary button (foundation's hero pill): solid, Inter 600 */
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
+  height: 3rem;
   margin-left: auto;
-  padding: 0.62rem 1rem;
+  padding: 0 1.25rem 0 1.3rem;
   border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
+  background: var(--ctp-text);
+  color: var(--ctp-base);
+  font-family: var(--font-body);
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   white-space: nowrap;
-  color: var(--ctp-text);
-  box-shadow: inset 0 0 0 1px var(--sc-line-strong);
   transition:
-    color 200ms ease,
-    background-color 200ms ease,
-    box-shadow 200ms ease;
+    color 160ms ease,
+    background-color 160ms ease,
+    transform 200ms var(--sc-ease);
 }
 
 .sc-open .sc-arrow {
@@ -437,8 +464,7 @@ a.sc-person:focus-visible {
 
 .sc-feature:focus-visible .sc-open {
   color: var(--ctp-base);
-  background: var(--tile-accent);
-  box-shadow: none;
+  background: var(--accent);
 }
 
 /* generative sprite field */
@@ -450,8 +476,8 @@ a.sc-person:focus-visible {
   display: grid;
   grid-template-columns: repeat(5, 49px);
   gap: 18px;
-  -webkit-mask-image: linear-gradient(200deg, #000 18%, transparent 78%);
-  mask-image: linear-gradient(200deg, #000 18%, transparent 78%);
+  -webkit-mask-image: linear-gradient(205deg, #000 34%, transparent 90%);
+  mask-image: linear-gradient(205deg, #000 34%, transparent 90%);
   pointer-events: none;
 }
 
@@ -462,7 +488,7 @@ a.sc-person:focus-visible {
   fill: currentColor;
   /* --lit: the one that just re-rolled · --near: how close the pointer is */
   --wake: max(var(--lit, 0), var(--near, 0));
-  opacity: calc(0.3 + var(--wake) * 0.65);
+  opacity: calc(var(--sprite-base, 0.55) + var(--wake) * (0.98 - var(--sprite-base, 0.55)));
   transform: translateY(calc(var(--wake) * -4px));
   transition:
     opacity 700ms ease,
@@ -471,6 +497,10 @@ a.sc-person:focus-visible {
 
 .sc-sprite.is-lit {
   --lit: 1;
+}
+
+:root[data-theme="latte"] .sc-sprite {
+  --sprite-base: 0.4;   /* saturated latte hues need less to read on white */
 }
 
 .sc-feature:hover .sc-sprite {
@@ -519,27 +549,13 @@ a.sc-person:focus-visible {
   max-width: 38em;
 }
 
-/* a description-less repo: same title and footer as its siblings, and a small
-   line-up of its own generated critters where the description would be */
-.sc-tile-art {
-  align-self: flex-start;
-  display: grid;
-  margin: 0.3rem 0 0.9rem;
-  grid-template-columns: repeat(4, 28px);
-  gap: 12px 14px;
-  -webkit-mask-image: linear-gradient(100deg, #000 30%, transparent 96%);
-  mask-image: linear-gradient(100deg, #000 30%, transparent 96%);
-  pointer-events: none;
-}
-
-.sc-tile-art .sc-sprite {
-  width: 28px;   /* 7 cells × 4px */
-  height: 28px;
-  --wake: var(--lit, 0);
-  opacity: calc(0.26 + var(--wake) * 0.6);
-  transition:
-    opacity 320ms ease calc(var(--k, 0) * 45ms),
-    transform 320ms var(--sc-ease) calc(var(--k, 0) * 45ms);
+/* no description: a faint mono one-liner (PROJECT_NO_DESCRIPTION in site-config.js) */
+.sc-placeholder {
+  font-family: var(--font-mono);
+  font-size: 0.8rem !important;
+  letter-spacing: -0.01em;
+  color: var(--sc-caption) !important;
+  opacity: 0.82;
 }
 
 /* the index: everything else, compact */
@@ -698,8 +714,8 @@ a.sc-person:focus-visible {
 
 .sc-btn:hover {
   color: var(--ctp-text);
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  background: var(--accent-tint, color-mix(in srgb, var(--accent) 14%, transparent));
+  border-color: color-mix(in srgb, var(--sc-mark) 60%, transparent);
+  background: color-mix(in srgb, var(--sc-mark) 14%, transparent);
   box-shadow: none;
   transform: translateY(-2px);
 }
@@ -709,7 +725,7 @@ a.sc-person:focus-visible {
 }
 
 .sc-btn:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--sc-mark);
   outline-offset: 3px;
   box-shadow: none;
 }
@@ -725,8 +741,8 @@ a.sc-person:focus-visible {
   border-radius: 999px;
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
-  color: var(--sc-accent-text);
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--sc-mark-text);
+  background: color-mix(in srgb, var(--sc-mark) 13%, transparent);
 }
 
 .sc-btn .sc-chevron {
@@ -844,8 +860,16 @@ a.sc-person:focus-visible {
   overflow: hidden;
 }
 
+.sc-star-text {
+  min-height: calc(2 * 1.5em);   /* cards in a row keep the same internals */
+}
+
 .sc-star .sc-meta {
-  justify-content: space-between;
+  justify-content: flex-start;
+}
+
+.sc-star .sc-meta .sc-stat {
+  margin-left: auto;   /* right-aligned with or without a language */
 }
 
 /* the two section buttons: calmer, same family as the rest */
@@ -928,8 +952,8 @@ a.sc-person:focus-visible {
 
 .surprise-section .show-all-btn-inline:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  background: var(--accent-tint, color-mix(in srgb, var(--accent) 14%, transparent));
+  border-color: color-mix(in srgb, var(--sc-mark) 60%, transparent);
+  background: color-mix(in srgb, var(--sc-mark) 14%, transparent);
   color: var(--ctp-text);
   box-shadow: none;
 }
@@ -940,8 +964,8 @@ a.sc-person:focus-visible {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 500;
-  color: var(--sc-accent-text);
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--sc-mark-text);
+  background: color-mix(in srgb, var(--sc-mark) 13%, transparent);
 }
 
 .surprise-section .show-all-btn-inline .btn-count:empty {
@@ -1054,8 +1078,8 @@ a.sc-person:focus-visible {
 .search-input.sc-search:focus-visible {
   outline: none;
   box-shadow:
-    inset 0 0 0 1px var(--accent),
-    0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+    inset 0 0 0 1px var(--sc-mark),
+    0 0 0 3px color-mix(in srgb, var(--sc-mark) 22%, transparent);
 }
 
 .sc-sort {
@@ -1088,8 +1112,8 @@ a.sc-person:focus-visible {
 }
 
 .sc-seg[aria-pressed="true"] {
-  color: var(--sc-accent-text);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--sc-mark-text);
+  background: color-mix(in srgb, var(--sc-mark) 14%, transparent);
 }
 
 .sc-chips {
@@ -1135,12 +1159,12 @@ a.sc-person:focus-visible {
 
 .sc-chip[aria-pressed="true"] {
   color: var(--ctp-text);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--sc-mark) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-mark) 70%, transparent);
 }
 
 .sc-chip[aria-pressed="true"] .sc-chip-count {
-  color: var(--sc-accent-text);
+  color: var(--sc-mark-text);
 }
 
 .sc-chip.is-empty {
@@ -1155,7 +1179,7 @@ a.sc-person:focus-visible {
 
 .sc-chip:focus-visible,
 .sc-seg:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--sc-mark);
   outline-offset: 2px;
   box-shadow: inset 0 0 0 1px var(--sc-line-strong);
 }
@@ -1303,9 +1327,9 @@ a.sc-btn .sc-arrow {
 }
 
 .sc-marquee.is-running {
-  /* a short fade, just enough to soften where cards enter and leave */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  /* cards dissolve at the edges instead of being cut mid-letter */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 72px, #000 calc(100% - 72px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 72px, #000 calc(100% - 72px), transparent);
 }
 
 .sc-marquee-track {
@@ -1427,7 +1451,7 @@ a.sc-btn .sc-arrow {
   .sc-person:focus-visible {
     transform: translateY(-2px);
     box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
+      inset 0 0 0 1px color-mix(in srgb, var(--sec, var(--accent)) 60%, transparent),
       var(--sc-elev-hover);
   }
 }
@@ -1455,16 +1479,16 @@ a.sc-btn .sc-arrow {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-content: start;
   align-items: center;
-  gap: 0.7rem 0.8rem;
-  width: 300px;
-  min-height: 124px;
-  padding: 16px 16px 16px 18px;
-  border-radius: 18px;
+  gap: 0.8rem 0.9rem;
+  width: 316px;
+  min-height: 152px;
+  padding: 16px 16px 16px 16px;
+  border-radius: 20px;
 }
 
 .sc-people--rich .sc-person-avatar {
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 64px;
 }
 
 .sc-people--rich .sc-person-name {
@@ -1478,6 +1502,29 @@ a.sc-btn .sc-arrow {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 0.72rem;
+}
+
+/* nobody wrote a bio: a compact portrait card — the face carries it */
+.sc-people--rich .sc-person--nobio {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: 0.7rem;
+  width: auto;
+  min-width: 188px;
+  max-width: 240px;
+  padding: 18px 24px;
+  text-align: center;
+}
+
+.sc-people--rich .sc-person--nobio .sc-person-id {
+  align-items: center;
+}
+
+.sc-people--rich .sc-person--nobio .sc-person-go {
+  position: absolute;
+  top: 14px;
+  right: 14px;
 }
 
 .sc-people--rich .sc-person-go {
@@ -1515,7 +1562,7 @@ a.sc-btn .sc-arrow {
   .sc-people--rich .sc-person:hover .sc-person-go,
   .sc-people--rich .sc-person:focus-visible .sc-person-go {
     color: var(--ctp-base);
-    background: var(--accent);
+    background: var(--sec, var(--accent));
     box-shadow: none;
   }
 
@@ -1527,6 +1574,7 @@ a.sc-btn .sc-arrow {
 
   .sc-people--rich .sc-marquee.is-static .sc-person {
     width: auto;
+    max-width: none;
   }
 }
 
@@ -1646,7 +1694,7 @@ a.sc-btn .sc-arrow {
   gap: 0.4rem;
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  color: var(--sc-accent-text);
+  color: var(--sc-mark-text);
 }
 
 /* touch screens: a swipeable row of fuller cards, bio always visible */
@@ -1686,12 +1734,25 @@ a.sc-btn .sc-arrow {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-content: start;
-    gap: 0.6rem 0.7rem;
+    gap: 0.7rem 0.8rem;
     width: min(76vw, 300px);
     min-height: 0;
     padding: 14px 16px 16px 14px;
     border-radius: 18px;
     scroll-snap-align: start;
+  }
+
+  .sc-people--rich .sc-person-avatar {
+    width: 56px;
+    height: 56px;
+  }
+
+  .sc-people--rich .sc-person--nobio {
+    grid-template-columns: minmax(0, 1fr);
+    width: auto;
+    min-width: 168px;
+    max-width: 60vw;
+    padding: 16px 20px;
   }
 
   .sc-people--rich .sc-person-go {
@@ -1823,8 +1884,8 @@ a.sc-btn .sc-arrow {
 
 .sc-skel-chip {
   width: auto;
-  height: 124px;
-  border-radius: 18px;
+  height: 152px;
+  border-radius: 20px;
 }
 
 @media (max-width: 767px) {
@@ -1922,7 +1983,7 @@ a.sc-btn .sc-arrow {
   }
 
   .sc-feature-title {
-    padding-top: 5.5rem;
+    padding-top: 1.5rem;   /* the badge and the critter row share the line above */
     font-size: clamp(2.6rem, 13vw, 3.4rem);
   }
 
@@ -1933,19 +1994,19 @@ a.sc-btn .sc-arrow {
   .sc-feature-art {
     top: 18px;
     right: 18px;
-    grid-template-columns: repeat(4, 35px);
-    gap: 14px;
-    -webkit-mask-image: linear-gradient(185deg, #000 10%, transparent 62%);
-    mask-image: linear-gradient(185deg, #000 10%, transparent 62%);
+    grid-template-columns: repeat(4, 28px);
+    gap: 12px;
+    -webkit-mask-image: linear-gradient(270deg, #000 35%, transparent 100%);
+    mask-image: linear-gradient(270deg, #000 35%, transparent 100%);
   }
 
   .sc-sprite {
-    width: 35px;
-    height: 35px;
+    width: 28px;
+    height: 28px;
   }
 
-  .sc-sprite:nth-child(n + 9) {
-    display: none;
+  .sc-sprite:nth-child(n + 5) {
+    display: none;   /* one row, beside the badge */
   }
 
   .sc-kicker .sc-path {
@@ -1961,17 +2022,17 @@ a.sc-btn .sc-arrow {
   .sc-open {
     width: 100%;
     justify-content: center;
-    min-height: 44px;
+    height: 3.25rem;
     margin-left: 0;
+  }
+
+  .sc-star-text {
+    min-height: 0;
   }
 
   .sc-tile {
     min-height: 0;
     padding: 18px 18px 16px;
-  }
-
-  .sc-tile-art {
-    display: none;
   }
 
   .sc-tile-text {
