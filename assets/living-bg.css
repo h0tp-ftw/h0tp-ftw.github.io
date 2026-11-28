@@ -1,0 +1,55 @@
+/* ============================================
+   LIVING BACKGROUND  (see assets/living-bg.js)
+   ============================================ */
+
+/* The layer itself. Its own painted gradient is the fallback: it is what shows
+   before the script runs, without WebGL, or if the GL context is lost. */
+.background-animation {
+  --lbg-a: 16%;
+  --lbg-b: 12%;
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100lvh; /* stable on phones: no resize when the URL bar slides */
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  background:
+    radial-gradient(120% 90% at 12% -10%, color-mix(in srgb, var(--ctp-mauve) var(--lbg-a), transparent), transparent 60%),
+    radial-gradient(90% 80% at 96% 8%, color-mix(in srgb, var(--ctp-blue) var(--lbg-b), transparent), transparent 62%),
+    radial-gradient(80% 70% at 70% 104%, color-mix(in srgb, var(--ctp-pink) var(--lbg-b), transparent), transparent 60%),
+    radial-gradient(70% 60% at 4% 96%, color-mix(in srgb, var(--ctp-teal) calc(var(--lbg-b) * 0.6), transparent), transparent 60%),
+    linear-gradient(180deg, var(--ctp-mantle), var(--ctp-base) 45%, var(--ctp-mantle));
+}
+
+/* light flavour: the same wash, thinner, on the page colour itself */
+:root[data-theme="latte"] .background-animation {
+  --lbg-a: 9%;
+  --lbg-b: 7%;
+  background:
+    radial-gradient(120% 90% at 12% -10%, color-mix(in srgb, var(--ctp-mauve) var(--lbg-a), transparent), transparent 60%),
+    radial-gradient(90% 80% at 96% 8%, color-mix(in srgb, var(--ctp-blue) var(--lbg-b), transparent), transparent 62%),
+    radial-gradient(80% 70% at 70% 104%, color-mix(in srgb, var(--ctp-pink) var(--lbg-b), transparent), transparent 60%),
+    var(--ctp-base);
+}
+
+.background-animation > canvas.living-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.background-animation.is-live > canvas.living-bg {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .background-animation > canvas.living-bg {
+    transition: none;
+  }
+}

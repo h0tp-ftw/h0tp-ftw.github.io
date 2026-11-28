@@ -95,6 +95,7 @@
   <script src="assets/motion.js?v=20261127a"></script>
   <link rel="stylesheet" href="assets/showcase.css?v=20261127a" />
   <link rel="stylesheet" href="assets/terminal-plus.css?v=20261127a" />
+  <link rel="stylesheet" href="assets/living-bg.css?v=20261127a" />
 </head>
 
 <body data-theme="frappe">
@@ -121,21 +122,8 @@
     </button>
   </nav>
 
-  <!-- Animated Background -->
-  <div class="background-animation">
-    <div class="particle particle-1"></div>
-    <div class="particle particle-2"></div>
-    <div class="particle particle-3"></div>
-    <div class="particle particle-4"></div>
-    <div class="particle particle-5"></div>
-    <div class="particle particle-6"></div>
-    <div class="particle particle-7"></div>
-    <div class="particle particle-8"></div>
-    <div class="gradient-orb orb-1"></div>
-    <div class="gradient-orb orb-2"></div>
-    <div class="gradient-orb orb-3"></div>
-    <div class="gradient-orb orb-4"></div>
-  </div>
+  <!-- Living background: CSS gradient fallback, WebGL canvas added by assets/living-bg.js -->
+  <div class="background-animation" aria-hidden="true"></div>
 
   <!-- Top Right Navigation Group -->
   <div class="top-nav-container">
@@ -477,6 +465,7 @@
   <script src="assets/command-palette.js?v=20261127a"></script>
   <script src="assets/showcase.js?v=20261127a"></script>
   <script src="assets/terminal-plus.js?v=20261127a"></script>
+  <script src="assets/living-bg.js?v=20261127a" defer></script>
 </body>
 
 </html>
