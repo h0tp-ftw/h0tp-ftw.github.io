@@ -28,6 +28,10 @@
   position: absolute;
   display: block;
   max-width: none;
+  /* drawn 1:1 in device pixels; never let the compositor smooth it */
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
   filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--ctp-peach) 32%, transparent));
   transition: filter 0.2s ease;
 }
@@ -183,6 +187,19 @@
 
 .pets-toggle-val {
   color: var(--ctp-text);
+}
+
+/* sharing a flex row with other footer controls: sit at the far end, beside them */
+.pets-toggle--inline {
+  flex: none;
+  margin-top: 0;
+  margin-left: auto;
+}
+
+@media (max-width: 560px) {
+  .pets-toggle--inline {
+    margin-left: 0;
+  }
 }
 
 .pets-toggle--floating {

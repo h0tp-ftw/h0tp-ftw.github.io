@@ -1088,8 +1088,17 @@
     toggleBtn.setAttribute('aria-label', 'Pets (Clawd and the cat)');
     toggleBtn.innerHTML = '<span class="pets-toggle-dot" aria-hidden="true"></span><span>~/pets</span><span class="pets-toggle-val"></span>';
     toggleBtn.addEventListener('click', function () { set(!enabled); });
+    // Where it lives: an explicit [data-pets-slot] if the page has one, else next to the
+    // footer's "back to top" control, else on its own line at the end of the footer.
     var footer = doc.querySelector('footer');
-    if (footer) {
+    var slot = doc.querySelector('[data-pets-slot]');
+    var bar = footer && footer.querySelector('.footer-bottom');
+    if (slot) {
+      slot.appendChild(toggleBtn);
+    } else if (bar) {
+      toggleBtn.classList.add('pets-toggle--inline');
+      bar.insertBefore(toggleBtn, bar.querySelector('.footer-top'));
+    } else if (footer) {
       var wrap = doc.createElement('div');
       wrap.className = 'pets-toggle-row';
       wrap.appendChild(toggleBtn);
