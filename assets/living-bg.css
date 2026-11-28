@@ -136,10 +136,73 @@
   opacity: 0.5;
 }
 
+/* ---- the quiet life of a still picture -------------------------------------------------
+   Where the shader cannot animate (software GL / too slow: the upscaled still; no WebGL: the
+   CSS sketch) the picture still moves: a wash of light wanders over it (.living-bg-light),
+   and the still frame breathes (a scale between 1.015 and 1.03 with a small pan, 60s each
+   way — it always overscans the layer, so no edge ever shows; the CSS sketch does not
+   breathe: repainting its gradients is too dear). Both are plain transforms, set by
+   living-bg.js as two custom properties on the layer from a timer (the light a few times a
+   second, the breath every few seconds) — not CSS animations: on a software-compositing
+   browser (the machines these modes exist for) a compositor animation repaints and
+   recomposites the whole viewport every frame, which costs a whole core; a timer step is
+   paid once per step, for the patch it touches.
+   The light's colour is its contrast guard: in dark flavours it is no brighter than the calm
+   pools behind the hero's small text — crust with 18% mauve is below the strict (subtext0)
+   ceiling in mocha, macchiato and frappe, so blending it anywhere can only darken a pool
+   (it reads as a violet haze on the dark ground, a soft shadow on the silk); in latte it is
+   near white and can only brighten. It sits under the calm veil, so below the hero it is
+   veiled like everything else. */
+.background-animation.is-live.is-heavy > canvas.living-bg {
+  transform-origin: 50% 50%;
+  transform: var(--lbg-breathe, none);
+}
+
+.background-animation > .living-bg-light {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(40vmax, 480px);   /* every step repaints its patch: a cap keeps big screens cheap */
+  height: min(40vmax, 480px);
+  margin: max(-20vmax, -240px) 0 0 max(-20vmax, -240px);
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+  transform: var(--lbg-wander, none);
+  opacity: 0;
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  --lbg-light: color-mix(in srgb, var(--ctp-mauve) 18%, var(--ctp-crust));
+  background: radial-gradient(closest-side, var(--lbg-light) 0%, transparent 100%);
+}
+
+:root[data-theme="latte"] .background-animation > .living-bg-light {
+  --lbg-light: color-mix(in srgb, var(--ctp-lavender) 18%, white);
+}
+
+.background-animation.is-live.is-heavy > .living-bg-light,
+.background-animation.is-veiled > .living-bg-light {
+  opacity: 0.75;
+}
+
+:root[data-theme="latte"] .background-animation.is-live.is-heavy > .living-bg-light,
+:root[data-theme="latte"] .background-animation.is-veiled > .living-bg-light {
+  opacity: 0.6;
+}
+
+/* quiet pages: a fainter light (the script also halves and slows the movement) */
+.background-animation[data-living-bg="quiet"].is-live.is-heavy > .living-bg-light,
+.background-animation[data-living-bg="quiet"].is-veiled > .living-bg-light {
+  opacity: 0.3;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .background-animation > canvas.living-bg,
   .background-animation.lbg-on ~ .hero::before {
     transition: none;
+  }
+  /* the still picture stays still (the script does not move it), and there is no wandering light */
+  .background-animation > .living-bg-light {
+    display: none;
   }
 }
 

@@ -14,7 +14,8 @@
  * first; WebGL is set up after load + idle and the canvas fades in over it.
  * Degrades gracefully: no WebGL / lost context -> the CSS gradient stays;
  * prefers-reduced-motion -> one still frame; software GL or a machine that cannot keep
- * up -> one small, soft still frame that is never redrawn for scroll; hidden tab -> paused.
+ * up -> one small, soft still frame that is never redrawn for scroll (it breathes, and a wash of
+ * light wanders over it, a step every few seconds); hidden tab -> paused.
  *
  * Turn it off:  localStorage.setItem('living-bg', 'off')   (or ?living-bg=off)
  * Debug hook:   window.__livingBg  (setTime, play, pause, info, ...)
@@ -606,6 +607,7 @@ void main() {
     still = false;
     quality = 0.64;
     host.classList.remove('is-heavy');
+    syncDrift();
     resize();
     syncScroll();
     draw(performance.now());
@@ -717,7 +719,54 @@ void main() {
   // small and soft, and below the hero the field is calmed by a plain CSS layer — a veil of the
   // page colour that starts at the hero's edge and is moved with a transform. Scrolling then
   // needs no GL work at all.
-  let calmEl = null, grainEl = null, calmY = null, calmPct = '';
+  let calmEl = null, grainEl = null, lightEl = null, calmY = null, calmPct = '';
+  // The still's slow life (heavy and no-WebGL modes): the picture breathes and a wash of light
+  // wanders over it — two transforms, handed to living-bg.css as custom properties from a
+  // slow timer. Not CSS animations, on purpose: on the software-compositing Chrome
+  // these modes exist for, every composited layer is painted into one and a compositor
+  // animation repaints and recomposites the whole viewport every frame (measured on the
+  // owner's desktop: 75-95% of a core). Stepping is paid per step instead, and the steps are
+  // far below a pixel (breath) or a few px of a very soft gradient (light), so the motion
+  // reads as continuous. The light, a patch, moves 6 times a second — that is what one sees
+  // move; the breath repaints the whole layer, so it steps only every 3s, and stays below a
+  // pixel per step even at the layer's edges (the still's hairlines and stars would show a
+  // whole-pixel hop). Without WebGL only the light moves: repainting the CSS sketch (five
+  // full-size gradients) for a breath costs a long task each time, and even the light's patch
+  // costs ~110ms of raster there, so it moves 1.5 times a second. Both stand still once the
+  // page is scrolled more than a sixth of the viewport and the hero's edge has risen into the
+  // top sixth: from there down the calm veil hides them, and a step there was twice as dear
+  // (measured) as at the top. (Pages with a short hero, like the guide, still move at the top.)
+  const DRIFT_MS = 167;
+  const BREATH_EVERY = 18;            // ticks
+  const DRIFT = variant === 'quiet' ? 0.5 : 1;    // quiet pages: half the amplitude, slower
+  let driftTimer = 0, driftT0 = 0, driftTick = 0;
+  function driftStep(force) {
+    const vh = window.innerHeight || cssH, sy = window.scrollY || 0;
+    if (!force && sy > 0.15 * vh && heroEnd - sy < 0.85 * vh) return;
+    const t = (performance.now() - driftT0) / 1000 * (variant === 'quiet' ? 0.7 : 1);
+    const tick = driftTick++;
+    if (!noGL && (force || tick % BREATH_EVERY === 0)) {
+      const k = 0.5 - 0.5 * Math.cos(t * Math.PI / 60);     // 0 -> 1 -> 0, ease-in-out, 60s each way
+      host.style.setProperty('--lbg-breathe', 'translate3d(' + ((-0.4 + 0.8 * k) * DRIFT).toFixed(3) + '%,' + ((0.3 - 0.6 * k) * DRIFT).toFixed(3) + '%,0) scale(' + (1.015 + 0.015 * k * DRIFT).toFixed(4) + ')');
+    }
+    // two incommensurate periods: the light never retraces its path (units: % of its own size)
+    if (noGL && !force && tick % 4 !== 0) return;
+    host.style.setProperty('--lbg-wander', 'translate3d(' + (46 * Math.sin(t * Math.PI * 2 / 31)).toFixed(2) + '%,' + (40 * Math.cos(t * Math.PI * 2 / 23)).toFixed(2) + '%,0)');
+  }
+  function syncDrift() {
+    const want = (noGL || (heavy && still && !lost)) && !document.hidden && !reducedQuery.matches;
+    if (want && !driftTimer) {
+      if (!driftT0) driftT0 = performance.now();
+      driftStep(true);
+      driftTimer = setInterval(driftStep, DRIFT_MS);
+    } else if (!want && driftTimer) {
+      clearInterval(driftTimer);
+      driftTimer = 0;
+    }
+    // back to a live shader: the canvas stands straight again
+    if (!want && !noGL && !heavy) { host.style.removeProperty('--lbg-breathe'); host.style.removeProperty('--lbg-wander'); }
+  }
+  document.addEventListener('visibilitychange', syncDrift);
   // No WebGL (never got a context, or lost it): the CSS sketch is all there is, and it has no
   // contrast guard of its own — so the same veil calms it below the hero. Scroll only moves it.
   let noGL = false, veilWired = false, veilRaf = 0;
@@ -732,6 +781,7 @@ void main() {
     again();
     if (veilWired) return;
     veilWired = true;
+    installHook();   // (debug hook: the drift can be seeked here too)
     window.addEventListener('scroll', () => {
       if (noGL && !veilRaf) veilRaf = requestAnimationFrame(() => { veilRaf = 0; placeCalm(); });
     }, { passive: true });
@@ -761,6 +811,11 @@ void main() {
   function placeCalm() {
     if (!heavy && !noGL) return;
     if (!calmEl) {
+      // a wash of light that wanders over the still (moved by syncDrift's timer); under the
+      // veil, so the text below the hero is guarded from it too
+      lightEl = document.createElement('div');
+      lightEl.className = 'living-bg-light';
+      host.appendChild(lightEl);
       calmEl = document.createElement('div');
       calmEl.className = 'living-bg-calm';
       host.appendChild(calmEl);
@@ -768,6 +823,7 @@ void main() {
     if (heavy && !grainEl) host.appendChild(grainEl = grainLayer());
     const cls = heavy ? 'is-heavy' : 'is-veiled';
     if (!host.classList.contains(cls)) host.classList.add(cls);
+    syncDrift();
     // (style is only written when a value actually changes: this runs on the scroll path)
     const vh = window.innerHeight || cssH;
     const y = Math.round(Math.max(-0.3 * vh, Math.min(1.02 * cssH, heroEnd - (window.scrollY || 0) - 0.24 * vh)));
@@ -854,6 +910,7 @@ void main() {
     const onMotionPref = () => {
       if (reducedQuery.matches) freeze();
       else if (still && !heavy && mode !== 'still') { still = false; start(); }
+      syncDrift();
     };
     if (reducedQuery.addEventListener) reducedQuery.addEventListener('change', onMotionPref);
     // the page being busy is not the GPU being slow: such windows are not measured
@@ -885,6 +942,7 @@ void main() {
       lost = false;
       noGL = false;
       host.classList.remove('is-veiled');
+      syncDrift();
       // Remember a software-GL machine: its synchronous context creation is slow enough to
       // freeze the page, so next time it is kept out of the hero's entrance (see boot()).
       try {
@@ -951,10 +1009,12 @@ void main() {
       /** Freeze on an exact time (seconds) and draw that frame. */
       setTime(t) { stop(); frozenTime = +t; intro = 1; sync(); themeFrom = null; draw(performance.now()); },
       play() { frozenTime = null; if (!still) start(); },
+      /** Seek the still's slow motion (heavy / no-WebGL modes) to t seconds; false stops it. */
+      drift(t) { if (t === false) { clearInterval(driftTimer); driftTimer = 0; return; } driftT0 = performance.now() - t * 1000; driftStep(true); syncDrift(); },
       pause() { stop(); },
       redraw() { sync(); draw(performance.now()); },
       set(o) { if ('calm' in o) calm = o.calm; if ('intro' in o) intro = o.intro; if ('scroll' in o) scrollV = o.scroll; if ('pointer' in o) { pointer.x = pointer.tx = o.pointer[0]; pointer.y = pointer.ty = o.pointer[1]; pointer.p = pointer.tp = 1; } draw(performance.now()); },
-      info() { return { running, still, heavy, draws, quiet: quiet.map((q) => q.map((v) => +v.toFixed(3))), heroEnd, lost, software, scale, quality, size: [bufW, bufH], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
+      info() { return { running, still, heavy, draws, quiet: quiet.map((q) => q.map((v) => (v == null ? null : +v.toFixed(3)))), heroEnd, lost, software, scale, quality, size: [bufW, bufH], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
       /** The rendered frame (RGBA, bottom-up) — used to verify text contrast. */
       pixels() { draw(performance.now()); return local.pixels(); },
       /** Time one finished draw (ms), optionally at another heavy-mode pixel budget. */
