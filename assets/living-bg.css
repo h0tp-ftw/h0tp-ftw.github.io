@@ -12,9 +12,12 @@
    the script is what keeps text below the hero guarded (shader, or the veil further down). */
 .background-animation {
   position: fixed;
-  inset: 0;
-  height: 100vh;
-  height: 100lvh; /* stable on phones: no resize when the URL bar slides */
+  inset: 0 0 auto 0;
+  /* The large viewport (stable on phones: no resize when the URL bar slides) plus a margin
+     below the fold, so the bottom edge of the screen is covered whichever viewport the
+     browser measures fixed layers against. */
+  height: calc(100vh + 96px);
+  height: calc(100lvh + 96px);
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
@@ -101,7 +104,7 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 132vh; /* the veil's start can sit anywhere from just above the viewport to just below it */
+  height: calc(140vh + 96px); /* the veil's start can sit anywhere from just above the viewport to just below the layer */
   pointer-events: none;
   will-change: transform;
   opacity: 0;
