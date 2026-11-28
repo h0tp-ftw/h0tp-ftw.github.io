@@ -1024,6 +1024,13 @@ const terminalState = {
 //   exec(raw)            -> true when the extension handled the command
 //   onKeydown(e, input)  -> true when the extension handled the key
 //   cwd                  -> path shown in echoed prompts (defaults to "~")
+// Links built from remote data (GitHub snapshot, Discord presence) may only be http(s):
+// anything else (javascript:, data:, …) is dropped before it can reach an href.
+function safeHttpUrl(url) {
+    const value = String(url == null ? '' : url).trim();
+    return /^https?:\/\//i.test(value) ? value : '';
+}
+
 const terminalExt = window.HeroTerminal = {
     state: terminalState,
     exec: null,
@@ -1313,7 +1320,7 @@ function executeTerminalCommand(raw) {
             if (repos.length > 0) {
                 const listHtml = repos.slice(0, 6).map(r => `
                     <div style="margin-bottom: 0.35rem;">
-                        <a href="${escapeHtml(r.html_url)}" target="_blank" rel="noopener" style="color: var(--accent); font-weight: 600; text-decoration: underline;">${escapeHtml(r.name)}</a>
+                        <a href="${escapeHtml(safeHttpUrl(r.html_url) || '#')}" target="_blank" rel="noopener" style="color: var(--accent); font-weight: 600; text-decoration: underline;">${escapeHtml(r.name)}</a>
                         <span style="color: var(--ctp-yellow); font-size: 0.85rem;">★ ${r.stargazers_count}</span>
                         <span style="color: var(--ctp-subtext0); font-size: 0.85rem;">(${escapeHtml(r.language || 'Code')})</span>
                         <div style="color: var(--ctp-subtext1); font-size: 0.84rem;">${escapeHtml(r.description || 'No description provided.')}</div>
@@ -1619,7 +1626,7 @@ function formatDiscordStatusHtml(data) {
     if (mediaAct) {
         const title = mediaAct.details || mediaAct.state || 'Music';
         const artist = mediaAct.state && mediaAct.details ? mediaAct.state : '';
-        const targetUrl = mediaAct.details_url || mediaAct.state_url || 'https://music.youtube.com';
+        const targetUrl = safeHttpUrl(mediaAct.details_url) || safeHttpUrl(mediaAct.state_url) || 'https://music.youtube.com';
         const sourceName = mediaAct.name || 'YouTube Music';
         const eqHtml = `<span class="cli-equalizer" aria-hidden="true"><span class="cli-bar"></span><span class="cli-bar"></span><span class="cli-bar"></span><span class="cli-bar"></span></span>`;
         return `${eqHtml}🎵 <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: underline; font-weight: 600;">${escapeHtml(title)}</a>${artist ? ` by <span style="color: var(--ctp-peach);">${escapeHtml(artist)}</span>` : ''} <span style="color: var(--ctp-subtext0);">(${escapeHtml(sourceName)})</span>`;
@@ -1630,8 +1637,9 @@ function formatDiscordStatusHtml(data) {
     if (streamAct) {
         const streamName = escapeHtml(streamAct.name);
         const streamDetails = streamAct.details ? ` · <span style="color: var(--ctp-subtext0);">${escapeHtml(streamAct.details)}</span>` : '';
-        const streamLink = streamAct.url 
-            ? `<a href="${escapeHtml(streamAct.url)}" target="_blank" rel="noopener" style="color: var(--ctp-red); text-decoration: underline; font-weight: 600;">${streamName}</a>`
+        const streamUrl = safeHttpUrl(streamAct.url);
+        const streamLink = streamUrl
+            ? `<a href="${escapeHtml(streamUrl)}" target="_blank" rel="noopener" style="color: var(--ctp-red); text-decoration: underline; font-weight: 600;">${streamName}</a>`
             : `<strong style="color: var(--ctp-red);">${streamName}</strong>`;
         const streamBadge = `<span class="cli-game-badge" aria-hidden="true"><span class="cli-stream-dot"></span></span>`;
         return `${streamBadge}🔴 Streaming ${streamLink}${streamDetails}`;
