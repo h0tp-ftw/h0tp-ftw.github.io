@@ -61,6 +61,8 @@
 /* ---------- 2. Global typography ---------- */
 
 html {
+  /* Off-screen reveal offsets must never widen the page (this was the 6px sideways scroll on phones). */
+  overflow-x: clip;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: 1.5rem;

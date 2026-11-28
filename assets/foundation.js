@@ -20,6 +20,22 @@
     syncThemeColor();
     new MutationObserver(syncThemeColor).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
+    // The flavour switcher is a radiogroup: let the arrow keys move through it.
+    const switcher = document.getElementById('theme-switcher');
+    if (switcher) {
+        switcher.addEventListener('keydown', function (event) {
+            const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+            if (!step) return;
+            const buttons = Array.from(switcher.querySelectorAll('.theme-btn'));
+            const index = buttons.indexOf(document.activeElement);
+            if (index === -1) return;
+            event.preventDefault();
+            const next = buttons[(index + step + buttons.length) % buttons.length];
+            next.focus();
+            next.click();
+        });
+    }
+
     // html.is-top / html.is-scrolled: the scroll cue fades once the page has moved,
     // the theme switcher folds down to one icon, and on small screens the dock
     // waits until the first screen has been left.
