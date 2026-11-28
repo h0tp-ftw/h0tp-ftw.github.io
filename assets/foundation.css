@@ -36,6 +36,8 @@
   --tint: color-mix(in srgb, var(--ctp-text) 7%, transparent);
   --accent-tint: color-mix(in srgb, var(--accent) 15%, transparent);
   --accent-text: var(--accent);
+  /* Small secondary text (captions, mono labels). Latte steps up one shade to keep AA. */
+  --caption: var(--ctp-subtext0);
   --shade: color-mix(in srgb, var(--ctp-crust) 72%, transparent);
   --shadow-float: 0 1px 2px color-mix(in srgb, var(--ctp-crust) 40%, transparent), 0 12px 32px -12px var(--shade);
   --shadow-lift: 0 1px 0 color-mix(in srgb, var(--ctp-text) 6%, transparent) inset, 0 40px 80px -32px var(--shade), 0 16px 32px -20px var(--shade);
@@ -51,6 +53,7 @@
 :root[data-theme="latte"] {
   /* Latte's blue is a touch light for small text on the cream base; deepen it to pass AA. */
   --accent-text: color-mix(in srgb, var(--accent) 78%, var(--ctp-text));
+  --caption: var(--ctp-subtext1);
   --surface-card: color-mix(in srgb, var(--ctp-base) 30%, white);
   --sheen: color-mix(in srgb, white 70%, transparent);
   --shade: color-mix(in srgb, var(--ctp-text) 22%, transparent);
@@ -200,7 +203,7 @@ main:focus-visible {
 }
 
 .section-index {
-  color: var(--ctp-subtext0);
+  color: var(--caption);
   font-variant-numeric: tabular-nums;
 }
 
@@ -240,7 +243,7 @@ main:focus-visible {
   text-align: left;
   font-size: var(--fs-md);
   line-height: 1.55;
-  color: var(--ctp-subtext0);
+  color: var(--caption);
 }
 
 /* ---------- 4. Hero ---------- */
@@ -530,7 +533,7 @@ main:focus-visible {
   font-size: var(--fs-xs);
   font-weight: 500;
   letter-spacing: 0.01em;
-  color: var(--ctp-subtext0);
+  color: var(--caption);
   white-space: nowrap;
 }
 
@@ -628,7 +631,7 @@ main:focus-visible {
     letter-spacing: 0.22em;
     text-transform: uppercase;
     text-decoration: none;
-    color: var(--ctp-subtext0);
+    color: var(--ctp-subtext1);
     transition: opacity 400ms ease, color var(--t-fast) ease;
   }
 
@@ -719,7 +722,7 @@ main:focus-visible {
   height: 2.5rem;
   border-radius: 999px;
   background: transparent;
-  color: var(--ctp-subtext0);
+  color: var(--caption);
   transition: background-color var(--t-fast) ease, color var(--t-fast) ease, transform var(--t-fast) ease;
 }
 
@@ -835,7 +838,7 @@ main:focus-visible {
   min-width: calc(var(--cluster-h) - 8px);
   height: calc(var(--cluster-h) - 8px);
   padding: 0 0.5625rem;
-  color: var(--ctp-subtext0);
+  color: var(--caption);
 }
 
 .theme-btn:hover {
@@ -1012,6 +1015,16 @@ main:focus-visible {
   content: none;
 }
 
+/* Latte: a white sheet on a near-white page needs a firmer edge and a little more lift. */
+:root[data-theme="latte"] .setup-grid {
+  border-color: var(--hairline-strong);
+  background: linear-gradient(var(--hairline-strong), var(--hairline-strong)), var(--surface-card);
+  box-shadow:
+    inset 0 1px 0 var(--sheen),
+    0 1px 2px color-mix(in srgb, var(--ctp-text) 8%, transparent),
+    0 18px 40px -18px color-mix(in srgb, var(--ctp-text) 26%, transparent);
+}
+
 /* Reveal is a plain fade here: sideways slides would be clipped by the sheet. */
 .setup-panel.fade-in-left,
 .setup-panel.fade-in-right {
@@ -1028,7 +1041,7 @@ main:focus-visible {
   border-radius: 0;
   background: none;
   box-shadow: none;
-  color: var(--ctp-subtext0);
+  color: var(--caption);
   font-size: var(--fs-xs);
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -1173,7 +1186,7 @@ a.setup-chip:focus-visible::after {
 .footer-prompt {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
-  color: var(--ctp-subtext0);
+  color: var(--caption);
 }
 
 .footer-caret {
@@ -1226,7 +1239,7 @@ a.setup-chip:focus-visible::after {
 
 .footer-note {
   margin-top: 0.6rem;
-  color: var(--ctp-subtext0);
+  color: var(--caption);
   font-size: 0.9375rem;
 }
 
@@ -1268,7 +1281,7 @@ a.setup-chip:focus-visible::after {
   background: currentColor;
   -webkit-mask: var(--icon-arrow) center / contain no-repeat;
   mask: var(--icon-arrow) center / contain no-repeat;
-  color: var(--ctp-subtext0);
+  color: var(--caption);
   transition: transform 200ms var(--ease-out), color var(--t-fast) ease;
 }
 
@@ -1294,7 +1307,7 @@ a.setup-chip:focus-visible::after {
   max-width: 62ch;
   font-size: var(--fs-sm);
   line-height: 1.6;
-  color: var(--ctp-subtext0);
+  color: var(--caption);
 }
 
 /* Right-hand controls: the pets switch (added by pets.js) sits beside "back to top". */
