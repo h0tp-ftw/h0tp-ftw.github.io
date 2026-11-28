@@ -39,6 +39,7 @@
     }
   </script>
   <link rel="stylesheet" href="assets/styles.css?v=20260902f" />
+  <link rel="stylesheet" href="assets/living-bg.css?v=20261127a" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -82,21 +83,8 @@
     </button>
   </nav>
 
-  <!-- Animated Background -->
-  <div class="background-animation">
-    <div class="particle particle-1"></div>
-    <div class="particle particle-2"></div>
-    <div class="particle particle-3"></div>
-    <div class="particle particle-4"></div>
-    <div class="particle particle-5"></div>
-    <div class="particle particle-6"></div>
-    <div class="particle particle-7"></div>
-    <div class="particle particle-8"></div>
-    <div class="gradient-orb orb-1"></div>
-    <div class="gradient-orb orb-2"></div>
-    <div class="gradient-orb orb-3"></div>
-    <div class="gradient-orb orb-4"></div>
-  </div>
+  <!-- Living background: CSS gradient fallback, WebGL canvas added by assets/living-bg.js -->
+  <div class="background-animation" aria-hidden="true"></div>
 
   <!-- Top Right Navigation Group -->
   <div class="top-nav-container">
@@ -397,6 +385,7 @@
   <script src="assets/vanilla-tilt.js?v=20260902f"></script>
   <script src="assets/port-logic.js?v=20260902f"></script>
   <script src="assets/oneko.js?v=20260902f"></script>
+  <script src="assets/living-bg.js?v=20261127a" defer></script>
 </body>
 
 </html>
