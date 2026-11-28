@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="frappe">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404: command not found | h0tp-ftw</title>
+  <meta name="description" content="This page does not exist. Head back to the h0tp-ftw portfolio.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <!-- GitHub Pages serves this file for every unknown path, at any depth: keep every URL root-absolute. -->
+  <script>
+    // Apply the saved flavour before first paint (same 'theme' key as the home page).
+    (function () {
+      var d = document.documentElement; d.classList.add('js');
+      try {
+        var t = localStorage.getItem('theme');
+        if (['frappe', 'macchiato', 'mocha', 'latte'].indexOf(t) !== -1) d.setAttribute('data-theme', t);
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Outfit:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    /* ---- Catppuccin flavours (values mirror assets/styles.css) ---- */
+    :root,:root[data-theme="frappe"]{--ctp-rosewater:#f2d5cf;--ctp-flamingo:#eebebe;--ctp-pink:#f4b8e4;--ctp-mauve:#ca9ee6;--ctp-red:#e78284;--ctp-maroon:#ea999c;--ctp-peach:#ef9f76;--ctp-yellow:#e5c890;--ctp-green:#a6d189;--ctp-teal:#81c8be;--ctp-sky:#99d1db;--ctp-sapphire:#85c1dc;--ctp-blue:#8caaee;--ctp-lavender:#babbf1;--ctp-text:#c6d0f5;--ctp-subtext1:#b5bfe2;--ctp-subtext0:#a5adce;--ctp-overlay2:#949cbb;--ctp-overlay1:#838ba7;--ctp-overlay0:#737994;--ctp-surface2:#626880;--ctp-surface1:#51576d;--ctp-surface0:#414559;--ctp-base:#303446;--ctp-mantle:#292c3c;--ctp-crust:#232634;--accent:var(--ctp-mauve);--accent-2:var(--ctp-pink);color-scheme:dark}
+    :root[data-theme="macchiato"]{--ctp-rosewater:#f4dbd6;--ctp-flamingo:#f0c6c6;--ctp-pink:#f4b8e4;--ctp-mauve:#c6a0f6;--ctp-red:#ed8796;--ctp-maroon:#ee99a0;--ctp-peach:#f5a97f;--ctp-yellow:#eed49f;--ctp-green:#a6da95;--ctp-teal:#8bd5ca;--ctp-sky:#91d7e3;--ctp-sapphire:#7dc4e4;--ctp-blue:#8aadf4;--ctp-lavender:#b7bdf8;--ctp-text:#cad3f5;--ctp-subtext1:#b8c0e0;--ctp-subtext0:#a5adcb;--ctp-overlay2:#939ab7;--ctp-overlay1:#8087a2;--ctp-overlay0:#6e738d;--ctp-surface2:#5b6078;--ctp-surface1:#494d64;--ctp-surface0:#363a4f;--ctp-base:#24273a;--ctp-mantle:#1e2030;--ctp-crust:#181926;--accent:var(--ctp-mauve);--accent-2:var(--ctp-pink);color-scheme:dark}
+    :root[data-theme="mocha"]{--ctp-rosewater:#f5e0dc;--ctp-flamingo:#f2cdcd;--ctp-pink:#f5c2e7;--ctp-mauve:#cba6f7;--ctp-red:#f38ba8;--ctp-maroon:#eba0ac;--ctp-peach:#fab387;--ctp-yellow:#f9e2af;--ctp-green:#a6e3a1;--ctp-teal:#94e2d5;--ctp-sky:#89dceb;--ctp-sapphire:#74c7ec;--ctp-blue:#89b4fa;--ctp-lavender:#b4befe;--ctp-text:#cdd6f4;--ctp-subtext1:#bac2de;--ctp-subtext0:#a6adc8;--ctp-overlay2:#9399b2;--ctp-overlay1:#7f849c;--ctp-overlay0:#6c7086;--ctp-surface2:#585b70;--ctp-surface1:#45475a;--ctp-surface0:#313244;--ctp-base:#1e1e2e;--ctp-mantle:#181825;--ctp-crust:#11111b;--accent:var(--ctp-mauve);--accent-2:var(--ctp-pink);color-scheme:dark}
+    :root[data-theme="latte"]{--ctp-rosewater:#dc8a78;--ctp-flamingo:#dd7878;--ctp-pink:#ea76cb;--ctp-mauve:#8839ef;--ctp-red:#d20f39;--ctp-maroon:#e64553;--ctp-peach:#fe640b;--ctp-yellow:#df8e1d;--ctp-green:#40a02b;--ctp-teal:#179299;--ctp-sky:#04a5e5;--ctp-sapphire:#209fb5;--ctp-blue:#1e66f5;--ctp-lavender:#7287fd;--ctp-text:#4c4f69;--ctp-subtext1:#5c5f77;--ctp-subtext0:#6c6f85;--ctp-overlay2:#7c7f93;--ctp-overlay1:#8c8fa1;--ctp-overlay0:#9ca0b0;--ctp-surface2:#acb0be;--ctp-surface1:#bcc0cc;--ctp-surface0:#ccd0da;--ctp-base:#eff1f5;--ctp-mantle:#e6e9ef;--ctp-crust:#dce0e8;--accent:var(--ctp-blue);--accent-2:var(--ctp-sky);color-scheme:light}
+
+    :root {
+      --font-heading: "Outfit", "Inter", system-ui, sans-serif;
+      --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --hair: color-mix(in srgb, var(--ctp-text) 10%, transparent);
+      --hair-strong: color-mix(in srgb, var(--ctp-text) 18%, transparent);
+      --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+      --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    * { margin: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      min-height: 100vh; min-height: 100dvh;
+      display: grid; grid-template-rows: auto 1fr auto;
+      font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65;
+      color: var(--ctp-subtext1); background: var(--ctp-base);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.35s ease, color 0.35s ease;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+      background:
+        radial-gradient(55% 50% at 50% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 70%),
+        radial-gradient(40% 40% at 100% 100%, color-mix(in srgb, var(--ctp-blue) 9%, transparent), transparent 70%);
+    }
+    ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ctp-text); }
+    a { color: var(--accent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; text-decoration-color: var(--accent-line); }
+    a:hover { text-decoration-color: currentColor; }
+    button { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    html:not(.js) .js-only { display: none !important; }
+
+    /* ---- top bar ---- */
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem clamp(1.1rem, 4vw, 2rem); }
+    .home-link {
+      display: inline-flex; align-items: center; gap: 0.55rem; min-height: 40px; padding: 0 0.9rem 0 0.7rem; margin-left: -0.7rem; border-radius: 999px;
+      font-family: var(--font-mono); font-size: 0.82rem; color: var(--ctp-subtext1); text-decoration: none;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .home-link svg { transition: transform 0.2s var(--ease-out); }
+    .home-link:hover { color: var(--ctp-text); background: color-mix(in srgb, var(--ctp-text) 7%, transparent); }
+    .home-link:hover svg { transform: translateX(-3px); }
+    .flavours { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--ctp-mantle) 70%, transparent); border: 1px solid var(--hair); }
+    .flavour {
+      display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0;
+      border: 0; border-radius: 999px; background: transparent; color: var(--ctp-subtext0); cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s var(--ease-out);
+    }
+    .flavour:hover { color: var(--ctp-text); background: color-mix(in srgb, var(--ctp-text) 8%, transparent); }
+    .flavour:active { transform: scale(0.92); }
+    .flavour[aria-checked="true"] { color: var(--ctp-base); background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 40%, transparent); }
+
+    /* ---- stage ---- */
+    main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; padding: clamp(0.5rem, 2vh, 2rem) clamp(1.1rem, 4vw, 2rem) clamp(1.5rem, 4vh, 3rem); }
+    .stage { position: relative; width: min(720px, 100%); text-align: center; }
+    .kicker { font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent); }
+    .kicker span { color: var(--ctp-subtext0); }
+    h1 {
+      margin-top: 0.9rem;
+      font-family: var(--font-heading); font-weight: 800; font-size: clamp(2.6rem, 8.4vw, 4.75rem); line-height: 1; letter-spacing: -0.035em;
+      color: var(--ctp-text); text-wrap: balance;
+    }
+    h1 .grad { font-family: var(--font-mono); font-weight: 600; font-size: 0.86em; letter-spacing: -0.06em; background: linear-gradient(120deg, var(--accent) 10%, var(--accent-2) 90%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+    .lede { margin: 1.1rem auto 0; max-width: 52ch; text-wrap: balance; }
+
+    /* ---- terminal ---- */
+    .term-wrap { position: relative; margin-top: clamp(4.4rem, 9vh, 5rem); text-align: left; }
+    .terminal {
+      position: relative; border-radius: 14px; overflow: hidden;
+      background: var(--ctp-mantle); border: 1px solid var(--hair-strong);
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--ctp-crust) 60%, transparent), 0 30px 60px -30px color-mix(in srgb, var(--ctp-crust) 95%, transparent);
+      font-family: var(--font-mono); font-size: 0.9rem; line-height: 1.7;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .terminal:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft), 0 30px 60px -30px color-mix(in srgb, var(--ctp-crust) 95%, transparent); }
+    .term-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0.95rem; background: var(--ctp-crust); border-bottom: 1px solid var(--hair); }
+    .term-head i { width: 12px; height: 12px; border-radius: 50%; background: var(--ctp-red); }
+    .term-head i:nth-child(2) { background: var(--ctp-yellow); }
+    .term-head i:nth-child(3) { background: var(--ctp-green); }
+    .term-head span { margin-left: auto; font-size: 0.76rem; color: var(--ctp-subtext0); }
+    .term-body { padding: 1.1rem 1.2rem 1.2rem; color: var(--ctp-text); height: clamp(226px, 32vh, 290px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ctp-surface1) transparent; cursor: text; }
+    .term-body p, .term-body div.row { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .term-body .gap { margin-top: 0.3rem; }
+    .t-user { color: var(--ctp-blue); } .t-host { color: var(--ctp-green); } .t-path { color: var(--ctp-peach); }
+    .t-err { color: var(--ctp-red); } .t-dim { color: var(--ctp-subtext0); } .t-ok { color: var(--ctp-green); } .t-acc { color: var(--accent); } .t-warn { color: var(--ctp-yellow); }
+    :root[data-theme="latte"] .t-warn { color: var(--ctp-peach); }
+    .term-body a { color: var(--ctp-blue); }
+    .t-code { display: inline-block; min-width: 3ch; padding: 0 0.5ch; border-radius: 5px; background: color-mix(in srgb, var(--ctp-red) 18%, transparent); color: var(--ctp-red); font-weight: 600; }
+    .help { display: grid; grid-template-columns: max-content 1fr; gap: 0 1.4rem; }
+    .help b { font-weight: 500; color: var(--accent); }
+    .ls { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
+    .caret { display: inline-block; width: 0.55em; height: 1.1em; margin-left: 1px; vertical-align: -0.18em; background: var(--ctp-text); animation: blink 1.05s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .prompt-line { display: flex; align-items: baseline; margin-top: 0.3rem; }
+    .prompt-line label { white-space: pre; flex: none; }
+    .prompt-line input {
+      flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent;
+      font: inherit; color: var(--ctp-text); caret-color: var(--accent);
+    }
+    .prompt-line input::placeholder { color: var(--ctp-subtext0); opacity: 0.75; }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.7rem 1.2rem 0.85rem; border-top: 1px solid var(--hair); }
+    .chips span { font-size: 0.72rem; color: var(--ctp-subtext0); align-self: center; margin-right: 0.2rem; }
+    .chip { min-height: 32px; padding: 0 0.7rem; border-radius: 8px; border: 1px solid var(--hair-strong); background: transparent; font-family: var(--font-mono); font-size: 0.76rem; color: var(--ctp-subtext1); cursor: pointer; transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease; }
+    .chip:hover { border-color: var(--accent-line); background: var(--accent-soft); color: var(--ctp-text); }
+
+    /* ---- Clawd, pacing along the top of the window, none the wiser ---- */
+    .clawd { position: absolute; left: 0; bottom: 100%; width: 72px; height: 78px; margin-bottom: -18px; z-index: 2; transform: translateX(var(--x, 0px)); will-change: transform; }
+    html:not(.js) .clawd, .clawd.is-parked { left: auto; right: 9%; transform: none; }
+    .clawd img { display: block; width: 100%; height: 100%; image-rendering: pixelated; transform: scaleX(var(--face, 1)); }
+    .clawd .sprite { position: absolute; inset: 0; opacity: 0; }
+    .clawd[data-pose="idle"] .idle, .clawd[data-pose="walk"] .walk, .clawd[data-pose="jump"] .jump { opacity: 1; }
+    .clawd .what {
+      position: absolute; left: 50%; bottom: 80%; transform: translateX(-50%);
+      font-family: var(--font-mono); font-weight: 600; font-size: 1.05rem; line-height: 1; color: var(--ctp-peach);
+      opacity: 0; transition: opacity 0.2s ease;
+      animation: bob 1.8s ease-in-out infinite;
+    }
+    .clawd[data-pose="idle"] .what { opacity: 1; }
+    @keyframes bob { 50% { transform: translate(-50%, -4px) rotate(8deg); } }
+
+    /* ---- actions ---- */
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 1.75rem; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 48px; padding: 0 1.3rem;
+      border-radius: 12px; border: 1px solid transparent; background: transparent; cursor: pointer;
+      font-family: var(--font-body); font-weight: 600; font-size: 1rem; text-decoration: none; white-space: nowrap;
+      transition: transform 0.18s var(--ease-out), box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+    }
+    .btn:active { transform: translateY(1px) scale(0.99); }
+    .btn-primary { background: var(--accent); color: var(--ctp-base); box-shadow: 0 10px 26px -12px color-mix(in srgb, var(--accent) 85%, transparent); }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 32px -14px var(--accent); }
+    .btn-ghost { color: var(--ctp-text); border-color: var(--hair-strong); background: color-mix(in srgb, var(--ctp-text) 5%, transparent); }
+    .btn-ghost:hover { transform: translateY(-2px); border-color: var(--accent-line); background: var(--accent-soft); }
+    .btn kbd { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 500; padding: 0.12rem 0.45rem; border-radius: 6px; background: color-mix(in srgb, var(--ctp-base) 22%, transparent); border: 1px solid color-mix(in srgb, var(--ctp-base) 30%, transparent); }
+
+    footer { padding: 1.2rem 1rem 1.6rem; text-align: center; font-family: var(--font-mono); font-size: 0.74rem; color: var(--ctp-subtext0); }
+
+    /* ---- entrance (CSS only) ---- */
+    @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    .stage > .kicker, .stage > h1, .stage > .lede, .stage > .term-wrap, .stage > .actions { animation: rise 0.7s var(--ease-out) both; }
+    .stage > h1 { animation-delay: 0.05s; } .stage > .lede { animation-delay: 0.1s; } .stage > .term-wrap { animation-delay: 0.18s; } .stage > .actions { animation-delay: 0.26s; }
+
+    @media (max-width: 767px) {
+      body { font-size: 1rem; }
+      .terminal { font-size: 0.8rem; }
+      .term-body { padding: 0.9rem 0.95rem 1rem; height: 236px; }
+      .prompt-line input { font-size: 16px; } /* stops iOS zooming the page on focus */
+      .chips { padding-inline: 0.95rem; }
+      .chip { min-height: 40px; padding: 0 0.85rem; }
+      .clawd { width: 56px; height: 61px; margin-bottom: -14px; }
+      .actions .btn { flex: 1 1 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+    }
+    @media print { .topbar, .clawd, .chips, .prompt-line, body::before { display: none !important; } body { background: none; } }
+  </style>
+</head>
+
+<body data-theme="frappe">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-frappe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><path d="M6 1v3M10 1v3M14 1v3"/></symbol>
+    <symbol id="i-macchiato" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12l-1.5 18a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2L6 2z"/><path d="M6.8 8h10.4M7.6 14h8.8"/></symbol>
+    <symbol id="i-mocha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 2v4M21 4h-4"/></symbol>
+    <symbol id="i-latte" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <a class="home-link" href="/" aria-label="Back to the portfolio"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-back"/></svg> <span>cd ~/portfolio</span></a>
+    <div class="flavours js-only" id="flavours" role="radiogroup" aria-label="Catppuccin colour scheme">
+      <button type="button" class="flavour" role="radio" aria-checked="true" data-flavour="frappe" aria-label="Frappé theme" title="Frappé (dark, default)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-frappe"/></svg></button>
+      <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="macchiato" aria-label="Macchiato theme" title="Macchiato (medium dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-macchiato"/></svg></button>
+      <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="mocha" aria-label="Mocha theme" title="Mocha (deep dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-mocha"/></svg></button>
+      <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="latte" aria-label="Latte theme" title="Latte (daylight)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-latte"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stage">
+      <p class="kicker">exit code 404 <span>/ no such file or directory</span></p>
+      <h1>Lost in <span class="grad">/dev/null</span></h1>
+      <p class="lede">Whatever you were looking for isn't at this address. The link is old, mistyped, or a figment of an unpaid developer's imagination.</p>
+
+      <div class="term-wrap" id="term-wrap">
+        <div class="clawd" id="clawd" data-pose="idle" aria-hidden="true">
+          <span class="what">?</span>
+          <img class="sprite idle" src="/assets/clawd-idle.gif" alt="" width="64" height="69">
+          <img class="sprite walk" src="/assets/clawd-walk.gif" alt="" width="64" height="69">
+          <img class="sprite jump" src="/assets/clawd-jump.gif" alt="" width="64" height="69">
+        </div>
+
+        <div class="terminal" role="region" aria-label="Terminal">
+          <div class="term-head" aria-hidden="true"><i></i><i></i><i></i><span>h0tp@portfolio: ~</span></div>
+          <div class="term-body" id="term-body">
+            <!-- Static transcript: this is the whole message when JavaScript is off. With it on, the same lines are typed out. -->
+            <div id="term-out" role="log" aria-live="polite">
+              <p><span class="t-user">h0tp</span>@<span class="t-host">portfolio</span>:<span class="t-path">~</span>$ cd /that/page</p>
+              <p><span class="t-err">bash: cd: /that/page: No such file or directory</span></p>
+              <p class="gap"><span class="t-user">h0tp</span>@<span class="t-host">portfolio</span>:<span class="t-path">~</span>$ echo $?</p>
+              <p><span class="t-code">404</span></p>
+              <p class="gap"><span class="t-user">h0tp</span>@<span class="t-host">portfolio</span>:<span class="t-path">~</span>$ cat excuse.txt</p>
+              <p><span class="t-acc">This page is like my FOSS income: it does not exist.</span></p>
+              <p class="gap"><span class="t-user">h0tp</span>@<span class="t-host">portfolio</span>:<span class="t-path">~</span>$ ls</p>
+              <p><span class="ls"><a href="/">index.html</a><a href="/youtube-music-together/">youtube-music-together/</a></span></p>
+            </div>
+            <form class="prompt-line js-only" id="term-form" autocomplete="off">
+              <div class="prompt-line" id="prompt-line" style="margin:0;flex:1">
+                <label for="term-input"><span class="t-user">h0tp</span>@<span class="t-host">portfolio</span>:<span class="t-path">~</span>$ </label>
+                <input id="term-input" type="text" inputmode="text" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="go" aria-label="Terminal command. Type help for a list." placeholder="try 'help'">
+              </div>
+            </form>
+          </div>
+          <div class="chips js-only">
+            <span aria-hidden="true">// try</span>
+            <button type="button" class="chip" data-cmd="help">help</button>
+            <button type="button" class="chip" data-cmd="ls">ls</button>
+            <button type="button" class="chip" data-cmd="cat excuse.txt">cat excuse.txt</button>
+            <button type="button" class="chip" data-cmd="sudo fix-it">sudo fix-it</button>
+            <button type="button" class="chip" data-cmd="cd ~">cd ~</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <a class="btn btn-primary" href="/">Take me home <kbd aria-hidden="true">cd ~</kbd></a>
+        <a class="btn btn-ghost" href="/youtube-music-together/">Listen Together guide <svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-out"/></svg></a>
+        <button type="button" class="btn btn-ghost js-only" id="go-back"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-back"/></svg> Go back</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>h0tp-ftw.github.io <span aria-hidden="true">·</span> just another unpaid FOSS developer's missing page</footer>
+
+  <script>
+    (() => {
+      'use strict';
+      const root = document.documentElement;
+      const $ = (s, el = document) => el.querySelector(s);
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const FLAVOURS = ['frappe', 'macchiato', 'mocha', 'latte'];
+      const PAGES = [
+        { name: 'index.html', href: '/', note: 'the portfolio' },
+        { name: 'youtube-music-together/', href: '/youtube-music-together/', note: 'Listen Together guide' },
+      ];
+      const EXCUSES = [
+        'This page is like my FOSS income: it does not exist.',
+        'It worked on my machine.',
+        'Probably deleted at 3am. No backups. Unpaid devs live dangerously.',
+        "I'd fix that link, but nobody is paying me to.",
+        'Moved, renamed, or never written. Docs are hard, okay?',
+        'The intern did it. (I am the intern.)',
+        'Ran out of coffee before I got to this page.',
+      ];
+
+      /* ---- flavours (same 'theme' key as the rest of the site) ---- */
+      const buttons = Array.from(document.querySelectorAll('.flavour'));
+      function showFlavour(name) {
+        if (!FLAVOURS.includes(name)) name = 'frappe';
+        root.setAttribute('data-theme', name);
+        document.body.setAttribute('data-theme', name);
+        buttons.forEach((b) => { const on = b.dataset.flavour === name; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+        return name;
+      }
+      function saveFlavour(name) { name = showFlavour(name); try { localStorage.setItem('theme', name); } catch (_) {} }
+      showFlavour(root.getAttribute('data-theme'));
+      buttons.forEach((b, i) => {
+        b.addEventListener('click', () => saveFlavour(b.dataset.flavour));
+        b.addEventListener('keydown', (e) => {
+          const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+          if (!step) return;
+          e.preventDefault();
+          const next = buttons[(i + step + buttons.length) % buttons.length];
+          saveFlavour(next.dataset.flavour); next.focus();
+        });
+      });
+      window.addEventListener('storage', (e) => { if (e.key === 'theme' && e.newValue) showFlavour(e.newValue); });
+
+      /* ---- the path that was asked for ---- */
+      let asked = '/that/page';
+      try {
+        const p = decodeURIComponent(location.pathname);
+        if (p && p !== '/404.html' && p !== '/404') asked = p.length > 64 ? p.slice(0, 61) + '...' : p;
+      } catch (_) {}
+
+      /* ---- terminal ---- */
+      const body = $('#term-body'), out = $('#term-out'), form = $('#term-form'), input = $('#term-input');
+      const PROMPT = '<span class="t-user">h0tp</span>@<span class="t-host">portfolio</span>:<span class="t-path">~</span>$ ';
+      const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const toBottom = () => { body.scrollTop = body.scrollHeight; };
+      function line(html, cls) {
+        const p = document.createElement('p');
+        if (cls) p.className = cls;
+        p.innerHTML = html;
+        out.appendChild(p); toBottom();
+        return p;
+      }
+      let excuseAt = Math.floor(Math.random() * EXCUSES.length);
+      const nextExcuse = () => EXCUSES[excuseAt++ % EXCUSES.length];
+      function go(href, label) {
+        line('<span class="t-ok">' + esc(label) + '</span>');
+        setTimeout(() => { location.href = href; }, reduced ? 0 : 450);
+      }
+
+      const HELP = [
+        ['home', 'take me back to the portfolio (also: cd ~)'],
+        ['ls', 'list the pages that do exist'],
+        ['cd &lt;page&gt;', 'open one of them'],
+        ['back', 'return to wherever you came from'],
+        ['pwd', 'where am I, exactly?'],
+        ['cat excuse.txt', 'hear another excuse'],
+        ['theme &lt;name&gt;', 'frappe · macchiato · mocha · latte'],
+        ['clear', 'tidy up'],
+      ];
+
+      function run(raw) {
+        const cmd = raw.trim().replace(/\s+/g, ' ');
+        line(PROMPT + esc(cmd), 'gap');
+        if (!cmd) return;
+        const [name, ...rest] = cmd.split(' ');
+        const arg = rest.join(' ');
+        const lower = name.toLowerCase();
+        const goHome = () => go('/', 'cd ~  \u2192  taking you home...');
+        const findPage = (a) => PAGES.find((p) => [p.name, p.name.replace(/\/$/, ''), p.href, './' + p.name].includes(a));
+
+        switch (lower) {
+          case 'help': case '?': case 'man':
+            line('<span class="t-dim">Things that still work around here:</span>');
+            line('<span class="help">' + HELP.map(([c, d]) => '<b>' + c + '</b><span>' + d + '</span>').join('') + '</span>');
+            break;
+          case 'home': case 'exit': case 'quit': case 'logout': case '~':
+            goHome(); break;
+          case 'cd': {
+            if (!arg || ['~', '/', '..', '-', '~/', '../'].includes(arg) || /^(\.\.\/?)+$/.test(arg)) { goHome(); break; }
+            const page = findPage(arg);
+            if (page) go(page.href, 'cd ' + page.name);
+            else line('<span class="t-err">bash: cd: ' + esc(arg) + ': No such file or directory</span> <span class="t-dim">(there is a theme here)</span>');
+            break;
+          }
+          case 'open': case 'goto': case 'xdg-open': {
+            const page = findPage(arg) || (arg === 'guide' ? PAGES[1] : null);
+            if (page) go(page.href, 'opening ' + page.name);
+            else line('<span class="t-err">open: ' + esc(arg || '?') + ': not found.</span> <span class="t-dim">Try</span> ls');
+            break;
+          }
+          case 'ls': case 'll': case 'dir': case 'tree':
+            line('<span class="ls">' + PAGES.map((p) => '<a href="' + p.href + '">' + p.name + '</a>').join('') + '<span class="t-dim">404.html  \u2190 you are here</span></span>');
+            break;
+          case 'pwd':
+            line(esc(asked) + ' <span class="t-dim">(allegedly)</span>'); break;
+          case 'whoami':
+            line('a lost visitor. It happens to the best of us.'); break;
+          case 'back':
+            if (history.length > 1) { line('<span class="t-ok">retracing your steps...</span>'); setTimeout(() => history.back(), reduced ? 0 : 350); }
+            else line('<span class="t-dim">No history to go back to. Try</span> home');
+            break;
+          case 'cat': case 'less': case 'more':
+            if (!arg || /^excuses?(\.txt)?$/.test(arg)) line(esc(nextExcuse()), 't-acc');
+            else line('<span class="t-err">cat: ' + esc(arg) + ': No such file or directory</span> <span class="t-dim">(what did you expect on a 404 page?)</span>');
+            break;
+          case 'sudo':
+            line('[sudo] password for visitor: <span class="t-dim">\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022</span>');
+            line('<span class="t-err">visitor is not in the sudoers file. This incident will be reported.</span>');
+            line('<span class="t-dim">(To whom? I work alone. And for free.)</span>');
+            clawd.react();
+            break;
+          case 'rm':
+            line('<span class="t-warn">Nice try.</span> There is nothing left to delete here anyway.'); clawd.react(); break;
+          case 'theme': {
+            const want = arg.toLowerCase().replace('é', 'e');
+            if (FLAVOURS.includes(want)) { saveFlavour(want); line('<span class="t-ok">theme set to ' + want + '.</span> <span class="t-dim">At least something works.</span>'); }
+            else line('<span class="t-dim">usage:</span> theme ' + FLAVOURS.join(' | '));
+            break;
+          }
+          case 'echo':
+            line(esc(arg.replace(/^\$\?$/, '404'))); break;
+          case 'clear': case 'cls':
+            out.textContent = ''; break;
+          case 'clawd': case 'crab':
+            line('Clawd has looked everywhere. <span class="t-dim">Twice.</span>'); clawd.react(); break;
+          case 'neofetch': case 'vim': case 'nano': case 'git': case 'npm':
+            line('<span class="t-dim">The good terminal is on the home page. This one only knows how to apologise.</span> Try home'); break;
+          case '404':
+            line('Yes. Exactly.'); break;
+          default:
+            line('<span class="t-err">bash: ' + esc(name) + ': command not found</span> <span class="t-dim">(fitting, really). Try</span> <span class="t-acc">help</span>');
+            clawd.react();
+        }
+      }
+
+      const history_ = []; let hAt = 0;
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = input.value; input.value = '';
+        if (v.trim()) { history_.push(v); hAt = history_.length; }
+        run(v);
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' && history_.length) { e.preventDefault(); hAt = Math.max(0, hAt - 1); input.value = history_[hAt]; }
+        else if (e.key === 'ArrowDown' && history_.length) { e.preventDefault(); hAt = Math.min(history_.length, hAt + 1); input.value = history_[hAt] || ''; }
+        else if (e.key === 'Tab' && input.value.trim()) {
+          const v = input.value.trimStart().toLowerCase();
+          const pool = ['help', 'home', 'ls', 'cd ~', 'cd youtube-music-together/', 'back', 'pwd', 'cat excuse.txt', 'theme ', 'clear', 'sudo ', 'whoami'];
+          const hit = pool.find((c) => c.startsWith(v) && c !== v);
+          if (hit) { e.preventDefault(); input.value = hit; }
+        } else if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); out.textContent = ''; }
+      });
+      body.addEventListener('click', (e) => { if (!e.target.closest('a') && !String(getSelection())) input.focus({ preventScroll: true }); });
+      document.querySelectorAll('.chip[data-cmd]').forEach((c) => c.addEventListener('click', () => run(c.dataset.cmd)));
+      const backBtn = $('#go-back');
+      if (backBtn) { if (history.length > 1) backBtn.addEventListener('click', () => history.back()); else backBtn.hidden = true; }
+
+      /* ---- opening sequence: typed once, skippable, instant under reduced motion ---- */
+      const SCRIPT = [
+        ['cd ' + asked, '<span class="t-err">bash: cd: ' + esc(asked) + ': No such file or directory</span>'],
+        ['echo $?', '<span class="t-code">404</span>'],
+        ['cat excuse.txt', '<span class="t-acc">' + esc(nextExcuse()) + '</span>'],
+      ];
+      const promptLine = $('#prompt-line');
+      const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+      function finish() {
+        promptLine.hidden = false; toBottom();
+        if (canHover) input.focus({ preventScroll: true });
+      }
+      function printAll() {
+        out.textContent = '';
+        SCRIPT.forEach(([c, o], i) => { line(PROMPT + esc(c), i ? 'gap' : ''); line(o); });
+        finish();
+      }
+      out.textContent = '';
+      promptLine.hidden = true;
+      if (reduced) printAll();
+      else {
+        let skipped = false;
+        const skip = () => { if (skipped) return; skipped = true; printAll(); };
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        window.addEventListener('keydown', skip, { once: true });
+        body.addEventListener('pointerdown', skip, { once: true });
+        (async () => {
+          await wait(650);
+          for (let i = 0; i < SCRIPT.length && !skipped; i++) {
+            const [c, o] = SCRIPT[i];
+            const p = line(PROMPT + '<span class="typed"></span><span class="caret"></span>', i ? 'gap' : '');
+            const typed = p.querySelector('.typed');
+            await wait(260);
+            for (const ch of c) { if (skipped) return; typed.textContent += ch; await wait(26 + Math.random() * 42); }
+            await wait(240);
+            if (skipped) return;
+            p.querySelector('.caret').remove();
+            line(o);
+            await wait(420);
+          }
+          if (!skipped) { skipped = true; window.removeEventListener('keydown', skip); body.removeEventListener('pointerdown', skip); finish(); }
+        })();
+      }
+
+      /* ---- Clawd paces the top of the window, looking for the page ---- */
+      const clawd = (() => {
+        const el = $('#clawd'), wrap = $('#term-wrap');
+        const api = { react() {} };
+        if (!el || !wrap) return api;
+        const pose = (p) => { el.dataset.pose = p; };
+        if (reduced) { el.classList.add('is-parked'); return api; }
+        let x = 0, target = 0, face = 1, mode = 'idle', until = 0, last = 0, raf = 0, visible = true;
+        const span = () => Math.max(0, wrap.clientWidth - el.offsetWidth - 24);
+        const place = () => { el.style.setProperty('--x', x.toFixed(1) + 'px'); el.style.setProperty('--face', face); };
+        x = span() * 0.8; place(); pose('idle'); until = performance.now() + 2600;
+        function pick() {
+          const s = span();
+          let t; do { t = 12 + Math.random() * s; } while (Math.abs(t - x) < s * 0.25 && s > 80);
+          target = t; face = target > x ? 1 : -1; mode = 'walk'; pose('walk');
+        }
+        function frame(now) {
+          raf = 0;
+          const dt = Math.min(64, now - (last || now)); last = now;
+          if (mode === 'walk') {
+            const step = 0.055 * dt * face;
+            if (Math.abs(target - x) <= Math.abs(step)) { x = target; mode = 'idle'; pose('idle'); until = now + 1800 + Math.random() * 2600; }
+            else x += step;
+            place();
+          } else if (now >= until) {
+            if (mode === 'jump') { mode = 'idle'; pose('idle'); until = now + 1400; }
+            else pick();
+          }
+          if (visible) raf = requestAnimationFrame(frame);
+        }
+        const start = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(frame); } };
+        document.addEventListener('visibilitychange', () => { visible = !document.hidden; if (visible) start(); });
+        window.addEventListener('resize', () => { x = Math.min(x, span() + 12); target = Math.min(target, span() + 12); place(); });
+        start();
+        api.react = () => {
+          // restart the one-shot gif so its "!" plays from the first frame
+          const img = el.querySelector('.jump'); const src = img.getAttribute('src'); img.setAttribute('src', src);
+          mode = 'jump'; pose('jump'); until = performance.now() + 820;
+        };
+        return api;
+      })();
+    })();
+  </script>
+</body>
+
+</html>
