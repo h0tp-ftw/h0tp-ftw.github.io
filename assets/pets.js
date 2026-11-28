@@ -741,7 +741,7 @@
         if (t - C.since < 400) return;
         var near = catNear(150);
         if (near && near.cat.state === 'sleeping') { if (!C.catNapSince) C.catNapSince = t; } else C.catNapSince = 0;
-        if (t - C.lastActivity > C.sleepAfter || (C.catNapSince && t - C.catNapSince > 5000 && t - C.lastJump > 8000)) return drowse();
+        if (t - C.lastActivity > C.sleepAfter || (C.catNapSince && t - C.catNapSince > 5000 && t - C.lastJump > 8000 && t - C.lastActivity > 6000)) return drowse();
         if (t > C.nextPatrol && t - C.since > 3000) {
           if (patrol()) return;
           C.nextPatrol = t + 8000;
@@ -757,7 +757,7 @@
         }
         return;
       case 'drowsy':
-        if (C.hover) { C.lastActivity = t; return idle(); }
+        if (C.hover || C.lastActivity > C.since + 150) { C.lastActivity = t; return idle(); }   // stirred: stay up
         // nod off: eyes half shut, a last look, then out
         var e = t - C.since;
         C.eyeOpen = e < 900 ? 0.43 : e < 1350 ? 1 : 0.43;
