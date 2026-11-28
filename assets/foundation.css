@@ -123,11 +123,15 @@
   --sec-2-text: color-mix(in srgb, var(--sec-2) 90%, var(--ctp-text));
 }
 
+/* Latte's yellow turns ochre-brown once it is dark enough to read on the cream page,
+   so the Stars section runs peach → maroon there (yellow stays in the dark flavours). */
 :root[data-theme="latte"] #surprise-section {
-  --sec-text: color-mix(in srgb, var(--sec) 35%, var(--ctp-text));
-  --sec-2-text: color-mix(in srgb, var(--sec-2) 45%, var(--ctp-text));
-  --sec-display: color-mix(in srgb, var(--sec) 70%, var(--ctp-text));
-  --sec-2-display: color-mix(in srgb, var(--sec-2) 80%, var(--ctp-text));
+  --sec: var(--ctp-peach);
+  --sec-2: var(--ctp-maroon);
+  --sec-text: color-mix(in srgb, var(--ctp-peach) 45%, var(--ctp-text));
+  --sec-2-text: color-mix(in srgb, var(--ctp-maroon) 65%, var(--ctp-text));
+  --sec-display: color-mix(in srgb, var(--ctp-peach) 88%, var(--ctp-text));
+  --sec-2-display: var(--ctp-maroon);
 }
 
 :root[data-theme="latte"] #cool-people {
@@ -1297,8 +1301,27 @@ a.setup-chip:focus-visible::after {
   }
 }
 
-/* Phones keep the 2×2 sheet (a single list ran to 650px); rows tighten and may wrap. */
+/* Phones: the two short lists (OS & editor, AI tools) sit side by side; the two with
+   long labels (core skills, powered by) span the sheet and flow as rows, so nothing
+   wraps mid-label. "dense" lets AI tools move up beside OS & editor; core skills has
+   no links, so the tab order still matches what you see. */
 @media (max-width: 560px) {
+  .setup-grid {
+    grid-auto-flow: dense;
+  }
+
+  .setup-panel:nth-child(2),
+  .setup-panel:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+
+  .setup-panel:nth-child(2) .setup-chips,
+  .setup-panel:nth-child(4) .setup-chips {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 2px 0;
+  }
+
   .setup-panel {
     padding: 1.1rem 0.35rem 0.6rem;
   }
@@ -1318,6 +1341,13 @@ a.setup-chip:focus-visible::after {
 
   a.setup-chip::after {
     display: none;
+  }
+}
+
+/* Very narrow phones: one list per row. */
+@media (max-width: 359.98px) {
+  .setup-panel {
+    grid-column: 1 / -1;
   }
 }
 
