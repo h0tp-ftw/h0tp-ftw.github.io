@@ -104,12 +104,13 @@
     if (switcher) {
         switcher.addEventListener('keydown', function (event) {
             const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-            if (!step) return;
+            const edge = { Home: 'first', End: 'last' }[event.key];
+            if (!step && !edge) return;
             const buttons = Array.from(switcher.querySelectorAll('.theme-btn'));
             const index = buttons.indexOf(document.activeElement);
             if (index === -1) return;
-            event.preventDefault();
-            const next = buttons[(index + step + buttons.length) % buttons.length];
+            event.preventDefault();   // Home / End must not scroll the page from inside the radiogroup
+            const next = edge ? buttons[edge === 'first' ? 0 : buttons.length - 1] : buttons[(index + step + buttons.length) % buttons.length];
             next.focus();
             next.click();
         });

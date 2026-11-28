@@ -301,6 +301,12 @@ function typeText() {
 
 if (reducedMotionQuery.matches) {
     rotatingTextElement.textContent = ROTATING_WORDS[0];
+} else if (rotatingTextElement.textContent.trim() === ROTATING_WORDS[0]) {
+    // The markup already shows the first word (so the line reads right without JS):
+    // carry on from there — hold it, then delete — instead of typing it again.
+    currentCharIndex = ROTATING_WORDS[0].length;
+    isDeleting = true;
+    setTimeout(typeText, 1000 + pauseTime);
 } else {
     setTimeout(typeText, 1000);
 }

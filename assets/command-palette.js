@@ -702,6 +702,24 @@
 
         el.input.addEventListener('input', onInput);
         el.input.addEventListener('keydown', onKeydown);
+        // Keys pressed while focus is elsewhere in the dialog (on touch devices the palette opens
+        // with focus on the result list, so the on-screen keyboard stays down — but a hardware
+        // keyboard may still be attached): Esc always closes, the list keys work, and typing
+        // lands in the search field.
+        el.panel.addEventListener('keydown', (e) => {
+            if (e.target === el.input || e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Escape') { onKeydown(e); return; }
+            if (e.target !== el.list && e.target !== el.panel) return;   // buttons keep their own keys
+            if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', 'Tab', 'Enter'].includes(e.key)) { onKeydown(e); return; }
+            const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+            if (!printable && e.key !== 'Backspace') return;
+            e.preventDefault();
+            el.input.focus({ preventScroll: true });
+            if (printable) el.input.value += e.key;
+            else if (el.input.value) el.input.value = el.input.value.slice(0, -1);
+            else if (state.scope) { setScope(null); return; }
+            onInput();
+        });
         rootEl.addEventListener('click', (e) => {
             if (e.target.closest('[data-cmdk-close]')) { close(); return; }
             const row = e.target.closest('.cmdk-item');

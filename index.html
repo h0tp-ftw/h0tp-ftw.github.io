@@ -96,6 +96,9 @@
       .noscript-note a { color: var(--accent-text); }
       .loading-state { grid-column: 1 / -1; padding: 0; text-align: left; }
       .loading-state noscript { display: block; }
+      /* Controls that only work with JS: the flavour switcher, the section rail/dock (its targets
+         are reachable through the footer links) and the terminal's input line. */
+      .top-nav-container, .floating-nav, .terminal-interactive-line { display: none !important; }
     </style>
   </noscript>
   <link rel="stylesheet" href="assets/command-palette.css?v=20261127a" />
@@ -220,7 +223,7 @@
         <div class="terminal-body" id="terminal-body">
           <div class="terminal-output" id="terminal-output">
             <div><span class="terminal-user">h0tp</span>@<span class="terminal-prompt">portfolio</span>:<span class="terminal-path">~</span>$ whoami</div>
-            <div>Just another <span id="rotating-text" style="color: var(--ctp-yellow); font-weight: bold;"></span> FOSS developer &amp; AI enthusiast</div>
+            <div>Just another <span id="rotating-text" style="color: var(--ctp-yellow); font-weight: bold;">unpaid</span> FOSS developer &amp; AI enthusiast</div>
             <div style="margin-top: 0.35rem;"><span class="terminal-user">h0tp</span>@<span class="terminal-prompt">portfolio</span>:<span class="terminal-path">~</span>$ cat status.txt</div>
             <div id="terminal-live-status" style="color: var(--ctp-mauve);">Online 🫡</div>
             <div style="margin-top: 0.35rem;"><span class="terminal-user">h0tp</span>@<span class="terminal-prompt">portfolio</span>:<span class="terminal-path">~</span>$ cat skills.txt</div>

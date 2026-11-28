@@ -1576,6 +1576,7 @@
         out.appendChild(el);
         return el;
     }
+    let afterBoot = null;   // set in init(): re-measure the resting box and keep the prompt in sight
     function finishBoot() {
         if (!bootTimers) return;
         bootTimers.forEach(clearTimeout);
@@ -1583,6 +1584,9 @@
         bootSteps.forEach((step) => step());
         bootSteps = [];
         root.classList.remove('tp-booting');
+        // The box was measured while the intro lines were still hidden; now that they (and the
+        // "# try" row, which wraps to two rows on narrow phones) are all in, fit again.
+        if (afterBoot) afterBoot();
     }
     function boot() {
         const lines = Array.from(out.children);
@@ -1695,6 +1699,7 @@
             if (stick && !alt) scrollToBottom();
         };
         refit();
+        afterBoot = refit;
         if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') document.fonts.ready.then(refit);
         let resizeTimer = 0;
         window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(refit, 160); }, { passive: true });
