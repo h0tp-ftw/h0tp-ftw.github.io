@@ -82,17 +82,72 @@
     return out;
   }
 
+  // Layout is read in two batches (before and after the spans go in) and all
+  // writes happen between and after them, so a split costs two small layouts
+  // instead of one per character.
   function splitHeadline(el, by) {
     var units = [];
     var undo = [];
+    var jobs = [];
 
-    function splitText(node, gradientHost) {
-      var text = node.nodeValue;
-      if (!text || !text.trim()) return;
+    function isGradientText(node) {
+      var cs = getComputedStyle(node);
+      var fill = cs.webkitTextFillColor || '';
+      return cs.backgroundImage !== 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(fill);
+    }
+
+    // plan: which text nodes get split, which elements stay whole
+    Array.prototype.slice.call(el.childNodes).forEach(function (node) {
+      if (node.nodeType === 3) {
+        if (node.nodeValue && node.nodeValue.trim()) jobs.push({ node: node, host: null });
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      var plain = node.children.length === 0 && node.childNodes.length === 1 &&
+        node.firstChild.nodeType === 3 && node.tagName !== 'A' && node.tagName !== 'BUTTON';
+      if (plain && node.firstChild.nodeValue.trim()) {
+        jobs.push({ node: node.firstChild, host: isGradientText(node) ? node : null });
+      } else if (!plain) {
+        jobs.push({ block: node });
+      }
+    });
+
+    // read 1: the untouched text
+    jobs.forEach(function (job) {
+      if (job.block) return;
+      job.before = 0;
+      try {
+        var range = document.createRange();
+        range.selectNodeContents(job.node);
+        job.before = range.getBoundingClientRect().width;
+      } catch (_) { job.before = 0; }
+      if (job.host) {
+        // Gradient text is painted by the parent's background clipped to its
+        // glyphs, and animated children drop out of that. So each piece will
+        // paint the same background itself (see write 2).
+        var hcs = getComputedStyle(job.host);
+        job.bg = {
+          image: hcs.backgroundImage, size: hcs.backgroundSize, position: hcs.backgroundPosition,
+          repeat: hcs.backgroundRepeat, animation: hcs.animation, animated: hcs.animationName && hcs.animationName !== 'none'
+        };
+        job.hostRect = job.host.getBoundingClientRect();
+        // a phrase that wraps is painted as if its lines were laid end to end
+        job.frags = Array.prototype.slice.call(job.host.getClientRects());
+        job.hostAnim = null;
+        if (job.bg.animated && job.host.getAnimations) {
+          job.host.getAnimations().forEach(function (a) { if (!job.hostAnim && a.animationName) job.hostAnim = a; });
+        }
+      }
+    });
+
+    // write 1: swap each text node for its spans
+    jobs.forEach(function (job) {
+      if (job.block) { units.push({ el: job.block, kind: 'block' }); return; }
+      var node = job.node;
       var wrap = document.createElement('span');
       wrap.className = 'm-split';
       var pieces = [];
-      text.split(/(\s+)/).forEach(function (part) {
+      node.nodeValue.split(/(\s+)/).forEach(function (part) {
         if (!part) return;
         if (/^\s+$/.test(part)) { wrap.appendChild(document.createTextNode(part)); return; }
         var word = document.createElement('span');
@@ -115,89 +170,66 @@
         }
         wrap.appendChild(word);
       });
-      // Separate boxes lose the font's kerning; measure before and after and
-      // hand the difference back so nothing shifts when the text is restored.
-      var before = 0;
-      try { var range = document.createRange(); range.selectNodeContents(node); before = range.getBoundingClientRect().width; } catch (_) { before = 0; }
       node.parentNode.replaceChild(wrap, node);
       undo.push(function () { if (wrap.parentNode) wrap.parentNode.replaceChild(node, wrap); });
-      if (before && pieces.length > 1) {
-        var drift = wrap.getBoundingClientRect().width - before;
-        if (Math.abs(drift) > 0.2 && Math.abs(drift) < 12) {
-          var ls = parseFloat(getComputedStyle(wrap).letterSpacing) || 0;
-          wrap.style.letterSpacing = (ls - drift / pieces.length) + 'px';
-        }
-      }
-
-      if (gradientHost) {
-        // Gradient text is painted by the parent's background clipped to its
-        // glyphs, and animated children drop out of that. So each piece paints
-        // the same background itself: padding (cancelled by negative margin)
-        // stretches its background box to coincide with the parent's, which
-        // makes size, position and any running shimmer line up exactly.
-        var hcs = getComputedStyle(gradientHost);
-        var host = gradientHost.getBoundingClientRect();
-        var hostAnim = null;
-        if (hcs.animationName && hcs.animationName !== 'none' && gradientHost.getAnimations) {
-          gradientHost.getAnimations().forEach(function (a) { if (!hostAnim && a.animationName) hostAnim = a; });
-        }
-        var rects = pieces.map(function (p) { return p.getBoundingClientRect(); });
-        // A phrase that wraps is painted as if its lines were laid end to end.
-        var frags = Array.prototype.slice.call(gradientHost.getClientRects());
-        var total = 0;
-        var starts = frags.map(function (f) { var s = total; total += f.width; return s; });
-        pieces.forEach(function (p, i) {
-          var r = rects[i];
-          var pad;
-          if (frags.length > 1) {
-            var mid = r.top + r.height / 2, k = 0;
-            for (var j = 0; j < frags.length; j++) if (mid >= frags[j].top && mid <= frags[j].bottom) { k = j; break; }
-            var f = frags[k];
-            var before = starts[k] + (r.left - f.left);
-            pad = [r.top - f.top, total - before - r.width, f.bottom - r.bottom, before];
-          } else {
-            pad = [r.top - host.top, host.right - r.right, host.bottom - r.bottom, r.left - host.left];
-          }
-          pad = pad.map(function (v) { return Math.max(0, v); });
-          var s = p.style;
-          s.padding = pad.map(function (v) { return v + 'px'; }).join(' ');
-          s.margin = pad.map(function (v) { return -v + 'px'; }).join(' ');
-          s.backgroundImage = hcs.backgroundImage;
-          s.backgroundSize = hcs.backgroundSize;
-          s.backgroundPosition = hcs.backgroundPosition;
-          s.backgroundRepeat = hcs.backgroundRepeat;
-          s.webkitBackgroundClip = 'text';
-          s.backgroundClip = 'text';
-          if (hostAnim) s.animation = hcs.animation;
-        });
-        if (hostAnim) {
-          pieces.forEach(function (p) {
-            p.getAnimations().forEach(function (a) {
-              if (a.animationName === hostAnim.animationName) a.startTime = hostAnim.startTime;
-            });
-          });
-        }
-      }
+      job.wrap = wrap;
+      job.pieces = pieces;
       pieces.forEach(function (p) { units.push({ el: p, kind: 'text' }); });
-    }
+    });
 
-    function isGradientText(node) {
-      var cs = getComputedStyle(node);
-      var fill = cs.webkitTextFillColor || '';
-      return cs.backgroundImage !== 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(fill);
-    }
+    // read 2: the spans
+    jobs.forEach(function (job) {
+      if (job.block) return;
+      job.after = job.before ? job.wrap.getBoundingClientRect().width : 0;
+      job.spacing = parseFloat(getComputedStyle(job.wrap).letterSpacing) || 0;
+      if (job.host) job.rects = job.pieces.map(function (p) { return p.getBoundingClientRect(); });
+    });
 
-    Array.prototype.slice.call(el.childNodes).forEach(function (node) {
-      if (node.nodeType === 3) {
-        splitText(node, null);
-      } else if (node.nodeType === 1) {
-        var plain = node.children.length === 0 && node.childNodes.length === 1 &&
-          node.firstChild.nodeType === 3 && node.tagName !== 'A' && node.tagName !== 'BUTTON';
-        if (plain) {
-          splitText(node.firstChild, isGradientText(node) ? node : null);
+    // write 2
+    jobs.forEach(function (job) {
+      if (job.block) return;
+      // Separate boxes lose the font's kerning: hand the measured difference
+      // back so nothing shifts when the text is restored.
+      var drift = job.after - job.before;
+      if (job.before && job.pieces.length > 1 && Math.abs(drift) > 0.2 && Math.abs(drift) < 12) {
+        job.wrap.style.letterSpacing = (job.spacing - drift / job.pieces.length) + 'px';
+      }
+      if (!job.host) return;
+      // Padding (cancelled by negative margin) stretches each piece's background
+      // box to coincide with the parent's, so size, position and any running
+      // shimmer line up exactly.
+      var host = job.hostRect, frags = job.frags, total = 0;
+      var starts = frags.map(function (f) { var s = total; total += f.width; return s; });
+      job.pieces.forEach(function (p, i) {
+        var r = job.rects[i];
+        var pad;
+        if (frags.length > 1) {
+          var mid = r.top + r.height / 2, k = 0;
+          for (var n = 0; n < frags.length; n++) if (mid >= frags[n].top && mid <= frags[n].bottom) { k = n; break; }
+          var f = frags[k];
+          var before = starts[k] + (r.left - f.left);
+          pad = [r.top - f.top, total - before - r.width, f.bottom - r.bottom, before];
         } else {
-          units.push({ el: node, kind: 'block' });
+          pad = [r.top - host.top, host.right - r.right, host.bottom - r.bottom, r.left - host.left];
         }
+        pad = pad.map(function (v) { return Math.max(0, v); });
+        var s = p.style;
+        s.padding = pad.map(function (v) { return v + 'px'; }).join(' ');
+        s.margin = pad.map(function (v) { return -v + 'px'; }).join(' ');
+        s.backgroundImage = job.bg.image;
+        s.backgroundSize = job.bg.size;
+        s.backgroundPosition = job.bg.position;
+        s.backgroundRepeat = job.bg.repeat;
+        s.webkitBackgroundClip = 'text';
+        s.backgroundClip = 'text';
+        if (job.hostAnim) s.animation = job.bg.animation;
+      });
+      if (job.hostAnim) {
+        job.pieces.forEach(function (p) {
+          p.getAnimations().forEach(function (a) {
+            if (a.animationName === job.hostAnim.animationName) a.startTime = job.hostAnim.startTime;
+          });
+        });
       }
     });
 
@@ -337,7 +369,19 @@
   if (full) {
     var heroWatch = new MutationObserver(function () {
       var hero = document.getElementById('hero') || document.querySelector('.hero');
-      if (hero && hero.nextElementSibling) { heroWatch.disconnect(); initHero(); }
+      if (hero && hero.nextElementSibling) {
+        heroWatch.disconnect();
+        // Not here: measuring the headline from inside the parser would force a
+        // full layout of a half-built page. The hero is held invisible by
+        // html.motion, so wait for the first frame. A ResizeObserver callback
+        // runs right after that frame's own layout, so the measurements are free.
+        if (window.ResizeObserver) {
+          var firstLayout = new ResizeObserver(function () { firstLayout.disconnect(); initHero(); });
+          firstLayout.observe(hero);
+        } else {
+          requestAnimationFrame(initHero);
+        }
+      }
     });
     heroWatch.observe(root, { childList: true, subtree: true });
     document.addEventListener('DOMContentLoaded', function () { heroWatch.disconnect(); });
