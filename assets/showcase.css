@@ -17,13 +17,18 @@
   --sc-sheen: color-mix(in srgb, var(--ctp-text) 5%, transparent);
   --sc-shadow: color-mix(in srgb, var(--ctp-crust) 70%, transparent);
   --sc-dot-ring: color-mix(in srgb, var(--ctp-text) 28%, transparent);
+  --sc-elev: 0 14px 30px -22px var(--sc-shadow);
+  --sc-elev-hover: 0 22px 38px -22px var(--sc-shadow);
 }
 
 :root[data-theme="latte"] .featured-projects,
 :root[data-theme="latte"] .surprise-section,
 :root[data-theme="latte"] .cool-people {
-  --sc-line: color-mix(in srgb, var(--ctp-text) 13%, transparent);
-  --sc-line-strong: color-mix(in srgb, var(--ctp-text) 24%, transparent);
+  /* white cards on a near-white page: a firmer hairline and a contact shadow carry the edge */
+  --sc-line: color-mix(in srgb, var(--ctp-text) 16%, transparent);
+  --sc-line-strong: color-mix(in srgb, var(--ctp-text) 26%, transparent);
+  --sc-elev: 0 1px 2px color-mix(in srgb, var(--ctp-text) 10%, transparent), 0 12px 28px -14px var(--sc-shadow);
+  --sc-elev-hover: 0 2px 4px color-mix(in srgb, var(--ctp-text) 10%, transparent), 0 22px 40px -18px var(--sc-shadow);
   --sc-surface: color-mix(in srgb, var(--ctp-base) 30%, white);
   --sc-surface-raised: color-mix(in srgb, var(--ctp-base) 8%, white);
   --sc-sheen: color-mix(in srgb, white 70%, transparent);
@@ -47,7 +52,7 @@
   box-shadow:
     inset 0 0 0 1px var(--sc-line),
     inset 0 1px 0 var(--sc-sheen),
-    0 14px 30px -22px var(--sc-shadow);
+    var(--sc-elev);
   color: var(--ctp-text);
   text-decoration: none;
   transition:
@@ -111,7 +116,7 @@ a.sc-person::after {
     box-shadow:
       inset 0 0 0 1px var(--sc-line),
       inset 0 1px 0 var(--sc-sheen),
-      0 22px 38px -22px var(--sc-shadow);
+      var(--sc-elev-hover);
   }
 
   .sc-card:active {
@@ -1195,7 +1200,14 @@ a.sc-person:focus-visible {
 
 .sc-marquee {
   overflow: hidden;
-  padding-block: 7px;
+  /* room for the lift, focus ring and card shadow inside the clip; the negative
+     margin keeps the rows as close as before */
+  padding-block: 8px 22px;
+  margin-bottom: -14px;
+}
+
+.sc-marquee:last-of-type {
+  margin-bottom: -8px;
 }
 
 .sc-marquee.is-running {
@@ -1272,7 +1284,8 @@ a.sc-person:focus-visible {
   background: var(--sc-surface);
   box-shadow:
     inset 0 0 0 1px var(--sc-line),
-    inset 0 1px 0 var(--sc-sheen);
+    inset 0 1px 0 var(--sc-sheen),
+    var(--sc-elev);
   color: var(--ctp-text);
   text-decoration: none;
   transition:
@@ -1323,7 +1336,7 @@ a.sc-person:focus-visible {
     transform: translateY(-2px);
     box-shadow:
       inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
-      0 12px 24px -16px var(--sc-shadow);
+      var(--sc-elev-hover);
   }
 }
 
@@ -1333,7 +1346,7 @@ a.sc-person:focus-visible {
 
 /* small roster: fuller cards, bio on the card, two rows drifting opposite ways */
 .people-grid.sc-people--rich {
-  gap: 2px;
+  gap: 0;
 }
 
 .sc-people--rich .sc-marquee-set {

@@ -104,9 +104,8 @@
     var revealCallbacks = new WeakMap();
     var revealIO = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
-            if (!entry.isIntersecting) return;
-            revealIO.unobserve(entry.target);
-            showRevealed(entry.target);
+            if (entry.isIntersecting) settleReveal(entry.target, true);
+            else if (entry.boundingClientRect.bottom <= 0 && entry.boundingClientRect.height > 0) settleReveal(entry.target, false);
         });
     }, { threshold: 0.04, rootMargin: '0px 0px -2% 0px' }) : null;
 
@@ -141,12 +140,51 @@
         if (cb) cb();
     }
 
+    // The observer normally fires within a frame, but it is asynchronous: after an
+    // instant jump (End key, rail button, restored scroll) on a busy main thread the
+    // hidden state could linger. So positions are also checked synchronously — when
+    // a node is registered and on every scroll — and anything already on screen is
+    // shown right away; anything already scrolled past is shown without a show.
+    var pendingReveals = [];
+    var lastRevealCheck = 0;
+
+    function settleReveal(node, animate) {
+        var at = pendingReveals.indexOf(node);
+        if (at < 0) return;
+        pendingReveals.splice(at, 1);
+        if (revealIO) revealIO.unobserve(node);
+        if (animate) { showRevealed(node); return; }
+        node.classList.remove('sc-reveal', 'is-in');
+        node.style.removeProperty('--i');
+    }
+
+    function checkReveals(force) {
+        if (!pendingReveals.length) return;
+        var now = performance.now();
+        if (!force && now - lastRevealCheck < 40) return;
+        lastRevealCheck = now;
+        var vh = window.innerHeight || doc.documentElement.clientHeight;
+        pendingReveals.slice().forEach(function (node) {
+            var r = node.getBoundingClientRect();
+            if (!r.width && !r.height) return;              // not laid out (collapsed drawer)
+            if (r.bottom <= 0) settleReveal(node, false);
+            else if (r.top < vh * 0.98) settleReveal(node, true);
+        });
+    }
+
+    window.addEventListener('scroll', function () { checkReveals(false); }, { passive: true });
+    window.addEventListener('resize', function () { checkReveals(true); }, { passive: true });
+
     function reveal(node, index, callback) {
         if (callback) revealCallbacks.set(node, callback);
         if (!revealIO) { if (callback) callback(); return; }
         node.classList.add('sc-reveal');
         node.style.setProperty('--i', index || 0);
+        pendingReveals.push(node);
         revealIO.observe(node);
+        // registered while already on screen (data arrived late, or a jump landed here)
+        clearTimeout(reveal.timer);
+        reveal.timer = setTimeout(function () { checkReveals(true); }, 0);
     }
 
     // ---------- pointer spotlight (CSS vars, rAF-throttled, fine pointers only) ----------
