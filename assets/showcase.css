@@ -1575,6 +1575,23 @@ a.sc-btn .sc-arrow {
   .sc-people--rich .sc-marquee.is-static .sc-person {
     width: auto;
     max-width: none;
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sc-people--rich .sc-marquee.is-static .sc-person--nobio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* narrow grid cells: the whole card is the link, so drop the arrow and let names wrap */
+  .sc-people--rich .sc-marquee.is-static .sc-person-go {
+    display: none;
+  }
+
+  .sc-people--rich .sc-marquee.is-static .sc-person-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
   }
 }
 
