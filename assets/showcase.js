@@ -46,6 +46,12 @@
         });
     }
 
+    // Outfit's t and f crossbars run into a following t / f ("prettify", "ftw") — that is
+    // the glyph design, not a ligature — so those pairs get a hair of extra space.
+    function nameHtml(value) {
+        return esc(value).replace(/([tf])(?=[tf])/g, '<span class="sc-gap">$1</span>');
+    }
+
     function el(tag, className, html) {
         var node = doc.createElement(tag);
         if (className) node.className = className;
@@ -467,7 +473,7 @@
             detail.textContent = "Couldn't load " + kind.noun + ' right now — it all lives on GitHub too.';
         }
         if (retry) { retry.classList.add('sc-btn', 'sc-btn--small'); actions.appendChild(retry); }
-        var link = el('a', 'sc-btn sc-btn--small', 'browse on github' + ICON.arrow);
+        var link = el('a', 'sc-btn sc-btn--small', 'Browse on GitHub' + ICON.arrow);
         link.href = 'https://github.com/' + encodeURIComponent(user) + '?tab=' + kind.tab;
         link.target = '_blank';
         link.rel = 'noopener';
@@ -544,7 +550,7 @@
             '<span class="sc-feature-art" aria-hidden="true"></span>' +
             '<span class="sc-feature-body">' +
                 '<span class="sc-kicker"><span class="sc-path">~/projects/' + esc(repo.name) + '</span><span class="sc-badge">flagship</span></span>' +
-                '<h3 class="sc-feature-title">' + esc(note.title || repo.name) + '</h3>' +
+                '<h3 class="sc-feature-title">' + nameHtml(note.title || repo.name) + '</h3>' +
                 (item.text ? '<p class="sc-feature-tagline">' + esc(item.text) + '</p>' : '') +
                 (topics.length ? '<span class="sc-topics">' + topics.map(function (t) { return '<span class="sc-topic">' + esc(t) + '</span>'; }).join('') + '</span>' : '') +
                 '<span class="sc-feature-foot">' +
@@ -569,7 +575,7 @@
         if (item.note.accent && /^[a-z0-9]+$/i.test(item.note.accent)) card.style.setProperty('--tile-accent', 'var(--ctp-' + item.note.accent.toLowerCase() + ')');
         card.innerHTML =
             '<span class="sc-glow" aria-hidden="true"></span>' +
-            '<span class="sc-tile-head"><h3 class="sc-tile-name">' + esc(item.note.title || repo.name) + '</h3>' +
+            '<span class="sc-tile-head"><h3 class="sc-tile-name">' + nameHtml(item.note.title || repo.name) + '</h3>' +
                 '<span class="sc-go" aria-hidden="true">' + ICON.arrow + '</span></span>' +
             (item.text ? '<p class="sc-tile-text">' + esc(item.text) + '</p>'
                 : (hint ? '<p class="sc-tile-text sc-placeholder">' + esc(hint) + '</p>' : '')) +
@@ -658,7 +664,7 @@
         btn.id = 'projects-load-more-btn';
         btn.setAttribute('aria-expanded', 'false');
         btn.setAttribute('aria-controls', 'projects-more');
-        btn.innerHTML = '<span class="sc-btn-label">show all projects</span><span class="sc-btn-count">' + ranked.length + '</span>' + ICON.chevron;
+        btn.innerHTML = '<span class="sc-btn-label">Show all projects</span><span class="sc-btn-count">' + ranked.length + '</span>' + ICON.chevron;
         actions.appendChild(btn);
 
         section.insertBefore(more, container.nextSibling);
@@ -668,7 +674,7 @@
         btn.addEventListener('click', function () {
             open = !open;
             btn.setAttribute('aria-expanded', String(open));
-            btn.querySelector('.sc-btn-label').textContent = open ? 'show fewer' : 'show all projects';
+            btn.querySelector('.sc-btn-label').textContent = open ? 'Show fewer' : 'Show all projects';
             more.setAttribute('aria-hidden', String(!open));
             if (open) more.removeAttribute('inert'); else more.setAttribute('inert', '');
             // Keep the button under the reader's eye while the drawer closes above it.
@@ -731,7 +737,7 @@
             '<span class="sc-glow" aria-hidden="true"></span>' +
             '<span class="sc-star-head">' + avatarHtml(owner) +
                 '<span class="sc-star-id"><span class="sc-star-owner">' + esc(owner) + '/</span>' +
-                '<h3 class="sc-star-name">' + esc(name) + '</h3></span>' +
+                '<h3 class="sc-star-name">' + nameHtml(name) + '</h3></span>' +
                 '<span class="sc-go" aria-hidden="true">' + ICON.arrow + '</span></span>' +
             (text ? '<p class="sc-star-text">' + esc(text) + '</p>'
                 : (placeholderText(true) ? '<p class="sc-star-text sc-placeholder">' + esc(placeholderText(true)) + '</p>' : '')) +
@@ -909,7 +915,7 @@
                 var empty = el('div', 'sc-empty',
                     '<p class="sc-empty-cmd">' + cmd + '</p>' +
                     '<p class="sc-empty-out">0 matches. Nothing starred fits that — yet.</p>' +
-                    '<button type="button" class="sc-btn sc-btn--small">clear filters</button>');
+                    '<button type="button" class="sc-btn sc-btn--small">Clear filters</button>');
                 empty.querySelector('button').addEventListener('click', function () {
                     if (search) search.value = '';
                     state.lang = '';
@@ -944,7 +950,7 @@
             if (moreBtn) {
                 var left = list.length - shown;
                 moreBtn.style.display = left > 0 ? '' : 'none';
-                moreBtn.innerHTML = 'show ' + Math.min(PAGE, left) + ' more <span class="sc-btn-count">' + left + ' left</span>';
+                moreBtn.innerHTML = 'Show ' + Math.min(PAGE, left) + ' more <span class="sc-btn-count">' + left + ' left</span>';
             }
         }
 
@@ -1000,7 +1006,7 @@
         chip.innerHTML =
             '<span class="sc-person-avatar" data-initial="' + esc(String(user.login || '?').charAt(0).toUpperCase()) + '">' +
                 '<img src="' + esc(safeUrl(user.avatar_url)) + '" alt="" width="64" height="64" loading="lazy" decoding="async" /></span>' +
-            '<span class="sc-person-id"><span class="sc-person-name">' + esc(name) + '</span> ' +
+            '<span class="sc-person-id"><span class="sc-person-name">' + nameHtml(name) + '</span> ' +
                 '<span class="sc-person-login">@' + esc(user.login) + '</span></span> ' +
             '<span class="sc-person-go" aria-hidden="true">' + ICON.arrow + '</span>' +
             '<span class="sc-person-bio"></span>';
@@ -1145,7 +1151,7 @@
         s.active = chip;
         s.pop.innerHTML =
             '<span class="sc-pop-avatar" data-initial="' + esc(u.login.charAt(0).toUpperCase()) + '"><img src="' + esc(u.avatar) + '" alt="" width="48" height="48" /></span>' +
-            '<span class="sc-pop-id"><span class="sc-pop-name">' + esc(u.name) + '</span><span class="sc-pop-login">@' + esc(u.login) + '</span></span>' +
+            '<span class="sc-pop-id"><span class="sc-pop-name">' + nameHtml(u.name) + '</span><span class="sc-pop-login">@' + esc(u.login) + '</span></span>' +
             (u.bio ? '<p class="sc-pop-bio"></p>' : '') +
             '<span class="sc-pop-go">view profile' + ICON.arrow + '</span>';
         if (u.bio) s.pop.querySelector('.sc-pop-bio').textContent = u.bio;
@@ -1205,8 +1211,14 @@
         var toggle = doc.getElementById('show-all-stars-btn');
         var drawer = doc.getElementById('all-stars-inline');
         if (!toggle || !drawer) return;
+        var label = toggle.querySelector('span:not(.btn-count)');
+        var relabel = function () {
+            if (label) label.textContent = toggle.getAttribute('aria-expanded') === 'true' ? 'Hide all stars' : 'Show all stars';
+        };
+        relabel();
         toggle.addEventListener('click', function (e) {
             var byKeyboard = e.detail === 0;
+            relabel();
             setTimeout(function () {
                 if (toggle.getAttribute('aria-expanded') !== 'true') return;
                 showStarsSkeleton();   // only if the list is still on its way
