@@ -1,0 +1,161 @@
+/* ============================================
+   DEVICON — SELF-HOSTED SUBSET
+   Language icons for the project cards (LANGUAGE_ICONS in site-config.js).
+   The full Devicon font is ~1.5 MB; this subset holds 132 glyphs (~50 KB).
+   Source: npm "devicon" (MIT, © konpa). To add an icon that is missing here,
+   see "### foundation" in AGENTS.md.
+   ============================================ */
+
+@font-face {
+  font-family: "devicon";
+  src: url("devicon-subset.woff2?v=20261127a") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
+[class^="devicon-"],
+[class*=" devicon-"] {
+  font-family: "devicon" !important;
+  speak: never;
+  font-style: normal;
+  font-weight: normal;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.devicon-racket-line::before { content: "\ed0b"; }
+.devicon-racket-plain::before { content: "\ed0c"; }
+.devicon-angularjs-plain::before { content: "\ed54"; }
+.devicon-bash-plain::before { content: "\ed55"; }
+.devicon-nodejs-line::before { content: "\ed9c"; }
+.devicon-nodejs-plain::before { content: "\ed9e"; }
+.devicon-c-line::before { content: "\edad"; }
+.devicon-c-original::before,.devicon-c-plain::before { content: "\edae"; }
+.devicon-npm-plain::before { content: "\edaf"; }
+.devicon-zsh-line::before { content: "\e92b"; }
+.devicon-zsh-plain::before { content: "\e992"; }
+.devicon-anaconda-original::before,.devicon-anaconda-plain::before { content: "\e90d"; }
+.devicon-android-plain::before { content: "\e90f"; }
+.devicon-ansible-plain::before { content: "\e918"; }
+.devicon-apple-original::before,.devicon-apple-plain::before { content: "\e929"; }
+.devicon-archlinux-plain::before { content: "\e92c"; }
+.devicon-arduino-plain::before { content: "\e92e"; }
+.devicon-astro-plain::before { content: "\e932"; }
+.devicon-bun-line::before { content: "\e95b"; }
+.devicon-bun-plain::before { content: "\e95c"; }
+.devicon-clojure-line::before,.devicon-clojure-plain::before { content: "\e974"; }
+.devicon-cmake-plain::before { content: "\e97a"; }
+.devicon-coffeescript-original::before,.devicon-coffeescript-plain::before { content: "\e984"; }
+.devicon-cplusplus-line::before { content: "\e999"; }
+.devicon-cplusplus-plain::before { content: "\e99a"; }
+.devicon-crystal-line::before { content: "\e99b"; }
+.devicon-crystal-original::before,.devicon-crystal-plain::before { content: "\e99d"; }
+.devicon-csharp-line::before { content: "\e99f"; }
+.devicon-csharp-plain::before { content: "\e9a0"; }
+.devicon-css3-plain::before { content: "\e9a1"; }
+.devicon-dart-plain::before { content: "\e9aa"; }
+.devicon-debian-plain::before { content: "\e9b1"; }
+.devicon-django-plain::before { content: "\e9bd"; }
+.devicon-docker-plain::before { content: "\e9c3"; }
+.devicon-dotnetcore-plain::before { content: "\e9c9"; }
+.devicon-electron-original::before { content: "\e9d8"; }
+.devicon-elixir-plain::before { content: "\e9db"; }
+.devicon-elm-plain::before { content: "\e9dd"; }
+.devicon-erlang-plain::before { content: "\e9e6"; }
+.devicon-fastapi-plain::before { content: "\e9ef"; }
+.devicon-flask-original::before,.devicon-flask-plain::before { content: "\ea04"; }
+.devicon-flutter-plain::before { content: "\ea06"; }
+.devicon-fortran-original::before { content: "\ea07"; }
+.devicon-fsharp-plain::before { content: "\ea0e"; }
+.devicon-github-original::before,.devicon-github-plain::before { content: "\ea29"; }
+.devicon-git-plain::before { content: "\ea2d"; }
+.devicon-godot-plain::before { content: "\ea33"; }
+.devicon-go-line::before { content: "\ea37"; }
+.devicon-go-plain::before { content: "\ea3d"; }
+.devicon-gradle-original::before,.devicon-gradle-plain::before { content: "\ea3e"; }
+.devicon-graphql-plain::before { content: "\ea45"; }
+.devicon-groovy-plain::before { content: "\ea47"; }
+.devicon-handlebars-line::before { content: "\ea50"; }
+.devicon-handlebars-original::before,.devicon-handlebars-plain::before { content: "\ea52"; }
+.devicon-haskell-plain::before { content: "\ea58"; }
+.devicon-html5-plain::before { content: "\ea67"; }
+.devicon-hugo-plain::before { content: "\ea69"; }
+.devicon-java-plain::before { content: "\ea7f"; }
+.devicon-javascript-plain::before { content: "\ea81"; }
+.devicon-jekyll-plain::before { content: "\ea84"; }
+.devicon-json-plain::before { content: "\ea94"; }
+.devicon-julia-plain::before { content: "\ea97"; }
+.devicon-jupyter-plain::before { content: "\ea9d"; }
+.devicon-kotlin-plain::before { content: "\eab5"; }
+.devicon-kubernetes-line::before { content: "\eabb"; }
+.devicon-kubernetes-plain::before { content: "\eabd"; }
+.devicon-latex-original::before,.devicon-latex-plain::before { content: "\eac5"; }
+.devicon-linux-plain::before { content: "\eac9"; }
+.devicon-lua-line::before { content: "\ead2"; }
+.devicon-lua-plain::before { content: "\ead3"; }
+.devicon-markdown-original::before,.devicon-markdown-plain::before { content: "\eadb"; }
+.devicon-matlab-line::before { content: "\eade"; }
+.devicon-matlab-plain::before { content: "\eadf"; }
+.devicon-mysql-original::before,.devicon-mysql-plain::before { content: "\eafd"; }
+.devicon-neovim-line::before { content: "\eb03"; }
+.devicon-neovim-plain::before { content: "\eb05"; }
+.devicon-nextjs-line::before { content: "\eb11"; }
+.devicon-nextjs-plain::before { content: "\eb14"; }
+.devicon-nim-line::before { content: "\eb1c"; }
+.devicon-nim-plain::before { content: "\eb1e"; }
+.devicon-nixos-plain::before { content: "\eb20"; }
+.devicon-numpy-line::before { content: "\eb34"; }
+.devicon-numpy-plain::before { content: "\eb36"; }
+.devicon-objectivec-plain::before { content: "\eb3b"; }
+.devicon-ocaml-plain::before { content: "\eb3c"; }
+.devicon-pandas-line::before { content: "\eb5b"; }
+.devicon-pandas-plain::before { content: "\eb5d"; }
+.devicon-perl-plain::before { content: "\eb5f"; }
+.devicon-php-plain::before { content: "\eb68"; }
+.devicon-pnpm-plain::before { content: "\eb6e"; }
+.devicon-postgresql-plain::before { content: "\eb79"; }
+.devicon-powershell-plain::before { content: "\eb7d"; }
+.devicon-prolog-plain::before { content: "\eb83"; }
+.devicon-python-plain::before { content: "\eb9c"; }
+.devicon-pytorch-original::before,.devicon-pytorch-plain::before { content: "\eb9e"; }
+.devicon-qt-original::before,.devicon-qt-plain::before { content: "\eba2"; }
+.devicon-raspberrypi-line::before { content: "\ebb5"; }
+.devicon-raspberrypi-plain::before { content: "\ebb7"; }
+.devicon-react-original::before,.devicon-react-plain::before { content: "\ebbc"; }
+.devicon-r-line::before { content: "\ebd0"; }
+.devicon-r-plain::before { content: "\ebdb"; }
+.devicon-ruby-plain::before { content: "\ebe3"; }
+.devicon-rust-line::before { content: "\ebe5"; }
+.devicon-rust-original::before,.devicon-rust-plain::before { content: "\ebe6"; }
+.devicon-sass-original::before,.devicon-sass-plain::before { content: "\ebee"; }
+.devicon-scala-plain::before { content: "\ebef"; }
+.devicon-solidity-plain::before { content: "\ec0b"; }
+.devicon-sqlite-plain::before { content: "\ec1e"; }
+.devicon-stylus-original::before { content: "\ec2b"; }
+.devicon-svelte-plain::before { content: "\ec30"; }
+.devicon-swift-plain::before { content: "\ec34"; }
+.devicon-tailwindcss-original::before,.devicon-tailwindcss-plain::before { content: "\ec39"; }
+.devicon-tensorflow-line::before { content: "\ec3d"; }
+.devicon-tensorflow-original::before { content: "\ec3f"; }
+.devicon-terraform-plain::before { content: "\ec41"; }
+.devicon-typescript-plain::before,.devicon-typescript-original::before { content: "\ec63"; }
+.devicon-ubuntu-plain::before { content: "\ec68"; }
+.devicon-unity-line::before { content: "\ec6c"; }
+.devicon-unity-plain::before { content: "\ec6e"; }
+.devicon-vala-plain::before { content: "\ec77"; }
+.devicon-vim-plain::before { content: "\ec83"; }
+.devicon-vite-original::before,.devicon-vite-plain::before { content: "\ec89"; }
+.devicon-vscode-plain::before { content: "\ec8e"; }
+.devicon-vuejs-line::before { content: "\ec94"; }
+.devicon-vuejs-plain::before { content: "\ec96"; }
+.devicon-wasm-original::before,.devicon-wasm-plain::before { content: "\ec9d"; }
+.devicon-webpack-plain::before { content: "\eca2"; }
+.devicon-windows11-original::before,.devicon-windows11-plain::before { content: "\eca8"; }
+.devicon-yaml-plain::before { content: "\ecb5"; }
+.devicon-yarn-line::before { content: "\ecb6"; }
+.devicon-yarn-original::before,.devicon-yarn-plain::before { content: "\ecb8"; }
+.devicon-zig-original::before,.devicon-zig-plain::before { content: "\ecc3"; }

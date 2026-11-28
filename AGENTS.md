@@ -49,5 +49,18 @@ Deploy is git-push to `main` — GitHub Pages serves it automatically.
 
 ## External Dependencies (CDN)
 
-- **Devicons** — language icons on project cards
-- **Google Fonts** — Inter, Outfit, Fira Code
+- None for CSS, fonts or icons: Devicon and the web fonts are self-hosted (see "foundation" below). GitHub avatars are still loaded from github.com.
+
+### foundation
+
+The base layer: typography, layout, section headers, hero composition, nav, theme switcher, setup sheet, footer, `<head>`.
+
+- **Files:** `assets/foundation.css` (loads after `styles.css` and refines it — numbered blocks: tokens → type → section headers → hero → floating nav → theme switcher → setup sheet → footer → small screens → reduced motion), `assets/foundation.js` (syncs `<meta name="theme-color">` with the flavour; toggles `html.is-top` / `html.is-scrolled`), `assets/fonts/` (`fonts.css` + variable woff2 for Inter, Outfit, JetBrains Mono; `devicon-subset.css` + woff2), `assets/icons/*.svg` (setup-sheet marks), `assets/avatar-fallback.svg`, `assets/og.png` (1200×630 share card). Licences: `assets/fonts/LICENSES.md`.
+- **Tokens** (in `:root` of `foundation.css`): type scale `--fs-xs … --fs-display` (fluid `clamp()`), `--content` (1180px column), `--gutter`, `--section-space`, `--hairline` / `--hairline-strong`, `--surface-float`, `--tint`, `--accent-tint`, `--accent-text` (accent that passes AA for small text in Latte), `--shadow-float` / `--shadow-lift`, `--ease-out`. All derive from `--ctp-*`; reuse them instead of new rgba values.
+- **Section headers:** `.section-header` = `p.section-eyebrow` (`span.section-index` "01" + `span.section-path` "~/setup") → `h2.section-title` → `p.section-subtitle`. Left-aligned; a new section just follows the same markup.
+- **Hero:** `.hero-content` is a CSS grid. From 1024px it is two columns (identity, headline, lede, links on the left; `.terminal-window` on the right) without any wrapper elements — items are placed with `grid-area`. The headline breaks after "Hi, I'm" via a flex `::after` spacer on `.username`. `.scroll-cue` only shows in the two-column layout.
+- **Nav:** `.floating-nav` is a right-edge rail from 1024px (content keeps a `--gutter` of 5.5rem so it never covers cards) and a bottom dock below that. Tooltips come from `data-label` on each `.nav-item`.
+- **Theme switcher:** the active button shows its `.theme-btn-label`; once `html.is-scrolled` is set it folds down to the active icon and unfolds on hover/focus.
+- **Setup sheet:** chips use `<span class="chip-icon chip-icon--NAME">`; each modifier sets a local SVG as a CSS mask and a Catppuccin tint (`--chip-tint`). To add one: drop a single-colour SVG in `assets/icons/` and add a `.chip-icon--NAME` rule next to the others.
+- **Devicon subset:** `devicon-subset.woff2` holds ~130 glyphs (everything in `LANGUAGE_ICONS` plus common languages/tools). A class that is missing renders as an empty box; to add it, take the glyph's codepoint from the npm `devicon` package's `devicon.min.css`, re-run `pyftsubset devicon.ttf --unicodes=… --flavor=woff2` with the extended list, and add the `.devicon-…::before` rule to `devicon-subset.css`.
+- **Turning it off:** this is the base layer rather than a toggle — the markup (eyebrows, footer, chip icons) expects `foundation.css`. Individual parts can be dropped by deleting their numbered block in `foundation.css`; `foundation.js` can be removed with no loss beyond the theme-color sync and the scroll-state behaviours (scroll cue fade, switcher fold, dock hidden on the first phone screen). `fonts.css` and `devicon-subset.css` must stay (there is no CDN fallback any more).
