@@ -62,6 +62,8 @@ uniform vec3  uPointer;  // xy: eased pointer in field space, z: presence 0..1
 uniform float uScroll;   // scroll offset, in viewport heights
 uniform float uCalm;     // 0 at the hero -> 1 once scrolled past it
 uniform float uHero;     // where the hero ends, as a fraction of the viewport from the top
+uniform vec4  uQuiet[3]; // boxes (x0, y0, x1, y1; viewport fractions from the top-left) holding small text on the bare background
+uniform float uQuietLim[3]; // the ceiling each of those boxes needs for its own text colour
 uniform float uIntro;    // 0 -> 1 entrance
 uniform float uLight;    // 0 dark flavour, 1 light flavour
 uniform vec2  uLimit;    // luminance ceiling (dark) / darkness ceiling (light): x hero, y calm
@@ -152,6 +154,19 @@ void main() {
   // below its edge — wherever that is on screen right now — gets the strict one.
   float strict = smoothstep(uHero - 0.24, uHero, 1.0 - uv.y);
   float lim = mix(uLimit.x, uLimit.y, strict);
+  // Small text sitting on the bare background inside the hero gets a soft-edged calm pool
+  // behind it, only as calm as its own colour needs — the drama stays everywhere else.
+  vec2 tp = vec2(uv.x, 1.0 - uv.y);
+  float pool = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec4 r = uQuiet[i];
+    vec2 dd = abs(tp - 0.5 * (r.xy + r.zw)) - 0.5 * (r.zw - r.xy);
+    dd.x *= aspect;
+    float k = step(r.x, r.z - 1e-4) * (1.0 - smoothstep(0.0, 0.17, length(max(dd, 0.0))));
+    lim = mix(lim, min(lim, uQuietLim[i]), k);
+    pool = max(pool, k);
+  }
+  strict = max(strict, pool);   // the hairline rim light also steps aside there
 
   // ---- ground -------------------------------------------------------------
   float g0 = noise(pf * 0.55 + vec2(t * 0.012, -t * 0.009));
@@ -317,7 +332,8 @@ void main() {
         const dbg = gl.getExtension('WEBGL_debug_renderer_info');
         if (dbg) renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || renderer);
       }
-      software = /swiftshader|llvmpipe|softpipe|software/i.test(renderer);
+      // only names that are unmistakably CPU rasterisers; anything unknown or hidden counts as a real GPU
+      software = /swiftshader|llvmpipe|softpipe|swrast|software rasterizer|software renderer|basic render driver/i.test(renderer);
     } catch (_) { software = false; }
     const sheets = smallQuery.matches ? 3 : 4;
     const vs = compile(gl.VERTEX_SHADER, VERT);
@@ -335,7 +351,7 @@ void main() {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     U = {};
-    for (const n of ['uRes', 'uPx', 'uTime', 'uPointer', 'uScroll', 'uCalm', 'uHero', 'uIntro', 'uLight', 'uLimit', 'uGrain', 'uBase', 'uDeep', 'uInk', 'uPal']) {
+    for (const n of ['uRes', 'uPx', 'uTime', 'uPointer', 'uScroll', 'uCalm', 'uHero', 'uQuiet', 'uQuietLim', 'uIntro', 'uLight', 'uLimit', 'uGrain', 'uBase', 'uDeep', 'uInk', 'uPal']) {
       U[n] = gl.getUniformLocation(prog, n);
     }
     gl.disable(gl.DEPTH_TEST);
@@ -350,13 +366,54 @@ void main() {
   let intro = 0, introStart = 0;
   let calm = 0, scrollV = 0, edgeV = 0, heroEnd = 0;
   const heroEl = document.getElementById('hero') || document.querySelector('.hero');
+  // Small text that sits directly on the background inside the hero. Each gets a calm pool
+  // behind it (strict contrast ceiling). Add data-living-bg-quiet to opt another element in.
+  const QUIET_SELECTOR = '[data-living-bg-quiet], .hero-eyebrow, .hero-lede, .scroll-cue';
+  const QUIET_PAD = 14;
+  let quiet = [], remeasureTimer = 0;
+  const quietUv = new Float32Array(12), quietLim = new Float32Array(3);
+
+  // luminance of the hardest-to-read text colour inside el (its own or a descendant's)
+  function textLuma(el, light) {
+    let worst = null;
+    const nodes = [el, ...el.querySelectorAll('*')];
+    for (let i = 0; i < nodes.length && i < 24; i++) {
+      const mm = getComputedStyle(nodes[i]).color.match(/[\d.]+/g);
+      if (!mm || mm.length < 3 || (mm.length > 3 && +mm[3] === 0)) continue;
+      const l = luma([toLinear(+mm[0]), toLinear(+mm[1]), toLinear(+mm[2])]);
+      if (worst == null || (light ? l > worst : l < worst)) worst = l;
+    }
+    return worst == null ? (light ? 1 : 0) : worst;
+  }
+
+  // layout box in page px, ignoring transforms (entrance and parallax animations move these elements)
+  function pageBox(el) {
+    let x = 0, y = 0;
+    for (let n = el; n; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+    return [x - QUIET_PAD, y - QUIET_PAD, x + el.offsetWidth + QUIET_PAD, y + el.offsetHeight + QUIET_PAD];
+  }
+  function measure() {
+    // bottom edge of the hero in page px (0 if there is no hero: strict everywhere)
+    heroEnd = heroEl ? heroEl.getBoundingClientRect().bottom + (window.scrollY || 0) : 0;
+    const prev = quiet;
+    quiet = [];
+    if (!heroEl) return;
+    const light = !!(themeTo && themeTo[0] > 0.5);
+    const els = heroEl.querySelectorAll(QUIET_SELECTOR);
+    for (let i = 0; i < els.length && quiet.length < 3; i++) {
+      if (!els[i].offsetWidth || !els[i].offsetHeight) continue;
+      const q = pageBox(els[i]);
+      q[4] = textLuma(els[i], light);
+      q[5] = prev[quiet.length] ? prev[quiet.length][5] : null;   // keep easing from where it was
+      quiet.push(q);
+    }
+  }
   const pointer = { x: 0, y: 0, tx: 0, ty: 0, p: 0, tp: 0 };
   let themeFrom = null, themeTo = null, themeNow = null, themeStart = 0;
   let slowMs = 0, frameEma = 16, skip = false, grainSeed = 0;
 
   function resize() {
-    // bottom edge of the hero in page px (0 if there is no hero: strict everywhere)
-    heroEnd = heroEl ? heroEl.getBoundingClientRect().bottom + (window.scrollY || 0) : 0;
+    measure();
     const r = host.getBoundingClientRect();
     cssW = Math.max(1, r.width);
     cssH = Math.max(1, r.height);
@@ -390,7 +447,11 @@ void main() {
     }
     themeTo = next;
     if (!themeNow) themeNow = next;
-    if (!running) draw(performance.now());
+    // text colours may still be transitioning: measure now (errs on the calm side) and again once settled
+    measure();
+    clearTimeout(remeasureTimer);
+    remeasureTimer = setTimeout(() => { measure(); if (!running) draw(performance.now()); }, 500);
+    if (!running || !themeFrom) draw(performance.now()); // a snap must be on screen this very frame
   }
 
   function scrollState() {
@@ -410,7 +471,30 @@ void main() {
     gl.uniform3f(U.uPointer, (pointer.x - cssW / 2) / fieldH, -(pointer.y - cssH / 2) / fieldH, pointer.p);
     gl.uniform1f(U.uScroll, scrollV);
     gl.uniform1f(U.uCalm, calm);
-    gl.uniform1f(U.uHero, heroEnd / (window.innerHeight || cssH) - edgeV);
+    const vh = window.innerHeight || cssH;
+    const scrollPx = edgeV * vh;
+    gl.uniform1f(U.uHero, (heroEnd - scrollPx) / cssH);
+    for (let i = 0; i < 3; i++) {
+      const q = quiet[i];
+      quietUv[i * 4] = q ? q[0] / cssW : 0;
+      quietUv[i * 4 + 1] = q ? (q[1] - scrollPx) / cssH : 0;
+      quietUv[i * 4 + 2] = q ? q[2] / cssW : 0;
+      quietUv[i * 4 + 3] = q ? (q[3] - scrollPx) / cssH : 0;
+    }
+    gl.uniform4fv(U.uQuiet, quietUv);
+    // per-pool ceiling from that text's own luminance, never looser than the hero's, never tighter than the strict one
+    for (let i = 0; i < 3; i++) {
+      const q = quiet[i];
+      let target = T[2];
+      if (q) {
+        const want = T[0] > 0.5 ? 1 - (AA * (q[4] + 0.05) - 0.05) : (q[4] + 0.05) / AA - 0.05;
+        target = Math.min(T[1], Math.max(T[2], want));
+        q[5] = running && q[5] != null ? q[5] + (target - q[5]) * 0.12 : target;
+        target = q[5];
+      }
+      quietLim[i] = target;
+    }
+    gl.uniform1fv(U.uQuietLim, quietLim);
     gl.uniform1f(U.uIntro, intro);
     gl.uniform1f(U.uLight, T[0]);
     gl.uniform2f(U.uLimit, T[1], T[2]);
@@ -429,8 +513,11 @@ void main() {
     lastTick = now;
 
     // adaptive resolution: if the display can't keep up for a while, render fewer pixels
-    frameEma += (Math.min(rawMs, 250) - frameEma) * 0.05;
-    if (frameEma > 40) slowMs += rawMs; else slowMs = Math.max(0, slowMs - rawMs);
+    // (the first seconds of a page load are janky for reasons that are not ours: don't count them)
+    if (now - introStart > 4000 && rawMs < 250) {
+      frameEma += (rawMs - frameEma) * 0.05;
+      if (frameEma > 40) slowMs += rawMs; else slowMs = Math.max(0, slowMs - rawMs);
+    }
     if (slowMs > 2500 && mode !== 'live') {
       slowMs = 0;
       frameEma = 16;
@@ -524,16 +611,23 @@ void main() {
     if (heroEl && window.ResizeObserver) {
       // the terminal grows as commands run; keep the hero's edge current
       new ResizeObserver(() => {
-        heroEnd = heroEl.getBoundingClientRect().bottom + (window.scrollY || 0);
+        measure();
         if (!running) draw(performance.now());
       }).observe(heroEl);
     }
+    // web fonts change the text boxes without resizing the hero
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); if (!running) draw(performance.now()); });
+    window.addEventListener('load', () => { measure(); if (!running) draw(performance.now()); }, { once: true });
 
     if (reducedQuery.matches || (software && mode !== 'live') || mode === 'still') freeze();
     else { draw(performance.now()); start(); }
     host.classList.add('is-live');
 
-    new MutationObserver(() => setTheme(true)).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    // Cross-fade on a plain theme change; snap when the page is revealing the new theme itself
+    // (motion.js marks <html class="m-theming"> around its circular view transition) so the
+    // new-theme snapshot never shows old colours.
+    new MutationObserver(() => setTheme(!root.classList.contains('m-theming')))
+      .observe(root, { attributes: true, attributeFilter: ['data-theme'] });
     window.addEventListener('resize', () => { resize(); draw(performance.now()); }, { passive: true });
     window.addEventListener('scroll', requestStill, { passive: true });
     window.addEventListener('pointermove', onPointer, { passive: true });
