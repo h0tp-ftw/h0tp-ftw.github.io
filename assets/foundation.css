@@ -791,6 +791,7 @@ main:focus-visible {
   /* Out of the way for the first screen and while someone is typing
      (on-screen keyboards are short on room). */
   .is-top .floating-nav,
+  .is-footer .floating-nav,
   body:has(.terminal-cli-input:focus, .search-input:focus) .floating-nav {
     opacity: 0;
     pointer-events: none;
@@ -1354,9 +1355,14 @@ a.setup-chip:focus-visible::after {
     justify-content: start;
   }
 
-  /* Leave room for the bottom dock. */
+  /* Leave room for the bottom dock … */
   .footer-bottom {
-    padding-bottom: 5.5rem;
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  /* … unless foundation.js is running, in which case the dock hides at the footer. */
+  .dock-yields .footer-bottom {
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
   }
 }
 

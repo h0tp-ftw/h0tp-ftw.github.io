@@ -36,6 +36,16 @@
         });
     }
 
+    // html.is-footer: below 1024px the bottom dock bows out once the footer reaches it
+    // (the footer carries the same section links), so it never covers the sign-off.
+    const footer = document.getElementById('footer');
+    if (footer && 'IntersectionObserver' in window) {
+        root.classList.add('dock-yields');
+        new IntersectionObserver(function (entries) {
+            root.classList.toggle('is-footer', entries[0].isIntersecting);
+        }, { rootMargin: '0px 0px -88px 0px' }).observe(footer);
+    }
+
     // html.is-top / html.is-scrolled: the scroll cue fades once the page has moved,
     // the theme switcher folds down to one icon, and on small screens the dock
     // waits until the first screen has been left.
