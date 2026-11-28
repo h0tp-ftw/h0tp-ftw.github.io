@@ -949,6 +949,10 @@ a.sc-person:focus-visible {
 }
 
 /* drawer: animate the real height */
+.all-stars-inline {
+  scroll-margin-top: 3.75rem;   /* lands clear of the top-right chrome */
+}
+
 .all-stars-inline.sc-collapse {
   display: grid;
   grid-template-rows: 1fr;

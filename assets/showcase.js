@@ -1097,12 +1097,17 @@
         var row = chip.closest('.sc-marquee');
         if (!row || !row.classList.contains('is-running')) return;
         var track = row.querySelector('.sc-marquee-track');
-        track.style.removeProperty('--shift');
+        // Work in un-nudged coordinates: the track may still be easing back from the
+        // previous card's nudge, so subtract whatever translate it has right now.
+        var tx = 0;
+        try { tx = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 || 0; } catch (err) { tx = 0; }
         var c = chip.getBoundingClientRect(), w = row.getBoundingClientRect();
-        var pad = 72, shift = 0;
-        if (c.left < w.left + pad) shift = w.left + pad - c.left;
-        else if (c.right > w.right - pad) shift = w.right - pad - c.right;
+        var left = c.left - tx, right = c.right - tx;
+        var pad = Math.min(48, Math.max(0, (w.width - c.width) / 2)), shift = 0;
+        if (left < w.left + pad) shift = w.left + pad - left;
+        else if (right > w.right - pad) shift = w.right - pad - right;
         if (shift) track.style.setProperty('--shift', shift.toFixed(1) + 'px');
+        else track.style.removeProperty('--shift');
     }
 
     function showPop(chip) {
@@ -1166,4 +1171,29 @@
 
     try { installSkeletons(); } catch (err) { console.warn('[showcase] skeletons skipped:', err); }
     try { watchStates(); } catch (err) { console.warn('[showcase] state panels left as-is:', err); }
+
+    // "show all stars": the drawer opens below the dealt hand, often off-screen —
+    // bring its search box up under the top chrome, and hand keyboard users the field.
+    (function () {
+        var toggle = doc.getElementById('show-all-stars-btn');
+        var drawer = doc.getElementById('all-stars-inline');
+        if (!toggle || !drawer) return;
+        toggle.addEventListener('click', function (e) {
+            var byKeyboard = e.detail === 0;
+            setTimeout(function () {
+                if (toggle.getAttribute('aria-expanded') !== 'true') return;
+                var top = drawer.getBoundingClientRect().top;
+                var vh = window.innerHeight || doc.documentElement.clientHeight;
+                if (top < 0 || top > vh * 0.4) {
+                    if (!mqReduce.matches && window.h0tpMotion && typeof window.h0tpMotion.scrollTo === 'function') {
+                        window.h0tpMotion.scrollTo(drawer);
+                    } else {
+                        drawer.scrollIntoView({ behavior: mqReduce.matches ? 'auto' : 'smooth', block: 'start' });
+                    }
+                }
+                var field = doc.getElementById('search-stars');
+                if (byKeyboard && field) { try { field.focus({ preventScroll: true }); } catch (err) { field.focus(); } }
+            }, 30);
+        });
+    })();
 })();
