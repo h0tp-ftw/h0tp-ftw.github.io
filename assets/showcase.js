@@ -935,7 +935,7 @@
         chip.href = safeUrl(user.html_url);
         chip.target = '_blank';
         chip.rel = 'noopener';
-        chip.dataset.login = user.login;
+        chip.dataset.login = String(user.login || '');
         chip.innerHTML =
             '<span class="sc-person-avatar" data-initial="' + esc(String(user.login || '?').charAt(0).toUpperCase()) + '">' +
                 '<img src="' + esc(safeUrl(user.avatar_url)) + '" alt="" width="40" height="40" loading="lazy" decoding="async" /></span>' +
@@ -944,7 +944,7 @@
             '<span class="sc-person-go" aria-hidden="true">' + ICON.arrow + '</span>' +
             '<span class="sc-person-bio"></span>';
         chip.querySelector('.sc-person-bio').textContent = bio;
-        chip.__user = { login: user.login, name: name, bio: bio, avatar: safeUrl(user.avatar_url) };
+        chip.__user = { login: String(user.login || ''), name: name, bio: bio, avatar: safeUrl(user.avatar_url) };
         if (duplicate) { chip.setAttribute('aria-hidden', 'true'); chip.tabIndex = -1; chip.classList.add('is-clone'); }
         else chip.setAttribute('aria-label', name + ' (@' + user.login + ')' + (bio ? ' — ' + bio : '') + '. Open GitHub profile');
         return chip;

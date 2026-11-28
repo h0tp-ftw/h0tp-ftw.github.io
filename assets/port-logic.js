@@ -523,7 +523,7 @@ async function loadFeaturedProjects() {
 
                 // CREATE FULLY CLICKABLE CARD
                 const card = document.createElement('a');
-                card.href = repo.html_url;
+                card.href = safeHttpUrl(repo.html_url) || '#';
                 card.target = '_blank';
                 card.rel = 'noopener';
                 card.className = 'project-card clickable-card';
@@ -664,7 +664,7 @@ function display5RandomCards(projects) {
 
     projects.forEach((repo, index) => {
         const card = document.createElement('a');
-        card.href = repo.html_url;
+        card.href = safeHttpUrl(repo.html_url) || '#';
         card.target = '_blank';
         card.rel = 'noopener';
         card.className = 'project-card clickable-card';
@@ -674,7 +674,7 @@ function display5RandomCards(projects) {
         const stars = formatNumber(repo.stargazers_count);
         const language = repo.language || 'Unknown';
         const ownerLogin = repo.owner ? repo.owner.login : repo.full_name.split('/')[0];
-        const ownerAvatar = `https://github.com/${ownerLogin}.png?size=64`;
+        const ownerAvatar = `https://github.com/${encodeURIComponent(ownerLogin)}.png?size=64`;
         const iconClass = getLanguageIcon(language);
 
         card.innerHTML = `
@@ -799,7 +799,7 @@ function displayMoreStars(filtered = activeStars) {
 
     toDisplay.forEach((repo) => {
         const card = document.createElement('a');
-        card.href = repo.html_url;
+        card.href = safeHttpUrl(repo.html_url) || '#';
         card.target = '_blank';
         card.rel = 'noopener';
         card.className = 'project-card clickable-card';
@@ -808,7 +808,7 @@ function displayMoreStars(filtered = activeStars) {
         const stars = formatNumber(repo.stargazers_count);
         const language = repo.language || 'Unknown';
         const ownerLogin = repo.owner ? repo.owner.login : repo.full_name.split('/')[0];
-        const ownerAvatar = `https://github.com/${ownerLogin}.png?size=64`;
+        const ownerAvatar = `https://github.com/${encodeURIComponent(ownerLogin)}.png?size=64`;
         const iconClass = getLanguageIcon(language);
 
         card.innerHTML = `
@@ -896,14 +896,14 @@ async function loadCoolPeople() {
         if (!useShowcase) peopleToShow.forEach((user, index) => {
             const card = document.createElement('a');
             card.className = 'person-card';
-            card.href = user.html_url;
+            card.href = safeHttpUrl(user.html_url) || '#';
             card.target = '_blank';
             card.rel = 'noopener';
             card.dataset.stagger = (index % 5) * 80;
 
             card.innerHTML = `
                 <div class="person-avatar">
-                    <img src="${escapeHtml(user.avatar_url)}" alt="${escapeHtml(`${user.login} avatar`)}" loading="lazy" />
+                    <img src="${escapeHtml(safeHttpUrl(user.avatar_url))}" alt="${escapeHtml(`${user.login} avatar`)}" loading="lazy" />
                 </div>
                 <div class="person-name">${escapeHtml(user.login)}</div>
                 <div class="person-bio"></div>
