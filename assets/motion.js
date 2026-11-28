@@ -400,7 +400,16 @@
   function anim(el, frames, duration, delay, extra) {
     var opts = { duration: duration, delay: delay, easing: EASE, fill: 'backwards' };
     if (extra) for (var k in extra) opts[k] = extra[k];
-    return el.animate(frames, opts);
+    var a = el.animate(frames, opts);
+    // Pin the start to the frame that revealed it. By default an animation
+    // waits for the next frame to begin, so on a machine that is dropping
+    // frames every reveal would play late and in slow motion; pinned, it
+    // catches up and lands on time instead.
+    try {
+      var now = document.timeline && document.timeline.currentTime;
+      if (typeof now === 'number') a.startTime = now;
+    } catch (_) { /* keep the default start */ }
+    return a;
   }
 
   // Section titles: each word rises from behind its own clip edge (a mask-up
@@ -926,7 +935,9 @@
 
   function scrollToElement(el) {
     var top = el.getBoundingClientRect().top + window.scrollY;
-    var margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+    // land where a native anchor jump would: honour scroll-margin / scroll-padding
+    var margin = (parseFloat(getComputedStyle(el).scrollMarginTop) || 0) +
+      (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0);
     scrollToY(top - margin);
   }
 
