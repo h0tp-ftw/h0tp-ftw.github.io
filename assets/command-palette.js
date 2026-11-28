@@ -218,7 +218,21 @@
         el.scrollIntoView({ behavior: smooth(), block: 'start' });
     }
 
-    function openUrl(url, sameTab) {
+    // Only ever navigate to https: URLs or to pages of this site. Repo and profile
+    // links come from JSON data (snapshot or live API), so a javascript:, data: or
+    // plain-http value must not reach window.open / location.
+    function safeUrl(url) {
+        if (typeof url !== 'string' || !url) return null;
+        try {
+            const parsed = new URL(url, window.location.href);
+            if (parsed.protocol === 'https:' || parsed.origin === window.location.origin) return parsed.href;
+        } catch (_) { /* unparseable */ }
+        return null;
+    }
+
+    function openUrl(rawUrl, sameTab) {
+        const url = safeUrl(rawUrl);
+        if (!url) return;
         if (sameTab) { window.location.href = url; return; }
         const w = window.open(url, '_blank', 'noopener,noreferrer');
         if (w) { try { w.opener = null; } catch (_) { /* cross-origin */ } }
