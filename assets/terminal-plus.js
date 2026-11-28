@@ -69,6 +69,13 @@
     live.className = 'tp-sr';
     live.setAttribute('aria-live', 'polite');
     win.appendChild(live);
+    // How to get around (and out) with a keyboard, for people who cannot see the help footer.
+    const keysHint = document.createElement('div');
+    keysHint.className = 'tp-sr';
+    keysHint.id = 'tp-keys-hint';
+    keysHint.textContent = 'Type help and press Enter to list commands. Tab completes a command or path when there is one to complete, otherwise it moves on. Escape closes suggestions, clears the line, then leaves the prompt.';
+    win.appendChild(keysHint);
+    input.setAttribute('aria-describedby', keysHint.id);
 
     const scrollToBottom = () => {
         const go = () => { body.scrollTop = alt ? 0 : body.scrollHeight; };
@@ -683,7 +690,7 @@
         const rows = GROUPS.map(([label, names]) => '<div class="tp-help-label">' + label + '</div><div class="tp-help-cmds">' +
             names.filter(available).sort((a, b) => (lead[a] || 0) - (lead[b] || 0)).map((n) => '<button type="button" class="tp-run tp-help-cmd" data-run="' + esc(/^(cat|grep|open|man|cd)$/.test(n) ? (MAN[n].examples || [n])[0] : n) + '" title="' + esc(MAN[n].summary) + '">' + esc(n) + '</button>').join('') + '</div>').join('');
         print('<div class="tp-help">' + rows + '</div><div class="tp-help-foot">' +
-            '<span><kbd>tab</kbd> completes</span><span><kbd>↑</kbd><kbd>↓</kbd> history</span><span><kbd>ctrl</kbd><kbd>l</kbd> clears</span><span>' + runBtn('man snake', 'man <cmd>') + ' explains</span></div>');
+            '<span><kbd>tab</kbd> completes</span><span><kbd>↑</kbd><kbd>↓</kbd> history</span><span><kbd>ctrl</kbd><kbd>l</kbd> clears</span><span><kbd>esc</kbd> clears the line, then lets go</span><span>' + runBtn('man snake', 'man <cmd>') + ' explains</span></div>');
     });
 
     def('uptime', 'shell', 'how long you have been here', 'uptime', () => {
@@ -1410,7 +1417,7 @@
         let prefix = items[0].text;
         items.forEach((item) => { while (prefix && item.text.toLowerCase().indexOf(prefix.toLowerCase()) !== 0) prefix = prefix.slice(0, -1); });
         if (prefix.length > word.length) input.value = base + prefix;
-        completion = { base, items, index: -1 };
+        completion = { base, items, index: -1, typed: input.value };
         renderCompletions();
     }
 
@@ -1422,14 +1429,30 @@
         finishBoot();
         const key = e.key;
         if (key === 'Tab') {
+            // Tab is only ours while there is really something to complete. Otherwise it does what Tab
+            // does everywhere else, so the terminal is never a keyboard trap:
+            //   · a completion row is open            -> Tab / Shift+Tab walk through it
+            //   · Shift+Tab with no row open          -> leaves (backwards)
+            //   · the word at the caret can be extended -> Tab completes it
+            //   · empty prompt, finished word, no match -> leaves
             if (e.ctrlKey || e.metaKey || e.altKey) return true;
-            if (!input.value.trim() && !completion) return true;       // empty prompt: let Tab leave the terminal
+            if (completion) { e.preventDefault(); complete(e.shiftKey); return true; }
+            if (e.shiftKey || !input.value.trim() || (input.selectionStart != null && input.selectionStart < input.value.length)) return true;
+            const pending = candidatesFor(input.value);
+            const extendable = pending.word && pending.items.length > 0 && !(pending.items.length === 1 && pending.items[0].text === pending.word);
+            if (!extendable) return true;
             e.preventDefault();
-            complete(e.shiftKey);
+            complete(false);
             return true;
         }
         if (key === 'Shift' || key === 'Control' || key === 'Alt' || key === 'Meta') return true;
-        if (completion && key === 'Escape') { e.preventDefault(); hideCompletions(); return true; }
+        if (key === 'Escape') {
+            // Esc steps back out: close the completion row (restoring what was typed), then clear the line, then let go of the prompt.
+            if (completion) { e.preventDefault(); if (completion.index >= 0) input.value = completion.typed; hideCompletions(); return true; }
+            if (input.value) { e.preventDefault(); input.value = ''; draft = ''; HT.state.historyIndex = HT.state.history.length; return true; }
+            input.blur();
+            return true;
+        }
         // "dir/" was just completed and the hand types "/" anyway: one slash is enough
         if (key === '/' && completion && completion.index >= 0 && /\/$/.test(input.value) && input.selectionStart === input.value.length) e.preventDefault();
         hideCompletions();
