@@ -91,8 +91,11 @@
     }
 
     // Optional one-liner for repos with no description (site-config.js).
-    function placeholderText() {
-        var text = typeof PROJECT_NO_DESCRIPTION !== 'undefined' ? PROJECT_NO_DESCRIPTION : '';
+    // His own repos get his one-liner; other people's starred repos get a neutral one.
+    function placeholderText(starred) {
+        var text = starred
+            ? (typeof STARRED_NO_DESCRIPTION !== 'undefined' ? STARRED_NO_DESCRIPTION : '# no description')
+            : (typeof PROJECT_NO_DESCRIPTION !== 'undefined' ? PROJECT_NO_DESCRIPTION : '');
         return cleanText(text);
     }
 
@@ -731,7 +734,7 @@
                 '<h3 class="sc-star-name">' + esc(name) + '</h3></span>' +
                 '<span class="sc-go" aria-hidden="true">' + ICON.arrow + '</span></span>' +
             (text ? '<p class="sc-star-text">' + esc(text) + '</p>'
-                : (placeholderText() ? '<p class="sc-star-text sc-placeholder">' + esc(placeholderText()) + '</p>' : '')) +
+                : (placeholderText(true) ? '<p class="sc-star-text sc-placeholder">' + esc(placeholderText(true)) + '</p>' : '')) +
             '<span class="sc-meta">' + langDot(repo.language) +
                 '<span class="sc-stat" title="' + (Number(repo.stargazers_count) || 0).toLocaleString('en-US') + ' stars">' + ICON.star + '<span>' + compact(repo.stargazers_count) + '</span><span class="sr-only"> stars</span></span></span>' +
             '<span class="sr-only"> — open on GitHub</span>';

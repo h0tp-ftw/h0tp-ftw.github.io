@@ -51,9 +51,12 @@ const PROJECT_NOTES = {
     },
 };
 
-// The faint one-liner shown on a card whose repo has no description at all
-// (yours or a starred one). Edit it, or set it to '' to show nothing.
+// The faint one-liner shown on one of YOUR project tiles when the repo has no
+// description at all. Edit it, or set it to '' to show nothing.
 const PROJECT_NO_DESCRIPTION = '# no description. it works, probably.';
+
+// Same slot on other people's starred repos — kept neutral on purpose.
+const STARRED_NO_DESCRIPTION = '# no description';
 
 // Map GitHub languages to Devicon classes
 const LANGUAGE_ICONS = {
