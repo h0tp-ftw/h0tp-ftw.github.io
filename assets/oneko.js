@@ -151,7 +151,8 @@
     nekoEl.style.imageRendering = "pixelated";
     nekoEl.style.left = `${nekoPosX - 16}px`;
     nekoEl.style.top = `${nekoPosY - 16}px`;
-    nekoEl.style.zIndex = 2147483647;
+    // above the page and its floating chrome, below modal overlays (the command palette is 10000)
+    nekoEl.style.zIndex = 9990;
     if (!enabled) nekoEl.style.display = "none";
 
     nekoEl.style.backgroundImage = `url(${nekoFile})`;
