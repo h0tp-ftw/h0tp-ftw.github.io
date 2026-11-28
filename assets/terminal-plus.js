@@ -90,6 +90,7 @@
         el.className = 'terminal-cmd-result tp-out' + (extraClass ? ' ' + extraClass : '');
         el.innerHTML = html;
         out.appendChild(el);
+        while (out.childElementCount > 400) out.firstElementChild.remove();     // a long session should not grow without bound
         live.textContent = el.textContent.replace(/\s+/g, ' ').trim().slice(0, 400);
         return el;
     }
@@ -126,7 +127,7 @@
         const desc = r.description ? esc(r.description.trim()) : c('dim', 'No description. The code is the documentation. (It is not.)');
         const facts = [
             c('yellow', '★ ' + (r.stargazers_count || 0)),
-            c('dim', '⑂ ' + (r.forks_count || 0)),
+            c('dim', (r.forks_count || 0) + ' fork' + (r.forks_count === 1 ? '' : 's')),
             r.language ? c('blue', esc(r.language)) : '',
             r.fork ? c('dim', 'fork') : ''
         ].filter(Boolean).join(c('dim', '  ·  '));
@@ -276,7 +277,7 @@
         if (hit.node.type === 'file') return print('<div>' + esc(target) + '</div>');
         const names = listNames(hit.node, flags.has('a'));
         if (!names.length) return print(c('dim', !data.loaded && /\/(projects|stars|people)$/.test(hit.abs) ? '(still fetching from GitHub — try again in a second)' : '(empty)'));
-        const rel = (name) => quotePath((hit.abs === cwd ? '' : displayPath(hit.abs) + '/') + name);
+        const rel = (name) => quotePath((hit.abs === cwd ? '' : displayPath(hit.abs).replace(/\/$/, '') + '/') + name);
         const item = (name) => {
             const node = hit.node.children[name];
             return node.type === 'dir' ? runBtn('cd ' + rel(name) + ' && ls', name + '/', 'tp-dir') : runBtn('cat ' + rel(name), name, name[0] === '.' ? 'tp-file tp-dim' : 'tp-file');
@@ -409,11 +410,14 @@
         if (shortcuts[target.toLowerCase()]) url = shortcuts[target.toLowerCase()];
         if (!url) {
             const tries = [target, '~/projects/' + target, '~/stars/' + target, '~/stars/' + target + '.md', '~/people/' + target, '~/people/' + target + '.txt'];
+            const tabs = { projects: '?tab=repositories', stars: '?tab=stars', people: '?tab=following' };
             for (const t of tries) {
                 const hit = resolve(t);
                 if (!hit) continue;
                 if (hit.node.url) { url = hit.node.url; label = displayPath(hit.abs); break; }
                 if (hit.abs === HOME) { url = GITHUB; label = '~'; break; }
+                const top = hit.abs.indexOf(HOME + '/') === 0 ? hit.abs.slice(HOME.length + 1) : '';
+                if (tabs[top]) { url = GITHUB + tabs[top]; label = displayPath(hit.abs); break; }
                 if (hit.node.type === 'file') {
                     const parent = resolve(hit.abs + '/..');
                     if (parent && parent.node.url) { url = parent.node.url; label = displayPath(parent.abs); break; }
@@ -440,7 +444,7 @@
         const flagship = data.repos[0];
         const rows = [
             ['os', esc(setup.os || 'Windows 11 / Ubuntu (WSL2)')],
-            ['host', 'h0tp-ftw.github.io ' + c('dim', '(static, zero-build)')],
+            ['host', 'h0tp-ftw.github.io ' + c('dim', '(zero-build)')],
             ['uptime', '<span class="tp-uptime">' + fmtDuration(Date.now() - HT.state.siteStartTime) + '</span>'],
             ['shell', 'h0tp-sh ' + c('dim', '(vanilla js)')],
             ['theme', 'Catppuccin <span class="tp-theme-name">' + esc(theme.name) + '</span>'],
@@ -464,6 +468,18 @@
         }, 1000);
     });
     def('fetch', null, null, null, (args) => commands.neofetch(args));
+    MAN.neofetch.details = 'Live facts about this page and its owner. The original Nyan Cat edition lives on as ' + runBtn('nyan') + '.';
+    // The site's first neofetch (with the animated Nyan Cat) is still in port-logic.js — keep it reachable.
+    let passThrough = false;
+    def('nyan', null, null, null, () => {
+        const own = out.lastElementChild;       // our echo; the built-in prints its own
+        if (!silentEcho && own && own.classList.contains('terminal-history-entry')) own.remove();
+        passThrough = true;
+        try { window.executeTerminalCommand('neofetch'); } finally { passThrough = false; }
+        const entry = out.querySelectorAll('.terminal-history-entry');
+        const lastEntry = entry[entry.length - 1];
+        if (lastEntry) { const cmdText = lastEntry.querySelector('.terminal-cmd-text'); if (cmdText) cmdText.textContent = 'nyan'; }
+    });
 
     // Built-ins keep their behaviour; they only need a manual entry and a place in help.
     [['whoami', 'who is this guy'], ['skills', 'what he is good at'], ['projects', 'top repositories, with links'], ['setup', 'daily drivers'],
@@ -1086,7 +1102,7 @@
         raf = requestAnimationFrame(frame);
         const later = (ms, fn) => timers.push(setTimeout(fn, ms));
         const type = (text, at) => {
-            later(at, () => { msg.innerHTML = '<span></span><i class="tp-caret"></i>'; msg.classList.add('tp-show'); dim = 0.22; });
+            later(at, () => { msg.innerHTML = '<span></span><i class="tp-caret"></i>'; msg.classList.add('tp-show'); dim = 0.15; });
             text.split('').forEach((ch, i) => later(at + 80 + i * 55, () => { const span = msg.firstChild; if (span) span.textContent += ch; }));
             return at + 80 + text.length * 55;
         };
@@ -1159,6 +1175,7 @@
 
     // Returns true when handled here; false hands over to the built-in switch.
     function exec(raw) {
+        if (passThrough) return false;
         if (alt) alt.close();
         if (busy) return true;
         const tokens = tokenize(String(raw).trim());
@@ -1368,6 +1385,13 @@
         return true;
     };
     HT.exec = exec;
+    // For other scripts: run a line as if it was typed, or add a command of their own.
+    HT.run = (line) => submit(line);
+    HT.register = (name, handler, summary) => {
+        name = String(name || '').toLowerCase();
+        if (!name || typeof handler !== 'function') return;
+        def(name, summary ? 'shell' : null, summary || null, name, (args, raw) => handler(args, { raw, print, escape: esc }));
+    };
     input.addEventListener('blur', hideCompletions);
 
     // Clickable words in the output run as if typed.

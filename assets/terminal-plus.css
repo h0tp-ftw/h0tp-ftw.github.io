@@ -6,7 +6,7 @@
 
 .terminal-window {
   --tp-body-h: 23.5rem;
-  --tp-dim: var(--ctp-overlay2);
+  --tp-dim: color-mix(in srgb, var(--ctp-overlay2) 60%, var(--ctp-subtext0));
   --tp-hair: color-mix(in srgb, var(--ctp-text) 12%, transparent);
   --tp-tint: color-mix(in srgb, var(--ctp-text) 5%, transparent);
   --tp-red: var(--ctp-red);
@@ -58,6 +58,9 @@
   background-clip: padding-box;
 }
 
+/* the title now carries the working directory: keep it to one line */
+.terminal-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
 /* prompt and input sit on one baseline, with no stray gaps between the prompt parts */
 .terminal-interactive-line { gap: 0; flex-wrap: wrap; }
 .terminal-input-wrapper { flex: 1 1 9ch; min-width: 9ch; }
@@ -93,6 +96,13 @@
   overflow-wrap: anywhere;
 }
 .tp-out.tp-tight { margin-block: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .tp-out { animation: tp-out-in 200ms ease-out both; }
+}
+@keyframes tp-out-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
 
 .tp-dim { color: var(--tp-dim); }
 .tp-red { color: var(--tp-red); }
@@ -176,7 +186,6 @@
   .tp-help-cmd::after { content: ""; position: absolute; inset: -9px -3px; }
 }
 
-kbd,
 .tp-out kbd,
 .tp-screen kbd {
   display: inline-block;
@@ -251,7 +260,7 @@ kbd,
 .tp-long,
 .tp-tree,
 .tp-history { white-space: pre; overflow-x: auto; scrollbar-width: none; }
-.tp-tree { line-height: 1.42; }
+.tp-tree { line-height: 1.25; }
 .tp-grep-row { padding-left: 1.2em; text-indent: -1.2em; }
 .tp-run.tp-grep-path { color: var(--ctp-mauve); }
 .tp-mark {
@@ -455,7 +464,7 @@ kbd,
   font-size: 0.84rem;
   color: var(--ctp-subtext1);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--ctp-mantle) 78%, transparent);
+  background: color-mix(in srgb, var(--ctp-mantle) 88%, transparent);
   opacity: 0;
   pointer-events: none;
   transition: opacity 200ms ease;
@@ -513,10 +522,27 @@ kbd,
 .tp-matrix-msg.tp-show { opacity: 1; }
 .tp-matrix-msg .tp-caret { background: var(--tp-green); }
 
-/* ---- small screens ---- */
+/* ---- narrow terminals ----
+   Keyed to the terminal's own width (it is ~700px on a wide page, ~570px in a
+   two-column hero, ~330px on a phone), not to the viewport. */
+
+.terminal-body { container: tp-term / inline-size; }
 
 @media (max-width: 600px) {
   .terminal-window { --tp-body-h: 25rem; }
+}
+
+@container tp-term (max-width: 620px) {
+  .tp-fetch { gap: 0.4rem 1.4rem; }
+  .tp-fetch-info { gap: 0 0.9rem; }
+  .tp-clawd { width: 7.4rem; }
+  .tp-help,
+  .tp-man,
+  .tp-kvs { gap: 0.3rem 1rem; }
+  .tp-help-cmds { gap: 0.1rem 0.9rem; }
+}
+
+@container tp-term (max-width: 460px) {
   .tp-fetch { grid-template-columns: 1fr; gap: 0.9rem; }
   .tp-clawd { width: 7rem; }
   .tp-clawd-sm { width: 4.4rem; }

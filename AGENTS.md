@@ -51,3 +51,14 @@ Deploy is git-push to `main` — GitHub Pages serves it automatically.
 
 - **Devicons** — language icons on project cards
 - **Google Fonts** — Inter, Outfit, Fira Code
+
+### terminal-arcade
+
+- **Files:** `assets/terminal-plus.js` + `assets/terminal-plus.css` (loaded after `styles.css` / after `port-logic.js`). The only edits to shared files are the small `window.HeroTerminal` extension hook at the top of the terminal section in `port-logic.js` (`exec`, `onKeydown`, `cwd`) and `window.TERMINAL_FILES = TERMINAL_FILES` in `site-config.js` (the built-in `cat` could never see the files before).
+- **How it works:** `terminal-plus.js` registers `HeroTerminal.exec` / `onKeydown` and takes over input: its own commands run first, everything in its `BUILTINS` list falls through to the original `switch` in `port-logic.js`, anything else gets a "did you mean". The virtual filesystem (`~/projects/<repo>/README.md`, `~/stars`, `~/people`, plus `TERMINAL_FILES`) is built from `assets/data/*.json` with the same fork/hide rules as the Projects section.
+- **Adding a command:** `def(name, group, summary, synopsis, fn, { examples, details })` inside `terminal-plus.js` (group = `explore | about | play | shell`, or `null` to keep it out of `help`). From another script: `HeroTerminal.register(name, (args, { print, escape }) => …, 'summary')` and `HeroTerminal.run('neofetch')`. Always pass user/remote text through `esc()` / `escape()` before printing — `print()` takes HTML.
+- **Editing content:** jokes live in `FORTUNES`; extra files (`todo.md`, `.bashrc`) in `EXTRA_FILES`; real files stay in `TERMINAL_FILES` (`site-config.js`), which wins on a name clash. The first-visit hint chips are in `addMotd()`.
+- **Layout:** the terminal body is a fixed-height viewport (`--tp-body-h` on `.terminal-window`) that scrolls inside instead of growing. Narrow layouts are container queries on `.terminal-body` (`tp-term`), so they follow the terminal's width, not the viewport's. `snake` and `matrix` render in an "alternate screen" (`.tp-screen`) laid over the body and restore it on exit.
+- **Storage:** `localStorage` keys `terminal-history` (last 60 lines) and `tp-snake-best`.
+- **Motion/a11y:** with `prefers-reduced-motion` the typed boot is skipped, `matrix` prints its lines instead of raining, `rm -rf /` fades instead of melting and snake moves cell-by-cell. Tab only completes when the prompt has text, so keyboard users can still tab past the terminal.
+- **Turning it off:** remove the `terminal-plus.css` `<link>` and the `terminal-plus.js` `<script>` from `index.html`. The hook in `port-logic.js` is inert without them and the original terminal comes back unchanged.
