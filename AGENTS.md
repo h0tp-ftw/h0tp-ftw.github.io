@@ -30,10 +30,13 @@ Deploy is git-push to `main` — GitHub Pages serves it automatically.
 - Latest models: `models.json` resolves the current Gemini Flash model version automatically
 
 **GitHub data snapshots (`assets/data/` + `.github/`)**
-- `.github/scripts/snapshot.py` (Python stdlib, no deps) fetches the public GitHub data and latest model releases, and writes the JSON files the main page consumes (repos include a `fork` flag; the Projects section hides forks unless they're listed in `SHOWCASE_FORKS`)
-- `.github/workflows/snapshot-github-data.yml` runs it daily + on manual dispatch using the Actions `GITHUB_TOKEN` (5000 req/hr), then commits any changes back to `main`
+- `.github/scripts/snapshot.py` (Python stdlib, no deps) fetches the public GitHub data and the latest model name and writes `assets/data/{repos,starred,following,models}.json` plus `meta.json` (when each file was last refreshed, and any error). Every request is retried (network errors, 5xx, rate limits); the four files are independent, so one failing never blocks the others; a non-empty file is only replaced by an empty one after 3 runs in a row; people come from one GraphQL request per 100 (REST per-person lookups are the fallback). Exit status 1 = at least one file could not be refreshed.
+- `.github/scripts/test_snapshot.py` — offline tests (a local fake GitHub server): `python3 .github/scripts/test_snapshot.py`. The workflow runs them before every snapshot.
+- `.github/workflows/snapshot-github-data.yml` runs daily, on manual dispatch, and when the script or workflow changes on `main`. It uses plain `git` (no third-party actions), commits whatever was refreshed, re-applies the data on top if someone pushed meanwhile, asks GitHub Pages to publish, and only then fails the run if something could not be refreshed. The commit message deliberately has no `[skip ci]`.
+- Health check: `assets/data/meta.json` on the live site — `generated_at` under a day old, every dataset `"ok"`.
+- Front-end (`port-logic.js`): snapshot first. The live GitHub API is only used when a snapshot file is missing or empty; its answers are remembered in `localStorage` (`gh-live:*`) for an hour and reused indefinitely if GitHub refuses, so a visitor cannot run into the 60-requests-per-hour limit by reloading. With a snapshot present the page makes no GitHub API calls at all.
 - Reseed locally: `python3 .github/scripts/snapshot.py` (works unauthenticated; set `GH_TOKEN` to raise the limit, `GH_USER` to target another account)
-- Requires repo Settings → Actions → General → Workflow permissions = "Read and write"
+- If the job cannot push: repo Settings → Actions → General → Workflow permissions = "Read and write", and no branch protection that blocks the Actions bot on `main`
 
 ## Key Conventions
 

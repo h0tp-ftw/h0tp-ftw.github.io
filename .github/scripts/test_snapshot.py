@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""Offline checks for snapshot.py. No network: a throwaway local server plays GitHub.
+
+Run:  python3 .github/scripts/test_snapshot.py
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import snapshot  # noqa: E402
+
+# Shaped like an item from GET /users/{user}/repos (GitHub REST, 2022-11-28), cut down.
+FULL = {
+    "id": 1,
+    "name": "ankimon",
+    "full_name": "h0tp-ftw/ankimon",
+    "private": False,
+    "owner": {"login": "h0tp-ftw", "id": 2, "avatar_url": "https://avatars.githubusercontent.com/u/2?v=4"},
+    "html_url": "https://github.com/h0tp-ftw/ankimon",
+    "description": "An Anki add-on",
+    "fork": True,
+    "created_at": "2024-01-02T03:04:05Z",
+    "updated_at": "2025-06-01T00:00:00Z",
+    "pushed_at": "2025-06-02T10:20:30Z",
+    "homepage": "https://example.org",
+    "stargazers_count": 83,
+    "watchers_count": 83,
+    "language": "Python",
+    "forks_count": 29,
+    "archived": False,
+    "topics": ["anki", "anki-addon", "python"],
+    "default_branch": "main",
+}
+
+EXPECTED_KEYS = {
+    "name", "full_name", "description", "html_url", "language", "stargazers_count",
+    "forks_count", "fork", "owner", "topics", "homepage", "pushed_at", "created_at",
+}
+
+
+class TrimRepoTest(unittest.TestCase):
+    def test_full_payload(self):
+        out = snapshot.trim_repo(FULL)
+        self.assertEqual(set(out), EXPECTED_KEYS)
+        self.assertEqual(out["name"], "ankimon")
+        self.assertEqual(out["owner"], {"login": "h0tp-ftw"})
+        self.assertIs(out["fork"], True)
+        self.assertEqual(out["stargazers_count"], 83)
+        self.assertEqual(out["forks_count"], 29)
+        self.assertEqual(out["topics"], ["anki", "anki-addon", "python"])
+        self.assertEqual(out["homepage"], "https://example.org")
+        self.assertEqual(out["pushed_at"], "2025-06-02T10:20:30Z")
+        self.assertEqual(out["created_at"], "2024-01-02T03:04:05Z")
+
+    def test_sparse_payload(self):
+        out = snapshot.trim_repo({"name": "x", "full_name": "o/x", "owner": None})
+        self.assertEqual(set(out), EXPECTED_KEYS)
+        self.assertEqual(out["owner"], {"login": None})
+        self.assertEqual(out["stargazers_count"], 0)
+        self.assertEqual(out["forks_count"], 0)
+        self.assertIs(out["fork"], False)
+        self.assertEqual(out["topics"], [])
+        self.assertIsNone(out["homepage"])
+        self.assertIsNone(out["pushed_at"])
+        self.assertIsNone(out["created_at"])
+
+    def test_odd_values(self):
+        out = snapshot.trim_repo({**FULL, "homepage": "", "topics": None})
+        self.assertIsNone(out["homepage"])        # GitHub sends "" for "no homepage"
+        self.assertEqual(out["topics"], [])
+        many = snapshot.trim_repo({**FULL, "topics": ["t%d" % i for i in range(30)] + [None, 5]})
+        self.assertEqual(len(many["topics"]), 12)
+        self.assertTrue(all(isinstance(t, str) for t in many["topics"]))
+
+
+
+
+def repo(i, owner="someone"):
+    return {"name": f"r{i}", "full_name": f"{owner}/r{i}", "html_url": f"https://github.com/{owner}/r{i}",
+            "description": f"repo {i}", "language": "Python", "stargazers_count": i, "forks_count": 0,
+            "fork": False, "owner": {"login": owner}, "topics": ["t"], "pushed_at": "2026-01-01T00:00:00Z"}
+
+
+class FakeGitHub:
+    """Just enough of the GitHub API for snapshot.py, with switchable faults."""
+
+    def __init__(self):
+        self.repos = [repo(i, "me") for i in range(3)]
+        self.starred = [repo(i) for i in range(250)]          # 3 pages
+        self.following = [{"login": f"u{i}", "html_url": f"https://github.com/u{i}",
+                           "avatar_url": f"https://avatars.example/u{i}"} for i in range(130)]
+        self.details = {f"u{i}": {"name": f"User {i}", "bio": f"bio {i}" if i % 2 else None} for i in range(130)}
+        self.models = {"data": [{"id": "google/gemini-3.7-flash", "name": "Google: Gemini 3.7 Flash"},
+                                {"id": "google/gemini-3.7-flash-lite", "name": "Google: Gemini 3.7 Flash Lite"},
+                                {"id": "google/gemini-2.5-flash", "name": "Google: Gemini 2.5 Flash"}]}
+        self.faults = {}        # path prefix -> list of faults, consumed one per request
+        self.always = {}        # path prefix -> fault applied to every request
+        self.graphql_ok = True
+        self.hits = []
+
+    def fault_for(self, path):
+        for prefix, fault in self.always.items():
+            if path.startswith(prefix):
+                return fault
+        for prefix, queue in self.faults.items():
+            if path.startswith(prefix) and queue:
+                return queue.pop(0)
+        return None
+
+
+def make_handler(gh):
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def send(self, code, body, headers=None):
+            raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def faulty(self, path):
+            fault = gh.fault_for(path)
+            if fault is None:
+                return False
+            kind = fault[0]
+            if kind == "status":
+                self.send(fault[1], {"message": fault[2] if len(fault) > 2 else "boom"}, fault[3] if len(fault) > 3 else None)
+            elif kind == "garbage":
+                self.send(200, b"<html>not json</html>")
+            elif kind == "hang":
+                time.sleep(fault[1])
+                self.send(200, [])
+            elif kind == "drop":
+                self.connection.close()
+            return True
+
+        def do_GET(self):
+            u = urlparse(self.path)
+            gh.hits.append(u.path)
+            if self.faulty(u.path):
+                return
+            q = parse_qs(u.query)
+            page, per = int(q.get("page", ["1"])[0]), int(q.get("per_page", ["30"])[0])
+            lists = {"/users/me/repos": gh.repos, "/users/me/starred": gh.starred, "/users/me/following": gh.following}
+            if u.path in lists:
+                return self.send(200, lists[u.path][(page - 1) * per: page * per])
+            if u.path == "/models":
+                return self.send(200, gh.models)
+            if u.path.startswith("/users/"):
+                login = u.path.split("/")[2]
+                if login in gh.details:
+                    return self.send(200, {"login": login, **gh.details[login]})
+            self.send(404, {"message": "Not Found"})
+
+        def do_POST(self):
+            u = urlparse(self.path)
+            gh.hits.append(u.path)
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
+            if self.faulty(u.path):
+                return
+            if u.path != "/graphql":
+                return self.send(404, {"message": "Not Found"})
+            if not gh.graphql_ok:
+                return self.send(200, {"errors": [{"message": "Resource not accessible by integration"}]})
+            start = int(body["variables"].get("after") or 0)
+            chunk = gh.following[start:start + 100]
+            nodes = [{"login": p["login"], "url": p["html_url"], "avatarUrl": p["avatar_url"],
+                      "name": gh.details[p["login"]]["name"], "bio": gh.details[p["login"]]["bio"] or ""} for p in chunk]
+            more = start + 100 < len(gh.following)
+            self.send(200, {"data": {"user": {"following": {
+                "pageInfo": {"hasNextPage": more, "endCursor": str(start + 100) if more else None}, "nodes": nodes}}}})
+    return H
+
+
+class SnapshotRunTest(unittest.TestCase):
+    def setUp(self):
+        self.gh = FakeGitHub()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.gh))
+        self.server.handle_error = lambda *a: None     # a client that gave up mid-answer is expected here
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self.dir = tempfile.mkdtemp()
+        self.saved = {k: getattr(snapshot, k) for k in
+                      ("USER", "TOKEN", "API", "GRAPHQL", "MODELS_URL", "OUT_DIR", "TIMEOUT", "sleep", "WAIT_BUDGET")}
+        self.waits = []
+        snapshot.USER, snapshot.TOKEN = "me", "test-token"
+        snapshot.API, snapshot.GRAPHQL, snapshot.MODELS_URL = base, base + "/graphql", base + "/models"
+        snapshot.OUT_DIR, snapshot.TIMEOUT = self.dir, 2
+        snapshot.sleep = self.waits.append          # record instead of sleeping
+        self.real_stderr, sys.stderr = sys.stderr, open(os.devnull, "w")
+        self.real_stdout, sys.stdout = sys.stdout, open(os.devnull, "w")
+
+    def tearDown(self):
+        sys.stderr.close(); sys.stdout.close()
+        sys.stderr, sys.stdout = self.real_stderr, self.real_stdout
+        for k, v in self.saved.items():
+            setattr(snapshot, k, v)
+        self.server.shutdown(); self.server.server_close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def load(self, name):
+        with open(os.path.join(self.dir, name + ".json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_happy_path_pages_and_shapes(self):
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("repos")), 3)
+        starred = self.load("starred")
+        self.assertEqual(len(starred), 250)                      # all three pages
+        self.assertEqual(set(starred[0]), EXPECTED_KEYS)
+        people = self.load("following")
+        self.assertEqual(len(people), 130)                       # two GraphQL pages
+        self.assertEqual(set(people[0]), {"login", "html_url", "avatar_url", "name", "bio"})
+        self.assertEqual(people[1]["bio"], "bio 1")
+        self.assertIsNone(people[0]["bio"])                      # "" from GraphQL becomes null
+        self.assertEqual(self.load("models"), {"gemini_flash": "Gemini 3.7 Flash"})
+        meta = self.load("meta")
+        self.assertTrue(meta["ok"])
+        self.assertEqual({k: v["status"] for k, v in meta["datasets"].items()},
+                         {"repos": "ok", "starred": "ok", "following": "ok", "models": "ok"})
+        self.assertEqual(meta["datasets"]["starred"]["count"], 250)
+        # people came from GraphQL: no per-person REST lookups at all
+        self.assertFalse([h for h in self.gh.hits if h.startswith("/users/u")])
+
+    def test_transient_failures_are_retried(self):
+        self.gh.faults["/users/me/starred"] = [("status", 502), ("garbage",), ("drop",)]
+        self.gh.faults["/users/me/repos"] = [("status", 503)]
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("starred")), 250)
+        self.assertEqual(len(self.waits), 4)                     # backed off once per fault
+
+    def test_timeout_is_retried(self):
+        self.gh.faults["/users/me/repos"] = [("hang", 3)]
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("repos")), 3)
+
+    def test_rate_limit_waits_for_reset(self):
+        reset = str(int(time.time()) + 30)
+        self.gh.faults["/users/me/starred"] = [
+            ("status", 403, "API rate limit exceeded", {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset}),
+            ("status", 429, "slow down", {"Retry-After": "7"}),
+        ]
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("starred")), 250)
+        self.assertTrue(25 <= self.waits[0] <= 35, self.waits)
+        self.assertEqual(self.waits[1], 7)
+
+    def test_far_away_reset_gives_up_quickly_and_keeps_old_data(self):
+        self.assertEqual(snapshot.main(), 0)                     # a good first run
+        reset = str(int(time.time()) + 3000)
+        self.gh.always["/users/me/starred"] = ("status", 403, "API rate limit exceeded",
+                                               {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset})
+        self.gh.repos.append(repo(99, "me"))
+        self.assertEqual(snapshot.main(), 1)                     # reported as a problem...
+        self.assertEqual(len(self.load("starred")), 250)         # ...old stars untouched...
+        self.assertEqual(len(self.load("repos")), 4)             # ...and the other files still refreshed
+        meta = self.load("meta")
+        self.assertFalse(meta["ok"])
+        self.assertEqual(meta["datasets"]["starred"]["status"], "failed")
+        self.assertEqual(meta["datasets"]["repos"]["status"], "ok")
+        self.assertEqual(self.waits, [])                         # did not sit waiting 50 minutes
+
+    def test_plain_403_and_404_fail_without_retry(self):
+        self.gh.always["/users/me/repos"] = ("status", 403, "Forbidden")
+        self.assertEqual(snapshot.main(), 1)
+        self.assertEqual(self.gh.hits.count("/users/me/repos"), 1)
+        self.assertEqual(self.load("meta")["datasets"]["repos"]["status"], "failed")
+        self.assertEqual(len(self.load("starred")), 250)
+
+    def test_one_odd_empty_answer_does_not_wipe_good_data(self):
+        self.assertEqual(snapshot.main(), 0)
+        self.gh.starred = []
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("starred")), 250)
+        self.assertEqual(self.load("meta")["datasets"]["starred"]["status"], "kept")
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("starred")), 250)
+        self.assertEqual(snapshot.main(), 0)                     # third empty run in a row: believe it
+        self.assertEqual(self.load("starred"), [])
+        self.gh.starred = [repo(1)]
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("starred")), 1)
+        self.assertNotIn("empty_runs", self.load("meta")["datasets"]["starred"])
+
+    def test_empty_streak_resets_after_a_good_run(self):
+        self.assertEqual(snapshot.main(), 0)
+        full = self.gh.starred
+        for _ in range(2):
+            self.gh.starred = []
+            self.assertEqual(snapshot.main(), 0)
+            self.gh.starred = full
+            self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("starred")), 250)
+
+    def test_graphql_refused_falls_back_to_rest_lookups(self):
+        self.gh.graphql_ok = False
+        self.gh.faults["/users/u3"] = [("status", 404)]          # one deleted account
+        self.assertEqual(snapshot.main(), 0)
+        people = {p["login"]: p for p in self.load("following")}
+        self.assertEqual(len(people), 130)
+        self.assertEqual(people["u5"]["name"], "User 5")
+        self.assertIsNone(people["u3"]["name"])                  # lookup failed, nothing known before
+
+    def test_rest_fallback_keeps_known_bios_when_lookups_fail(self):
+        self.assertEqual(snapshot.main(), 0)                     # GraphQL run stores names/bios
+        self.gh.graphql_ok = False
+        self.gh.always["/users/u"] = ("status", 500)
+        snapshot.WAIT_BUDGET = 20                                # lookups soon stop being retried
+        self.assertEqual(snapshot.main(), 0)
+        people = {p["login"]: p for p in self.load("following")}
+        self.assertEqual(people["u7"]["bio"], "bio 7")
+
+    def test_no_token_uses_rest(self):
+        snapshot.TOKEN = None
+        self.assertEqual(snapshot.main(), 0)
+        self.assertNotIn("/graphql", self.gh.hits)
+        self.assertEqual(len(self.load("following")), 130)
+
+    def test_model_listing_down_keeps_previous_name(self):
+        self.assertEqual(snapshot.main(), 0)
+        self.gh.always["/models"] = ("status", 500)
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("models"), {"gemini_flash": "Gemini 3.7 Flash"})
+
+    def test_everything_down_leaves_files_alone(self):
+        self.assertEqual(snapshot.main(), 0)
+        before = {n: self.load(n) for n in ("repos", "starred", "following", "models")}
+        self.gh.always["/"] = ("status", 500)
+        self.assertEqual(snapshot.main(), 1)
+        self.assertEqual(before, {n: self.load(n) for n in before})
+        self.assertFalse(self.load("meta")["ok"])
+
+    def test_unchanged_data_is_not_rewritten(self):
+        self.assertEqual(snapshot.main(), 0)
+        path = os.path.join(self.dir, "starred.json")
+        os.utime(path, (1, 1))
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(os.path.getmtime(path), 1)
+        self.assertFalse([f for f in os.listdir(self.dir) if f.endswith(".tmp")])
+
+
+if __name__ == "__main__":
+    unittest.main()
