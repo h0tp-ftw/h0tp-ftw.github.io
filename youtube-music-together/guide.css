@@ -688,7 +688,7 @@ html:not(.js) .copy-btn { display: none; }
 .foot::before { content: ""; position: absolute; top: -1px; left: 50%; width: min(40rem, 80%); height: 1px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, var(--ctp-mauve), var(--ctp-blue), transparent); opacity: 0.7; }
 .foot-by { font-family: var(--font-heading); font-size: 1.35rem; font-weight: 600; letter-spacing: -0.03em; color: var(--ctp-text); }
 .foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
-.foot .heart { color: var(--ctp-red); }
+.foot .heart { color: var(--ctp-red); vertical-align: -0.06em; }
 .foot .back-link { font-size: 0.8rem; margin: 0 -0.9rem 0 0; }
 .foot small { display: block; margin-top: 0.9rem; max-width: 78ch; font-size: 0.78rem; line-height: 1.6; }
 

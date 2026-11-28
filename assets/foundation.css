@@ -17,9 +17,11 @@
   --fs-lg: clamp(1.375rem, 1.2rem + 0.75vw, 1.875rem);
   --fs-xl: clamp(2.125rem, 1.55rem + 2.45vw, 3.5rem);
   --fs-display: clamp(3.75rem, min(2rem + 7vw, 17vh), 8.25rem);
+  /* The name in the hero: fills the column on phones, scales with the viewport on desktop. */
+  --fs-name: clamp(5.5rem, 30vw, 9.5rem);
 
-  /* Layout */
-  --content: clamp(73.75rem, 40rem + 34vw, 84rem);
+  /* Layout: 1180px column up to ~1600px wide, growing to 1344px on large screens */
+  --content: clamp(73.75rem, 22rem + 52vw, 84rem);
   --gutter: clamp(1.25rem, 5vw, 3rem);
   --section-space: clamp(4.5rem, 3rem + 6vw, 8.5rem);
 
@@ -65,7 +67,73 @@
   :root {
     /* Room for the section rail on the right edge, mirrored on the left. */
     --gutter: 5.5rem;
+    --fs-name: clamp(7rem, min(2.5rem + 9vw, 24vh), 12rem);
   }
+}
+
+/* Per-section accent. --sec / --sec-2 are the raw Catppuccin colours (for rules, tints,
+   borders); --sec-text / --sec-2-text are safe for small text (in Latte they are mixed
+   towards the text colour until they clear 4.5:1). Cards inside a section can use them. */
+:root {
+  --sec: var(--accent);
+  --sec-2: var(--ctp-blue);
+  --sec-text: var(--accent-text);
+  --sec-2-text: var(--sec-2);
+}
+
+#my-setup {
+  --sec: var(--ctp-teal);
+  --sec-2: var(--ctp-sky);
+}
+
+#featured-projects {
+  --sec: var(--ctp-mauve);
+  --sec-2: var(--ctp-blue);
+}
+
+#surprise-section {
+  --sec: var(--ctp-yellow);
+  --sec-2: var(--ctp-peach);
+}
+
+#cool-people {
+  --sec: var(--ctp-pink);
+  --sec-2: var(--ctp-mauve);
+}
+
+#my-setup,
+#featured-projects,
+#surprise-section,
+#cool-people {
+  --sec-text: var(--sec);
+  --sec-2-text: var(--sec-2);
+  /* large display text (≥ 24px): may stay closer to the raw colour (3:1) */
+  --sec-display: var(--sec);
+  --sec-2-display: var(--sec-2);
+}
+
+:root[data-theme="latte"] #my-setup {
+  --sec-text: color-mix(in srgb, var(--sec) 55%, var(--ctp-text));
+  --sec-2-text: color-mix(in srgb, var(--sec-2) 40%, var(--ctp-text));
+  --sec-2-display: color-mix(in srgb, var(--sec-2) 75%, var(--ctp-text));
+}
+
+:root[data-theme="latte"] #featured-projects {
+  --sec-text: color-mix(in srgb, var(--sec) 95%, var(--ctp-text));
+  --sec-2-text: color-mix(in srgb, var(--sec-2) 90%, var(--ctp-text));
+}
+
+:root[data-theme="latte"] #surprise-section {
+  --sec-text: color-mix(in srgb, var(--sec) 35%, var(--ctp-text));
+  --sec-2-text: color-mix(in srgb, var(--sec-2) 45%, var(--ctp-text));
+  --sec-display: color-mix(in srgb, var(--sec) 70%, var(--ctp-text));
+  --sec-2-display: color-mix(in srgb, var(--sec-2) 80%, var(--ctp-text));
+}
+
+:root[data-theme="latte"] #cool-people {
+  --sec-text: color-mix(in srgb, var(--sec) 35%, var(--ctp-text));
+  --sec-2-text: color-mix(in srgb, var(--sec-2) 95%, var(--ctp-text));
+  --sec-display: color-mix(in srgb, var(--sec) 70%, var(--ctp-text));
 }
 
 /* ---------- 2. Global typography ---------- */
@@ -82,7 +150,8 @@ body {
   font-size: var(--fs-base);
   line-height: 1.65;
   font-optical-sizing: auto;
-  font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "cv11" 1;
+  /* Defaults (kern, liga, calt on) — left to font-variant-* so titles can opt out below. */
+  font-feature-settings: normal;
 }
 
 h1,
@@ -90,8 +159,10 @@ h2,
 h3,
 h4 {
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   line-height: 1.15;
+  /* Outfit's tt / fi / ff ligatures fuse letters in names like "anki-prettify". */
+  font-variant-ligatures: none;
 }
 
 code,
@@ -200,7 +271,7 @@ a:focus-visible,
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0.01em;
-  color: var(--accent-text);
+  color: var(--sec-text);
 }
 
 .section-index {
@@ -220,7 +291,7 @@ a:focus-visible,
   flex: 1;
   height: 1px;
   margin-left: 0.4rem;
-  background: linear-gradient(90deg, var(--hairline-strong), transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sec) 55%, transparent), var(--hairline-strong) 22%, transparent);
 }
 
 .section-title {
@@ -228,10 +299,23 @@ a:focus-visible,
   margin: 0;
   font-size: var(--fs-xl);
   font-weight: 600;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
   line-height: 1.04;
   color: var(--ctp-text);
   text-wrap: balance;
+}
+
+/* One word per title carries the section's colour (his original titles were gradient text). */
+.section-title .gradient-text {
+  display: inline-block;
+  margin: 0 -0.03em -0.14em 0;
+  padding: 0 0.03em 0.14em 0;
+  background: linear-gradient(100deg, var(--sec-display, var(--sec-text)), var(--sec-2-display, var(--sec-2-text)));
+  background-size: 100% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: none;
 }
 
 .section-title::after {
@@ -290,8 +374,8 @@ a:focus-visible,
 }
 
 .profile-image {
-  width: 4rem;
-  height: 4rem;
+  width: 4.5rem;
+  height: 4.5rem;
   margin: 0;
   margin-bottom: clamp(1.25rem, 3vh, 2rem);
   padding: 2px;
@@ -311,6 +395,41 @@ a:focus-visible,
   display: block;
   background: var(--ctp-mantle);
   color: transparent;
+}
+
+/* Discord presence dot on the avatar's lower right (same grid cell; shown by foundation.js). */
+.presence-dot {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: end;
+  z-index: 1;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0 -0.0625rem calc(clamp(1.25rem, 3vh, 2rem) - 0.0625rem) 0;
+  border: 3px solid var(--ctp-base);
+  border-radius: 50%;
+  background: var(--presence, var(--ctp-overlay1));
+  pointer-events: none;
+}
+
+.presence-dot[hidden] {
+  display: none;
+}
+
+[data-status="online"] {
+  --presence: var(--ctp-green);
+}
+
+[data-status="idle"] {
+  --presence: var(--ctp-yellow);
+}
+
+[data-status="dnd"] {
+  --presence: var(--ctp-red);
+}
+
+[data-status="offline"] {
+  --presence: var(--ctp-overlay1);
 }
 
 /* Identity chip beside the avatar */
@@ -337,21 +456,37 @@ a:focus-visible,
 .hero-role {
   /* one step brighter than other captions: it sits on the animated backdrop */
   color: var(--ctp-subtext1);
+  /* live status is one line, however long the song title */
+  max-width: min(26rem, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-role .presence-mark {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.55em;
+  border-radius: 50%;
+  background: var(--presence, var(--ctp-overlay1));
+  vertical-align: 0.1em;
 }
 
 /* "Hi, I'm" / "h0tp + Clawd" on two lines: the pseudo-element is a full-width
    flex item ordered between the greeting and the name, forcing the break. */
+/* The greeting is a quiet lead-in; the name is the hero. */
 .username {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  column-gap: 0.16em;
+  align-items: flex-end;
+  column-gap: calc(var(--fs-name) * 0.1);
   margin: 0 0 clamp(1.25rem, 3vh, 2rem);
-  font-size: var(--fs-display);
-  font-weight: 600;
-  letter-spacing: -0.05em;
-  line-height: 0.94;
-  color: var(--ctp-text);
+  font-size: calc(var(--fs-name) * 0.36);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--ctp-subtext1);
 }
 
 .username::after {
@@ -366,8 +501,14 @@ a:focus-visible,
 
 .username .gradient-text {
   display: block;
-  padding: 0 0.06em 0.1em 0;
-  margin-bottom: -0.1em;
+  /* -0.04em pulls the h's side bearing onto the column edge */
+  margin: 0.02em 0 -0.1em -0.04em;
+  padding: 0 0.04em 0.1em 0;
+  font-size: var(--fs-name);
+  font-weight: 600;
+  /* open enough that h, 0, t and p stay four separate letters */
+  letter-spacing: 0;
+  line-height: 0.92;
   background: linear-gradient(100deg, var(--ctp-pink) -10%, var(--ctp-mauve) 35%, var(--ctp-blue) 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -375,13 +516,13 @@ a:focus-visible,
 }
 
 .username .clawd-mascot-link {
-  margin-left: 0.04em;
+  margin-left: 0;
   align-self: flex-end;
-  margin-bottom: 0.1em;
+  margin-bottom: calc(var(--fs-name) * 0.13);
 }
 
 .username .clawd-mascot-img {
-  height: clamp(44px, 0.56em, 72px);
+  height: clamp(44px, calc(var(--fs-name) * 0.42), 84px);
 }
 
 .hero-lede {
@@ -560,17 +701,6 @@ a:focus-visible,
   opacity: 0.8;
 }
 
-/* Single-column hero: the links come before the terminal so they stay in the first screen. */
-@media (max-width: 1023.98px) {
-  .hero-links {
-    order: 1;
-  }
-
-  .terminal-window {
-    order: 2;
-  }
-}
-
 /* Scroll cue: shown only when the hero fills the viewport (desktop layout below). */
 .scroll-cue {
   display: none;
@@ -584,14 +714,20 @@ a:focus-visible,
   }
 
   .hero-content {
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, min(39rem, 52%));
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, min(42rem, 52%));
     grid-template-rows: 1fr auto auto auto auto 1fr;
   }
 
   .profile-image {
     grid-area: 2 / 1;
-    width: 4.5rem;
-    height: 4.5rem;
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+
+  .presence-dot {
+    grid-area: 2 / 1;
+    width: 1.25rem;
+    height: 1.25rem;
   }
 
   .hero-eyebrow {
@@ -628,19 +764,21 @@ a:focus-visible,
     align-items: center;
     gap: 0.6rem;
     padding: 0.5rem 0.75rem 0;
+    border-radius: 12px;
     transform: translateX(-50%);
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: var(--fs-xs);
     font-weight: 500;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
     text-decoration: none;
     color: var(--ctp-subtext1);
     transition: opacity 400ms ease, color var(--t-fast) ease;
   }
 
-  .scroll-cue-label {
-    margin-right: -0.22em;
+  /* "cd ~/setup": the command that the click runs */
+  .scroll-cue-label::before {
+    content: "$ ";
+    color: var(--ctp-green);
   }
 
   .scroll-cue:hover {
@@ -680,8 +818,13 @@ a:focus-visible,
   }
 
   .profile-image {
-    width: 4rem;
-    height: 4rem;
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+
+  .presence-dot {
+    width: 1.125rem;
+    height: 1.125rem;
   }
 
   .scroll-cue-line {
@@ -1063,7 +1206,7 @@ a:focus-visible,
 .setup-panel-label svg {
   width: 14px;
   height: 14px;
-  fill: var(--accent);
+  fill: var(--sec-text);
   opacity: 1;
 }
 
@@ -1109,7 +1252,7 @@ a.setup-chip::after {
 
 a.setup-chip:hover,
 a.setup-chip:focus-visible {
-  background: var(--tint);
+  background: color-mix(in srgb, var(--sec) 14%, transparent);
   color: var(--ctp-text);
   transform: none;
   box-shadow: none;
@@ -1117,11 +1260,13 @@ a.setup-chip:focus-visible {
 
 a.setup-chip:hover::after,
 a.setup-chip:focus-visible::after {
+  background: var(--sec-text);
   opacity: 1;
   transform: none;
 }
 
-/* Brand and skill marks: local SVGs used as masks, tinted with the nearest Catppuccin colour. */
+/* Brand marks: local SVGs used as masks, tinted with the nearest Catppuccin colour.
+   The hand-drawn skill icons stay one neutral tone so the brands carry the colour. */
 .chip-icon {
   flex: none;
   width: 1.125rem;
@@ -1140,10 +1285,10 @@ a.setup-chip:focus-visible::after {
 .chip-icon--claude { --chip-tint: var(--ctp-peach); -webkit-mask-image: url("icons/claude.svg?v=20261127a"); mask-image: url("icons/claude.svg?v=20261127a"); }
 .chip-icon--gemini { --chip-tint: var(--ctp-blue); -webkit-mask-image: url("icons/gemini.svg?v=20261127a"); mask-image: url("icons/gemini.svg?v=20261127a"); }
 .chip-icon--perplexity { --chip-tint: var(--ctp-teal); -webkit-mask-image: url("icons/perplexity.svg?v=20261127a"); mask-image: url("icons/perplexity.svg?v=20261127a"); }
-.chip-icon--agent { --chip-tint: var(--ctp-mauve); -webkit-mask-image: url("icons/skill-agent.svg?v=20261127a"); mask-image: url("icons/skill-agent.svg?v=20261127a"); }
-.chip-icon--stack { --chip-tint: var(--ctp-blue); -webkit-mask-image: url("icons/skill-stack.svg?v=20261127a"); mask-image: url("icons/skill-stack.svg?v=20261127a"); }
-.chip-icon--dna { --chip-tint: var(--ctp-green); -webkit-mask-image: url("icons/skill-dna.svg?v=20261127a"); mask-image: url("icons/skill-dna.svg?v=20261127a"); }
-.chip-icon--shield { --chip-tint: var(--ctp-yellow); -webkit-mask-image: url("icons/skill-shield.svg?v=20261127a"); mask-image: url("icons/skill-shield.svg?v=20261127a"); }
+.chip-icon--agent { --chip-tint: var(--ctp-overlay2); -webkit-mask-image: url("icons/skill-agent.svg?v=20261127a"); mask-image: url("icons/skill-agent.svg?v=20261127a"); }
+.chip-icon--stack { --chip-tint: var(--ctp-overlay2); -webkit-mask-image: url("icons/skill-stack.svg?v=20261127a"); mask-image: url("icons/skill-stack.svg?v=20261127a"); }
+.chip-icon--dna { --chip-tint: var(--ctp-overlay2); -webkit-mask-image: url("icons/skill-dna.svg?v=20261127a"); mask-image: url("icons/skill-dna.svg?v=20261127a"); }
+.chip-icon--shield { --chip-tint: var(--ctp-overlay2); -webkit-mask-image: url("icons/skill-shield.svg?v=20261127a"); mask-image: url("icons/skill-shield.svg?v=20261127a"); }
 
 /* Four columns need ~280px each before labels start wrapping. */
 @media (max-width: 1179.98px) {
@@ -1152,13 +1297,27 @@ a.setup-chip:focus-visible::after {
   }
 }
 
+/* Phones keep the 2×2 sheet (a single list ran to 650px); rows tighten and may wrap. */
 @media (max-width: 560px) {
-  .setup-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .setup-panel {
+    padding: 1.1rem 0.35rem 0.6rem;
   }
 
-  .setup-panel {
-    padding-bottom: 0.75rem;
+  .setup-panel-label {
+    padding: 0 0.6rem;
+  }
+
+  .setup-chip,
+  a.setup-chip {
+    min-height: 2.5rem;
+    gap: 0.55rem;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+
+  a.setup-chip::after {
+    display: none;
   }
 }
 
@@ -1216,16 +1375,16 @@ a.setup-chip:focus-visible::after {
   font-family: var(--font-heading);
   font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.75rem);
   font-weight: 600;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   color: var(--ctp-text);
 }
 
+/* Drawn, not typed: a "♥" character turns into an emoji on some systems. */
 .footer-heart {
   display: inline-block;
   color: var(--ctp-red);
-  font-family: var(--font-body);
-  font-size: 0.82em;
+  vertical-align: -0.06em;
   transform-origin: 50% 60%;
 }
 

@@ -77,7 +77,8 @@
     html:not(.js) .js-only { display: none !important; }
 
     /* ---- top bar ---- */
-    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem clamp(1.1rem, 4vw, 2rem); }
+    /* same inset as the guide's top bar: the 1160px page column */
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem max(1.25rem, calc((100vw - 1160px) / 2)); }
     .home-link {
       display: inline-flex; align-items: center; gap: 0.55rem; min-height: 40px; padding: 0 0.9rem 0 0.7rem; margin-left: -0.7rem; border-radius: 999px;
       font-family: var(--font-mono); font-size: 0.82rem; color: var(--ctp-subtext1); text-decoration: none; white-space: nowrap;
@@ -110,7 +111,7 @@
     .kicker span { color: var(--ctp-subtext0); }
     h1 {
       margin-top: 0.9rem;
-      font-family: var(--font-heading); font-weight: 600; font-size: clamp(2.75rem, 9vw, 5.25rem); line-height: 0.98; letter-spacing: -0.05em;
+      font-family: var(--font-heading); font-weight: 600; font-size: clamp(2.75rem, 9vw, 5.25rem); line-height: 0.98; letter-spacing: -0.03em; font-variant-ligatures: none;
       color: var(--ctp-text); text-wrap: balance;
     }
     h1 .grad { display: inline-block; padding-bottom: 0.08em; margin-bottom: -0.08em; font-family: var(--font-mono); font-weight: 500; font-size: 0.84em; letter-spacing: -0.07em; background: linear-gradient(100deg, var(--ctp-pink) -10%, var(--ctp-mauve) 35%, var(--ctp-blue) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
@@ -166,10 +167,14 @@
       font: inherit; color: var(--ctp-text); caret-color: var(--accent);
     }
     .prompt-line input::placeholder { color: var(--ctp-subtext0); opacity: 0.75; }
-    .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.7rem 1.2rem 0.85rem; border-top: 1px solid var(--hair); }
-    .chips span { font-size: 0.72rem; color: var(--ctp-subtext0); align-self: center; margin-right: 0.2rem; }
-    .chip { min-height: 32px; padding: 0 0.7rem; border-radius: 8px; border: 1px solid var(--hair-strong); background: transparent; font-family: var(--font-mono); font-size: 0.76rem; color: var(--ctp-subtext1); cursor: pointer; transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease; }
-    .chip:hover { border-color: var(--accent-line); background: var(--accent-soft); color: var(--ctp-text); }
+    /* Same chip as the home terminal's "# try" row (.tp-chip in assets/terminal-plus.css). */
+    .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; padding: 0.7rem 1.2rem 0.85rem; border-top: 1px solid var(--hair); }
+    .chips span { font-size: 0.77rem; color: var(--ctp-subtext0); margin-right: 0.2rem; }
+    .chip { position: relative; padding: 0.05em 0.6em; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--ctp-text) 12%, transparent); background: color-mix(in srgb, var(--ctp-text) 5%, transparent); font-family: var(--font-mono); font-size: 0.77rem; line-height: 1.7; color: var(--ctp-subtext1); cursor: pointer; transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease; }
+    :root[data-theme="latte"] .chip { border-color: color-mix(in srgb, var(--ctp-text) 16%, transparent); }
+    .chip:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent-text); }
+    /* comfortable hit area on touch without changing the look */
+    @media (pointer: coarse) { .chip::after { content: ""; position: absolute; inset: -9px -3px; } }
 
     /* ---- Clawd, pacing along the top of the window, none the wiser ---- */
     .clawd { position: absolute; left: 0; bottom: 100%; width: 72px; height: 78px; margin-bottom: -18px; z-index: 2; transform: translateX(var(--x, 0px)); will-change: transform; }
@@ -216,7 +221,7 @@
       /* 16px stops iOS zooming the page on focus; the scale brings it back in line with the transcript */
       .prompt-line input { flex: none; width: 125%; font-size: 16px; transform: scale(0.8); transform-origin: 0 50%; }
       .chips { padding-inline: 0.95rem; }
-      .chip { min-height: 40px; padding: 0 0.85rem; }
+      .chips span, .chip { font-size: 0.67rem; }
       .clawd { width: 56px; height: 61px; margin-bottom: -14px; }
       .actions .btn { flex: 1 1 100%; }
       .home-link .long { display: none; }

@@ -187,9 +187,28 @@
       <div class="profile-image">
         <img src="https://github.com/h0tp-ftw.png" alt="h0tp-ftw" width="460" height="460" fetchpriority="high" decoding="async" onerror="this.onerror=null;this.src='assets/avatar-fallback.svg?v=20261127a'" />
       </div>
-      <p class="hero-eyebrow"><span class="hero-handle">h0tp-ftw</span><span class="hero-role">FOSS developer &amp; AI enthusiast</span></p>
+      <!-- Presence dot: shown by foundation.js once the Discord presence that port-logic.js loads arrives. -->
+      <span class="presence-dot" id="hero-presence-dot" hidden></span>
+      <p class="hero-eyebrow"><span class="hero-handle">h0tp-ftw</span><span class="hero-role" id="hero-presence">FOSS developer &amp; AI enthusiast</span></p>
       <h1 class="username">Hi, I’m <span class="gradient-text">h0tp</span> <a href="https://petdex.dev/pets/clawd-4" target="_blank" rel="noopener noreferrer" class="clawd-mascot-link" title="Clawd · Original Claude Code pixel mascot by @fecet on petdex.dev" aria-label="Clawd pixel mascot by fecet on Petdex"><img src="assets/clawd-idle.gif?v=20261127a" alt="Clawd pixel crab mascot" class="clawd-mascot-img pixelated" id="clawd-mascot" width="52" height="56" /></a></h1>
       <p class="hero-lede">Building autonomous agent systems, dev tools, and learning utilities like <a href="https://github.com/h0tp-ftw/ankimon" target="_blank" rel="noopener">Ankimon</a>.</p>
+      <div class="hero-links">
+        <a href="https://github.com/h0tp-ftw" class="hero-link" target="_blank" rel="noopener">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+          </svg>
+          GitHub
+        </a>
+        <a href="https://discordapp.com/users/445586026451173377" class="hero-link discord-link" target="_blank"
+          rel="noopener">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0 a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
+          </svg>
+          Discord
+        </a>
+      </div>
       <div class="terminal-window" id="terminal-window" role="region" aria-label="Interactive Terminal">
         <canvas id="terminal-matrix-canvas" class="terminal-matrix-canvas" style="display: none;"></canvas>
         <div class="terminal-header">
@@ -215,26 +234,9 @@
           </div>
         </div>
       </div>
-      <div class="hero-links">
-        <a href="https://github.com/h0tp-ftw" class="hero-link" target="_blank" rel="noopener">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-            <path
-              d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-          </svg>
-          GitHub
-        </a>
-        <a href="https://discordapp.com/users/445586026451173377" class="hero-link discord-link" target="_blank"
-          rel="noopener">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-            <path
-              d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0 a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
-          </svg>
-          Discord
-        </a>
-      </div>
     </div>
     <a class="scroll-cue" href="#my-setup" aria-label="Scroll to my development setup">
-      <span class="scroll-cue-label">scroll</span>
+      <span class="scroll-cue-label">cd ~/setup</span>
       <span class="scroll-cue-line" aria-hidden="true"></span>
     </a>
   </header>
@@ -244,7 +246,7 @@
   <section class="my-setup" id="my-setup">
     <div class="section-header fade-in-up">
       <p class="section-eyebrow"><span class="section-index">01</span><span class="section-path">~/setup</span></p>
-      <h2 class="section-title">My Development Setup</h2>
+      <h2 class="section-title">My Development <span class="gradient-text">Setup</span></h2>
       <p class="section-subtitle">
         The tools and tech that power my workflow
       </p>
@@ -338,7 +340,7 @@
   <section class="featured-projects" id="featured-projects">
     <div class="section-header fade-in-up">
       <p class="section-eyebrow"><span class="section-index">02</span><span class="section-path">~/projects</span></p>
-      <h2 class="section-title">My Projects</h2>
+      <h2 class="section-title">My <span class="gradient-text">Projects</span></h2>
       <p class="section-subtitle">
         Repositories I've created and contributed to
       </p>
@@ -356,7 +358,7 @@
   <section class="surprise-section" id="surprise-section">
     <div class="section-header fade-in-up">
       <p class="section-eyebrow"><span class="section-index">03</span><span class="section-path">~/stars</span></p>
-      <h2 class="section-title">Discover Starred Projects</h2>
+      <h2 class="section-title">Discover <span class="gradient-text">Starred</span> Projects</h2>
       <p class="section-subtitle">
         Explore amazing projects I've starred on GitHub
       </p>
@@ -408,7 +410,7 @@
   <section class="cool-people" id="cool-people">
     <div class="section-header fade-in-up">
       <p class="section-eyebrow"><span class="section-index">04</span><span class="section-path">~/people</span></p>
-      <h2 class="section-title">Cool People I Follow</h2>
+      <h2 class="section-title"><span class="gradient-text">Cool People</span> I Follow</h2>
       <p class="section-subtitle">Amazing developers on GitHub</p>
     </div>
     <div class="people-grid" id="people-grid">
@@ -427,7 +429,7 @@
     <div class="footer-inner">
       <div class="footer-signoff">
         <p class="footer-prompt" aria-hidden="true"><span class="terminal-user">h0tp</span>@<span class="terminal-prompt">portfolio</span>:<span class="terminal-path">~</span>$ exit<span class="footer-caret"></span></p>
-        <p class="footer-text">Built with <span class="footer-heart" role="img" aria-label="love">♥</span> by h0tp</p>
+        <p class="footer-text">Built with <svg class="footer-heart" viewBox="0 0 24 24" width="0.7em" height="0.7em" fill="currentColor" role="img" aria-label="love"><path d="M12 21.2C8.7 19 2 14.4 2 8.9 2 5.9 4.2 3.8 7 3.8c2 0 3.7 1.1 5 3 1.3-1.9 3-3 5-3 2.8 0 5 2.1 5 5.1 0 5.5-6.7 10.1-10 12.3Z"/></svg> by h0tp</p>
         <p class="footer-note">Just another caffeinated FOSS developer. Thanks for scrolling.</p>
       </div>
       <nav class="footer-nav" aria-label="Footer">

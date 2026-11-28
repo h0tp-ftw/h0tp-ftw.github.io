@@ -232,7 +232,9 @@ navItems.forEach(item => {
 function updateActiveNav() {
     const sections = ['hero', 'my-setup', 'featured-projects', 'surprise-section', 'cool-people'];
 
-    const scrollPosition = window.scrollY + 100;
+    // The lit section is the one under a line 45% down the viewport (not 100px from
+    // the top, which kept the previous section lit while the next one filled the screen).
+    const scrollPosition = window.scrollY + window.innerHeight * 0.45;
 
     for (const sectionId of sections) {
         const section = document.getElementById(sectionId);

@@ -20,6 +20,57 @@
     syncThemeColor();
     new MutationObserver(syncThemeColor).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
+    // Live status under the name, from the Discord presence that port-logic.js already
+    // receives (its updateLanyardUI is wrapped, so there is no second connection).
+    // Until presence arrives — or if it never does — the static line in the markup stays.
+    const presenceLine = document.getElementById('hero-presence');
+    const presenceDot = document.getElementById('hero-presence-dot');
+    function describePresence(data) {
+        const status = ['online', 'idle', 'dnd'].indexOf(data.discord_status) !== -1 ? data.discord_status : 'offline';
+        const label = { online: 'online', idle: 'idle', dnd: 'do not disturb', offline: 'offline' }[status];
+        let doing = '';
+        if (status !== 'offline') {
+            const acts = (Array.isArray(data.activities) ? data.activities : []).filter(Boolean);
+            const ofType = function (type) { return acts.find(function (a) { return a.type === type && a.name; }); };
+            const music = acts.find(function (a) { return a.type === 2 || /music/i.test(a.name || ''); });
+            const custom = acts.find(function (a) { return a.type === 4 && a.state; });
+            if (data.listening_to_spotify && data.spotify && data.spotify.song) doing = 'listening to ' + data.spotify.song;
+            else if (music) doing = 'listening to ' + (music.details || music.state || music.name);
+            else if (ofType(1)) doing = 'streaming ' + ofType(1).name;
+            else if (ofType(3)) doing = 'watching ' + ofType(3).name;
+            else if (ofType(5)) doing = 'competing in ' + ofType(5).name;
+            else if (ofType(0)) {
+                const name = ofType(0).name;
+                const isTool = /code|studio|vim|intellij|pycharm|cursor|zed|xcode|sublime|antigravity|terminal|iterm|warp|fleet/i.test(name);
+                doing = (isTool ? 'in ' : 'playing ') + name;
+            } else if (custom) doing = custom.state;
+        }
+        return { status: status, text: doing ? label + ' · ' + doing : label };
+    }
+    function showPresence(data) {
+        if (!data || !presenceLine) return;
+        const now = describePresence(data);
+        const mark = document.createElement('span');
+        mark.className = 'presence-mark';
+        mark.setAttribute('aria-hidden', 'true');
+        presenceLine.textContent = '';
+        presenceLine.append(mark, now.text);
+        presenceLine.title = 'Discord: ' + now.text;
+        presenceLine.dataset.status = now.status;
+        if (presenceDot) {
+            presenceDot.dataset.status = now.status;
+            presenceDot.hidden = false;
+        }
+    }
+    if (presenceLine && typeof window.updateLanyardUI === 'function') {
+        const updateTerminalStatus = window.updateLanyardUI;
+        window.updateLanyardUI = function (data) {
+            updateTerminalStatus.apply(this, arguments);
+            try { showPresence(data); } catch (_) { /* the static line stays */ }
+        };
+        try { if (typeof lanyardState !== 'undefined' && lanyardState.data) showPresence(lanyardState.data); } catch (_) { /* not loaded yet */ }
+    }
+
     // The flavour switcher is a radiogroup: one Tab stop (the current flavour), and the
     // arrow keys move through it. Follows every theme change, whoever makes it.
     const switcher = document.getElementById('theme-switcher');
