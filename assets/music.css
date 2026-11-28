@@ -1,0 +1,472 @@
+/* ============================================
+   MUSIC  (assets/music.js)
+   The "now playing" card in the hero. Everything here is inert until music.js has
+   built the card and put .music-on on <html>; with the script missing or switched
+   off, nothing in this file matches anything that is displayed.
+
+   Two renderings, one displayed:
+     .np       the docked card, bottom-left of the hero — desktop layout with room under
+               the buttons (>= 1024px wide and >= 700px tall, and not html.music-tight)
+     .np-line  one line in the identity block, in place of the status line — everywhere else
+
+   Colour: music.js sets --np-h / --np-ch (hue and chroma of the cover's lead colour) and
+   --np-raw / --np-raw2 (two cover colours as they are) on #hero. The accent used for the
+   progress line, the equaliser and the glow is that hue at a lightness chosen per flavour
+   here, so it always sits right on the card.
+   ============================================ */
+
+#hero {
+  --np-l: 0.8;
+  --np-cmax: 0.13;
+  --np-accent: var(--accent);
+}
+
+:root[data-theme="latte"] #hero {
+  --np-l: 0.56;
+  --np-cmax: 0.19;
+}
+
+@supports (color: oklch(0.7 0.1 200)) {
+  #hero {
+    --np-accent: oklch(var(--np-l) min(var(--np-ch, 0.1), var(--np-cmax)) var(--np-h, 300));
+  }
+}
+
+/* ---------- shared parts ---------- */
+
+/* four bars that say "this is playing" (there is no audio signal here: they keep their own time) */
+.np-eq {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  width: 14px;
+  height: 10px;
+}
+
+.np-eq i {
+  flex: 1;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--np-accent);
+  transform: scaleY(0.35);
+  transform-origin: 50% 100%;
+}
+
+/* (html.music-frugal: the background is a still picture because rendering is done on the CPU;
+   a running animation is dear there, so music.js moves the bars once a second instead.) */
+html.music-on:not(.music-paused, .music-frugal) .np-eq i {
+  animation: np-eq 1.15s ease-in-out infinite alternate;
+}
+
+html.music-on:not(.music-paused, .music-frugal) .np-eq i:nth-child(2) { animation-duration: 0.85s; animation-delay: -0.4s; }
+html.music-on:not(.music-paused, .music-frugal) .np-eq i:nth-child(3) { animation-duration: 1.35s; animation-delay: -0.9s; }
+html.music-on:not(.music-paused, .music-frugal) .np-eq i:nth-child(4) { animation-duration: 0.95s; animation-delay: -0.2s; }
+
+html.music-paused .np-eq i {
+  transform: scaleY(0.3) !important;
+}
+
+@keyframes np-eq {
+  0% { transform: scaleY(0.25); }
+  35% { transform: scaleY(0.9); }
+  70% { transform: scaleY(0.45); }
+  100% { transform: scaleY(1); }
+}
+
+/* the cover: a quiet tile of the cover's own colours until (or unless) the picture arrives */
+.np-art,
+.np-line-art {
+  position: relative;
+  flex: none;
+  display: block;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--np-raw, var(--ctp-mauve)), var(--np-raw2, var(--ctp-blue)));
+}
+
+.np-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: np-img-in 0.5s ease both;
+}
+
+@keyframes np-img-in {
+  from { opacity: 0; }
+}
+
+/* progress: a hairline that fills; moved once a second by music.js */
+.np-bar {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  background: var(--hairline-strong);
+}
+
+.np-bar[hidden] {
+  display: none;
+}
+
+.np-bar i {
+  position: absolute;
+  inset: 0;
+  background: var(--np-accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+/* ---------- the one-line version (default) ---------- */
+
+.np {
+  display: none;
+}
+
+/* The status line and the now-playing line share one grid cell of the identity block, so
+   swapping them moves nothing. (Placed explicitly: an auto-placed status line would be pushed
+   to a third row by the explicitly placed newcomer.) */
+.hero-eyebrow > .hero-handle {
+  grid-area: 1 / 1;
+}
+
+.hero-eyebrow > .hero-role,
+.hero-eyebrow > .np-line {
+  grid-area: 2 / 1;
+}
+
+.hero-role {
+  transition: opacity 0.35s ease, visibility 0s;
+}
+
+.np-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  justify-self: start;
+  min-width: 0;
+  max-width: min(26rem, 100%);
+  height: 1.2em;
+  color: var(--ctp-subtext1);
+  text-decoration: none;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 0.35em;
+  transition: opacity 0.45s ease, translate 0.6s var(--ease-out), visibility 0s linear 0.45s;
+}
+
+html.music-on .np-line {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  transition: opacity 0.45s ease 0.15s, translate 0.6s var(--ease-out) 0.15s, visibility 0s;
+}
+
+html.music-on .hero-eyebrow > .hero-role {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+}
+
+/* a comfortable target without growing the line */
+.np-line[href]::after {
+  content: "";
+  position: absolute;
+  inset: -0.7rem -0.5rem;
+}
+
+.np-line-art {
+  width: 1.5em;
+  height: 1.5em;
+  margin-block: -0.15em;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--hairline-strong);
+}
+
+.np-line-text {
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.np-line-title,
+.np-line-artist {
+  unicode-bidi: plaintext;   /* each in its own script's direction, inside a line that follows the title's */
+}
+
+.np-line-title {
+  color: var(--ctp-text);
+  font-weight: 500;
+}
+
+.np-line-sep[hidden] {
+  display: none;
+}
+
+.np-line > .np-bar {
+  left: 0;
+  right: 0;
+  bottom: -0.5em;
+  height: 1px;
+}
+
+.np-line[href]:hover .np-line-title {
+  text-decoration: underline;
+  text-decoration-color: var(--np-accent);
+  text-underline-offset: 0.25em;
+}
+
+.np-line:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+
+html.music-paused .np-line-art {
+  filter: saturate(0.5);
+  opacity: 0.75;
+}
+
+/* ---------- the docked card ---------- */
+
+@media (min-width: 1024px) and (min-height: 700px) {
+  html:not(.music-tight) .np-line {
+    display: none;
+  }
+
+  /* the card says what is playing: the status line keeps to the status */
+  html:not(.music-tight).music-on .hero-eyebrow > .hero-role {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  html:not(.music-tight).music-on .hero-role .presence-doing[data-kind="music"] {
+    display: none;
+  }
+
+  html:not(.music-tight) .np {
+    position: absolute;
+    z-index: 2;
+    left: max(var(--gutter), calc((100% - var(--content)) / 2));
+    bottom: 1.75rem;
+    display: block;
+    width: min(21rem, 33vw);
+    opacity: 0;
+    visibility: hidden;
+    translate: 0 0.75rem;
+    transition: opacity 0.5s ease, translate 0.7s var(--ease-out), visibility 0s linear 0.5s;
+  }
+
+  html:not(.music-tight).music-on .np {
+    opacity: 1;
+    visibility: visible;
+    translate: 0 0;
+    transition: opacity 0.6s ease, translate 0.9s var(--ease-out), visibility 0s;
+  }
+}
+
+.np-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.8rem;
+  padding: 0.55rem 0.95rem 0.7rem 0.55rem;
+  overflow: hidden;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 16px;
+  /* the cover's colour spills onto the card from the cover's side */
+  background:
+    radial-gradient(130% 150% at 0% 50%, color-mix(in srgb, var(--np-accent) 16%, transparent), transparent 62%),
+    color-mix(in srgb, var(--ctp-mantle) 86%, transparent);
+  box-shadow: var(--shadow-float);
+  color: var(--ctp-text);
+  text-decoration: none;
+  transition: border-color 200ms ease, transform 200ms var(--ease-out);
+}
+
+.np-card[href]:hover {
+  border-color: color-mix(in srgb, var(--np-accent) 55%, var(--hairline-strong));
+  transform: translateY(-2px);
+}
+
+.np-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.np-art {
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    0 6px 20px -6px color-mix(in srgb, var(--np-accent) 70%, transparent);
+}
+
+/* a note on the placeholder tile */
+.np-note {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, white 88%, transparent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E") center / 42% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E") center / 42% no-repeat;
+  transition: opacity 0.5s ease;
+}
+
+.has-img > .np-note {
+  opacity: 0;
+}
+
+.np-meta {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.np-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: var(--caption);
+  white-space: nowrap;
+}
+
+.np-source {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.np-source::before {
+  content: "· ";
+}
+
+.np-title,
+.np-artist {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.np-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.np-sub {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--ctp-subtext1);
+}
+
+.np-artist {
+  flex: 1;
+}
+
+.np-clock {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--caption);
+}
+
+.np-clock:empty {
+  display: none;
+}
+
+.np-card > .np-bar {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+}
+
+html.music-paused .np-art {
+  filter: saturate(0.5);
+  opacity: 0.8;
+}
+
+/* Short desktop screens: a tighter card, closer to the corner, so it keeps its distance from the buttons. */
+@media (min-width: 1024px) and (max-height: 790px) {
+  html:not(.music-tight) .np {
+    bottom: 0.9rem;
+  }
+
+  .np-card {
+    column-gap: 0.7rem;
+    padding: 0.4rem 0.85rem 0.5rem 0.4rem;
+    border-radius: 14px;
+  }
+
+  .np-art {
+    width: 2.875rem;
+    height: 2.875rem;
+    border-radius: 9px;
+  }
+
+  .np-meta {
+    gap: 0.0625rem;
+  }
+
+  .np-label,
+  .np-title,
+  .np-sub {
+    line-height: 1.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .np,
+  .np-line,
+  html.music-on .np,
+  html.music-on .np-line {
+    translate: none !important;
+    transition-duration: 0.2s, 0s, 0s !important;
+    transition-delay: 0s !important;
+  }
+
+  html.music-on .np-eq i {
+    animation: none !important;
+  }
+
+  /* still bars of uneven height still read as "playing" */
+  .np-eq i:nth-child(1) { transform: scaleY(0.55); }
+  .np-eq i:nth-child(2) { transform: scaleY(1); }
+  .np-eq i:nth-child(3) { transform: scaleY(0.4); }
+  .np-eq i:nth-child(4) { transform: scaleY(0.75); }
+
+  .np-img {
+    animation: none;
+  }
+
+  .np-card {
+    transition: none;
+  }
+}
+
+@media print {
+  .np,
+  .np-line {
+    display: none !important;
+  }
+}

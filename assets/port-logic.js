@@ -1920,6 +1920,11 @@ function updateLanyardUI(data) {
     if (window.TERMINAL_FILES) {
         window.TERMINAL_FILES['status.txt'] = liveStatusHtml;
     }
+    // The one place presence is announced to the rest of the page (assets/music.js listens):
+    // 'presence:update' on document, detail = Lanyard's data object.
+    try {
+        document.dispatchEvent(new CustomEvent('presence:update', { detail: data }));
+    } catch (_) { /* a listener's problem is not the terminal's */ }
 }
 
 // ============================================

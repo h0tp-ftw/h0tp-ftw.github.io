@@ -1,0 +1,751 @@
+/*
+ * music.js — the page listens along.
+ *
+ * When Discord says a track is playing (the presence that port-logic.js already receives from
+ * Lanyard: no second connection, no polling), three things happen:
+ *   1. the track's cover is loaded once, small, and a palette of up to five colours is read from
+ *      it (or, when the picture cannot be read, derived from the title + artist, so every song
+ *      still has its own look);
+ *   2. that palette is handed to the living background (window.__livingBg.setPalette), which
+ *      re-shapes it to the current flavour and lets it spread through the silk from the card;
+ *   3. a small "now playing" card appears in the hero (a docked card on desktop, one line in
+ *      the identity block on small screens) with cover, title, artist and progress.
+ * When the music stops, the card leaves and the background drifts back to the flavour.
+ *
+ * Nothing here runs, loads or is added to the page while nothing plays.
+ * Turn it off:  localStorage.setItem('music-bg', 'off')   (or ?music-bg=off)
+ * See it without playing anything:  ?music-bg=demo
+ * Debug hook:   window.__music  (info(), demo(presence) — see AGENTS.md)
+ */
+(() => {
+  'use strict';
+
+  let sw = '';
+  try {
+    sw = new URLSearchParams(location.search).get('music-bg') || localStorage.getItem('music-bg') || '';
+  } catch (_) { /* storage can be unavailable */ }
+  if (sw === 'off') return;
+
+  const root = document.documentElement;
+  const hero = document.getElementById('hero');
+  if (!hero) return;
+  const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // ---- tuning -------------------------------------------------------------
+  const FADE_IN_MS = 3600;        // a cover's colours spreading through the background
+  const FADE_OUT_MS = 4000;       // drifting back to the flavour when the music stops
+  const COVER_TIMEOUT_MS = 7000;  // per attempt at loading the cover
+  const COVER_PATIENCE_MS = 1200; // the card waits this long for its cover before showing without it
+  const END_GRACE_MS = 30000;     // a track that ended this long ago with no news: the presence went stale
+  const CACHE_KEY = 'music-bg:covers:v1';
+  const CACHE_MAX = 24;
+  const PLAIN_KEY = 'music-bg:plain-hosts:v1';
+  // The only hosts a cover is ever requested from (what Discord / Lanyard presence points to).
+  const okHost = (h) => h === 'i.scdn.co' || h === 'media.discordapp.net' || h === 'cdn.discordapp.com' || /^lh\d\.googleusercontent\.com$/.test(h);
+
+  // ---- reading the presence -------------------------------------------------
+  const str = (v) => (typeof v === 'string' ? v.trim() : '');
+  const stamp = (v) => { v = +v; return isFinite(v) && v > 0 ? (v < 1e11 ? v * 1000 : v) : 0; };   // ms (tolerates seconds)
+  function httpsUrl(u, host) {
+    try {
+      const url = new URL(u);
+      return url.protocol === 'https:' && (!host || host(url.hostname)) ? url.href : '';
+    } catch (_) { return ''; }
+  }
+  // Discord's rules for an activity's assets.large_image
+  function coverUrl(image, appId) {
+    image = str(image);
+    appId = appId == null ? '' : String(appId);
+    if (image.length > 2048 || /(^|\/)\.\.(\/|$)/.test(image)) return '';       // nothing Discord hands out looks like that
+    let u = '';
+    if (image.indexOf('mp:external/') === 0) u = 'https://media.discordapp.net/external/' + image.slice(12);
+    else if (image.indexOf('spotify:') === 0) u = /^spotify:[A-Za-z0-9]{16,64}$/.test(image) ? 'https://i.scdn.co/image/' + image.slice(8) : '';
+    else if (image.indexOf('mp:') === 0) u = 'https://media.discordapp.net/' + image.slice(3);
+    else if (/^https:\/\//i.test(image)) u = image;
+    else if (/^\d{6,24}$/.test(image) && /^\d{6,24}$/.test(appId)) u = 'https://cdn.discordapp.com/app-assets/' + appId + '/' + image + '.png';
+    return u ? httpsUrl(u, okHost) : '';
+  }
+  // the same picture at thumbnail size, where the host has a documented way to ask for one
+  function smaller(u) {
+    try {
+      const url = new URL(u);
+      if (url.hostname === 'i.scdn.co') return u.replace('/image/ab67616d0000b273', '/image/ab67616d00001e02');   // 640px -> 300px
+      if (url.hostname === 'media.discordapp.net') {
+        if (!url.searchParams.has('width')) { url.searchParams.set('width', '160'); url.searchParams.set('height', '160'); }
+        return url.href;
+      }
+      if (url.hostname === 'cdn.discordapp.com') {
+        if (!url.searchParams.has('size')) url.searchParams.set('size', '128');
+        return url.href;
+      }
+      return u.replace(/=w\d+-h\d+[^/?#]*$/, '=w160-h160-l90-rj');   // googleusercontent
+    } catch (_) { return u; }
+  }
+
+  // presence -> { key, title, artist, album, source, cover, link, start, end, paused } or null
+  function readTrack(data) {
+    if (!data || typeof data !== 'object') return null;
+    const sp = data.spotify;
+    if (data.listening_to_spotify && sp && typeof sp === 'object' && str(sp.song)) {
+      const ts = sp.timestamps && typeof sp.timestamps === 'object' ? sp.timestamps : {};
+      const id = /^[A-Za-z0-9]{10,40}$/.test(str(sp.track_id)) ? str(sp.track_id) : '';
+      return track({
+        id: id, title: str(sp.song), artist: str(sp.artist).replace(/\s*;\s*/g, ', '), album: str(sp.album), source: 'Spotify',
+        cover: httpsUrl(str(sp.album_art_url), okHost), link: id ? 'https://open.spotify.com/track/' + id : '',
+        start: stamp(ts.start), end: stamp(ts.end), paused: false,
+      });
+    }
+    const acts = Array.isArray(data.activities) ? data.activities : [];
+    // the same pick as the terminal's status line: a "listening" activity, or anything that calls itself music
+    let a = null;
+    for (let i = 0; i < acts.length && !a; i++) {
+      const x = acts[i];
+      if (x && typeof x === 'object' && (x.type === 2 || /music/i.test(str(x.name)))) a = x;
+    }
+    if (!a) return null;
+    const details = str(a.details), state = str(a.state);
+    const title = details || state;
+    if (!title) return null;                                   // a bare "listening to <app>": nothing to show on a card
+    const assets = a.assets && typeof a.assets === 'object' ? a.assets : {};
+    const ts = a.timestamps && typeof a.timestamps === 'object' ? a.timestamps : {};
+    const isSpotify = /^spotify$/i.test(str(a.name));
+    const sync = isSpotify && /^[A-Za-z0-9]{10,40}$/.test(str(a.sync_id)) ? str(a.sync_id) : '';
+    return track({
+      id: sync, title: title, artist: details ? state : '', album: str(assets.large_text), source: str(a.name) || 'Music',
+      cover: coverUrl(assets.large_image, a.application_id),
+      link: sync ? 'https://open.spotify.com/track/' + sync : httpsUrl(str(a.details_url)) || httpsUrl(str(a.state_url)) || httpsUrl(str(a.url)),
+      start: stamp(ts.start), end: stamp(ts.end),
+      paused: /paus/i.test(str(assets.small_text)) || /paus/i.test(str(assets.small_image)),
+    });
+  }
+  function track(t) {
+    t.title = t.title.slice(0, 300);
+    t.artist = t.artist.slice(0, 300);
+    t.album = t.album.slice(0, 300);
+    t.source = t.source.slice(0, 40);
+    t.key = t.id || t.source + '\u0001' + t.title + '\u0001' + t.artist;
+    if (t.album === t.title) t.album = '';
+    // Timestamps are only trusted when they make sense against this device's clock right now.
+    const now = Date.now();
+    t.timed = !t.paused && t.start > 0 && t.start <= now + 5000 && (!t.end || (t.end > t.start && t.end >= now - 5000));
+    return t;
+  }
+
+  // ---- colour ---------------------------------------------------------------
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const enc = (c) => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)));
+  // OKLab (Björn Ottosson), sRGB 0-255 in and out
+  function toLab(r, g, b) {
+    r = lin(r); g = lin(g); b = lin(b);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+  }
+  function fromLab(L, a, b) {
+    const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
+    const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
+    const s = Math.pow(L - 0.0894841775 * a - 1.2914855480 * b, 3);
+    return [enc(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), enc(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), enc(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)];
+  }
+
+  // A palette from a loaded image: up to five colours, most prominent first.
+  // 40x40 px -> OKLab -> k-means (8 clusters, seeded farthest-first so a small accent keeps its
+  // own cluster) -> near-black / near-white / grey clusters are dropped unless the picture is
+  // (almost) nothing else -> the rest ordered by area x colourfulness, skipping near-duplicates
+  // and favouring a spread of hues. Throws if the canvas is tainted (no CORS).
+  function extractPalette(img) {
+    const N = 40, K = 8;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, N, N);
+    const d = ctx.getImageData(0, 0, N, N).data;
+    const px = [];
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 127) px.push(toLab(d[i], d[i + 1], d[i + 2]));
+    const n = px.length;
+    if (n < 16) return null;
+    const dist = (p, q) => { const dl = p[0] - q[0], da = p[1] - q[1], db = p[2] - q[2]; return dl * dl + da * da + db * db; };
+    // seeds: the pixel nearest the mean, then repeatedly the pixel farthest from every seed so far
+    const mean = [0, 0, 0];
+    for (let i = 0; i < n; i++) { mean[0] += px[i][0] / n; mean[1] += px[i][1] / n; mean[2] += px[i][2] / n; }
+    const near = new Float64Array(n).fill(Infinity);
+    const cents = [];
+    let pick = 0, best = Infinity;
+    for (let i = 0; i < n; i++) { const q = dist(px[i], mean); if (q < best) { best = q; pick = i; } }
+    for (let k = 0; k < K; k++) {
+      cents.push(px[pick].slice());
+      let far = -1;
+      for (let i = 0; i < n; i++) { const q = dist(px[i], cents[k]); if (q < near[i]) near[i] = q; if (near[i] > far) { far = near[i]; pick = i; } }
+      if (far < 1e-5) break;             // fewer distinct colours than clusters
+    }
+    const own = new Uint8Array(n);
+    let count = [];
+    for (let it = 0; it < 10; it++) {
+      const sum = cents.map(() => [0, 0, 0]);
+      count = cents.map(() => 0);
+      for (let i = 0; i < n; i++) {
+        let b = 0, bd = Infinity;
+        for (let k = 0; k < cents.length; k++) { const q = dist(px[i], cents[k]); if (q < bd) { bd = q; b = k; } }
+        own[i] = b; count[b]++;
+        sum[b][0] += px[i][0]; sum[b][1] += px[i][1]; sum[b][2] += px[i][2];
+      }
+      for (let k = 0; k < cents.length; k++) if (count[k]) cents[k] = [sum[k][0] / count[k], sum[k][1] / count[k], sum[k][2] / count[k]];
+    }
+    const all = cents.map((c, k) => ({ lab: c, L: c[0], C: Math.hypot(c[1], c[2]), share: count[k] / n })).filter((c) => c.share >= 0.004);
+    const coloured = all.filter((c) => c.C >= 0.035 && c.L >= 0.12 && c.L <= 0.97);
+    const plain = all.filter((c) => coloured.indexOf(c) === -1).sort((p, q) => q.share - p.share);
+    let colourShare = 0;
+    for (let i = 0; i < coloured.length; i++) colourShare += coloured[i].share;
+    let pool;
+    if (colourShare < 0.015) pool = plain;                       // a monochrome cover: its greys are its palette
+    else {
+      pool = coloured;
+      // mostly plain with an accent (a mark on white, type on black): the plain ground belongs to the look too
+      if (colourShare < 0.4 && coloured.length < 3 && plain.length) pool = coloured.concat(plain[0]);
+    }
+    for (let i = 0; i < pool.length; i++) pool[i].score = Math.pow(pool[i].share, 0.6) * (0.3 + Math.min(pool[i].C, 0.2) / 0.2);
+    // how different two colours look as veils: hue and chroma count in full, lightness for half
+    // (the background gives every colour its own lightness anyway)
+    const apart = (p, q) => { const dl = 0.5 * (p[0] - q[0]), da = p[1] - q[1], db = p[2] - q[2]; return Math.sqrt(dl * dl + da * da + db * db); };
+    const out = [];
+    while (out.length < 5 && pool.length) {
+      let bi = -1, bs = -1;
+      for (let i = 0; i < pool.length; i++) {
+        let gap = Infinity;
+        for (let j = 0; j < out.length; j++) gap = Math.min(gap, apart(pool[i].lab, out[j].lab));
+        if (gap < 0.06) continue;                               // as good as a colour already taken
+        const s = pool[i].score * (out.length ? 0.35 + Math.min(1, gap / 0.2) : 1);
+        if (s > bs) { bs = s; bi = i; }
+      }
+      if (bi < 0) break;
+      const c = pool.splice(bi, 1)[0];
+      c.mass = c.share;
+      out.push(c);
+    }
+    if (!out.length) return null;
+    // what was passed over as a near-duplicate still counts toward the colour it resembles
+    for (let i = 0; i < pool.length; i++) {
+      let bj = -1, bd = 0.12;
+      for (let j = 0; j < out.length; j++) { const q = apart(pool[i].lab, out[j].lab); if (q < bd) { bd = q; bj = j; } }
+      if (bj >= 0) out[bj].mass += pool[i].share;
+    }
+    // Five places in the background: each colour gets places by its area (square root, so an
+    // accent is seen but does not take over), at least one each, and like colours are kept apart.
+    let total = 0;
+    for (let i = 0; i < out.length; i++) { out[i].w = Math.sqrt(out[i].mass); total += out[i].w; }
+    let left = 5 - out.length;
+    for (let i = 0; i < out.length; i++) { out[i].want = 5 * out[i].w / total; out[i].n = 1; }
+    while (left-- > 0) {
+      let bi = 0;
+      for (let i = 1; i < out.length; i++) if (out[i].want - out[i].n > out[bi].want - out[bi].n) bi = i;
+      out[bi].n++;
+    }
+    const seq = [];
+    let prev = null;
+    for (let k = 0; k < 5; k++) {
+      let pickc = null;
+      for (let i = 0; i < out.length; i++) if (out[i].n > 0 && out[i] !== prev && (!pickc || out[i].n > pickc.n)) pickc = out[i];
+      if (!pickc) pickc = prev;
+      pickc.n--;
+      seq.push(pickc);
+      prev = pickc;
+    }
+    return seq.map((c) => fromLab(c.lab[0], c.lab[1], c.lab[2]));
+  }
+
+  // No readable picture: a palette from the track itself. Same title + artist, same colours, always.
+  function derivedPalette(seed) {
+    let h = 2166136261;
+    for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h >>>= 0;
+    const base = h % 360, spread = 26 + ((h >>> 12) % 30), kind = (h >>> 9) % 3;
+    const hues = kind === 0 ? [0, spread, -spread, 2 * spread] : kind === 1 ? [0, 180 - spread, spread, 180 + spread] : [0, 120, 240, spread];
+    return hues.map((dh, i) => {
+      const a = (base + dh + 360) % 360 * Math.PI / 180, C = 0.13;
+      return fromLab(i % 2 ? 0.62 : 0.72, C * Math.cos(a), C * Math.sin(a));
+    });
+  }
+
+  // ---- covers: one load per picture, remembered ------------------------------
+  // url -> { src, cors, palette, derived }   (src '' = nothing to show)
+  const covers = new Map();
+  function stored() {
+    try { const o = JSON.parse(sessionStorage.getItem(CACHE_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; }
+  }
+  function remember(url, entry) {
+    covers.set(url, entry);
+    if (entry.derived) return;           // only what was really read from a picture is kept across reloads
+    try {
+      const o = stored(), keys = Object.keys(o);
+      delete o[url];
+      while (keys.length >= CACHE_MAX) delete o[keys.shift()];
+      o[url] = { s: entry.src, p: entry.palette };
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify(o));
+    } catch (_) { /* storage can be unavailable or full */ }
+  }
+  function recall(url) {
+    if (covers.has(url)) return covers.get(url);
+    const e = stored()[url];
+    if (!e || !httpsUrl(e.s, okHost) || !Array.isArray(e.p) || !e.p.length) return null;
+    const pal = e.p.filter((c) => Array.isArray(c) && c.length === 3 && c.every((v) => typeof v === 'number' && v >= 0 && v <= 255)).slice(0, 5);
+    if (!pal.length) return null;
+    const entry = { src: e.s, cors: true, palette: pal, derived: false };
+    covers.set(url, entry);
+    return entry;
+  }
+  // hosts that turned out not to allow reading their pictures (no CORS header), for this tab session
+  const hostOf = (u) => { try { return new URL(u).hostname; } catch (_) { return ''; } };
+  let plainList = null;
+  function plainHosts() {
+    if (plainList) return plainList;
+    plainList = [];
+    try { const a = JSON.parse(sessionStorage.getItem(PLAIN_KEY) || '[]'); if (Array.isArray(a)) plainList = a.filter((h) => typeof h === 'string' && okHost(h)); } catch (_) { /* none */ }
+    return plainList;
+  }
+  function plainHost(host) {
+    if (!host || plainHosts().indexOf(host) !== -1) return;
+    plainList.push(host);
+    try { sessionStorage.setItem(PLAIN_KEY, JSON.stringify(plainList)); } catch (_) { /* storage can be unavailable */ }
+  }
+  const loading = new Map();             // url -> callbacks waiting for the same picture
+  function loadCover(url, seed, done) {
+    const known = recall(url);
+    if (known) return done(known);
+    if (loading.has(url)) { loading.get(url).push(done); return; }
+    loading.set(url, [done]);
+    const finish = (entry) => {
+      remember(url, entry);
+      const cbs = loading.get(url) || [];
+      loading.delete(url);
+      cbs.forEach((cb) => { try { cb(entry); } catch (_) { /* one listener failing must not stop the rest */ } });
+    };
+    // Readable first (CORS, so the colours can be read), small first (the host's thumbnail):
+    //   small+CORS -> small, only to show -> as given+CORS -> as given, only to show.
+    // A picture that loads only without CORS is shown and the palette comes from the track; that
+    // host is then remembered for the tab session and asked the plain way at once (the browser
+    // logs every refused CORS load in the console — once per host is enough).
+    // An attempt that times out ends the matter: the host is not answering.
+    const small = smaller(url), host = hostOf(url), plain = plainHosts();
+    let tries = [[small, true], [small, false]];
+    if (small !== url) tries.push([url, true], [url, false]);
+    if (plain.indexOf(host) !== -1) tries = tries.filter((t) => !t[1]);
+    const attempt = (i) => {
+      if (i >= tries.length) return finish({ src: '', cors: false, palette: derivedPalette(seed), derived: true });
+      const src = tries[i][0], cors = tries[i][1];
+      const img = coverElement(cors);
+      let settled = false;
+      const fail = (timedOut) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        img.onload = img.onerror = null;
+        img.src = '';                      // stop a request that is still in flight
+        attempt(timedOut === true ? tries.length : i + 1);
+      };
+      const timer = setTimeout(() => fail(true), COVER_TIMEOUT_MS);
+      img.onload = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        let palette = null;
+        if (cors) { try { palette = extractPalette(img); } catch (_) { palette = null; } }
+        else if (i > 0 && tries[i - 1][0] === src && tries[i - 1][1]) plainHost(host);   // the same address had just failed with CORS
+        img.onload = img.onerror = null;
+        finish({ src: src, cors: cors, palette: palette || derivedPalette(seed), derived: !palette, img: img });   // the element itself becomes the card's picture
+      };
+      img.onerror = () => fail(false);
+      img.src = src;
+    };
+    attempt(0);
+  }
+
+  // ---- the card ---------------------------------------------------------------
+  // Built on the first track, never before. Two renderings of the same thing, one of which is
+  // displayed (music.css decides): the docked card (child of .hero) and the one-line version
+  // that takes the place of the status line in the identity block.
+  let ui = null;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function eq() {
+    const e = el('span', 'np-eq');
+    e.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 4; i++) e.appendChild(el('i'));
+    return e;
+  }
+  function art(cls) {
+    const box = el('span', cls);
+    box.setAttribute('aria-hidden', 'true');
+    return box;
+  }
+  // The cover is shown with the very <img> that loaded it (no second request, whatever the
+  // cache does): it is moved into whichever rendering is displayed right now.
+  let coverImg = null;
+  function placeCover() {
+    if (!ui) return;
+    const img = coverImg && coverImg.complete && coverImg.naturalWidth > 0 ? coverImg : null;
+    const target = visibleArt() || ui.arts[0];
+    for (let i = 0; i < ui.arts.length; i++) {
+      const box = ui.arts[i];
+      const old = box.querySelectorAll('.np-img');
+      for (let j = 0; j < old.length; j++) if (old[j] !== img || box !== target) old[j].remove();
+      if (box === target && img && img.parentNode !== box) box.insertBefore(img, box.firstChild);
+      box.classList.toggle('has-img', box === target && !!img);
+    }
+  }
+  function build() {
+    const eyebrow = hero.querySelector('.hero-eyebrow');
+    const dock = el('aside', 'np');
+    dock.id = 'now-playing';
+    dock.setAttribute('aria-label', 'Now playing');
+    const card = el('a', 'np-card');
+    const a1 = art('np-art');
+    a1.appendChild(el('span', 'np-note'));
+    const meta = el('span', 'np-meta');
+    const label = el('span', 'np-label');
+    const state = el('span', 'np-state', 'now playing');
+    const source = el('span', 'np-source');
+    label.append(eq(), state, source);
+    const title = el('span', 'np-title');
+    const sub = el('span', 'np-sub');
+    const artist = el('span', 'np-artist');
+    const clock = el('span', 'np-clock');
+    clock.setAttribute('aria-hidden', 'true');
+    sub.append(artist, clock);
+    meta.append(label, title, sub);
+    const bar = el('span', 'np-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = el('i');
+    bar.appendChild(fill);
+    card.append(a1, meta, bar);
+    dock.appendChild(card);
+    hero.appendChild(dock);
+
+    let line = null, lineTitle = null, lineArtist = null, lineSep = null, a2 = null, lineFill = null;
+    if (eyebrow) {
+      line = el('a', 'np-line');
+      line.id = 'now-playing-line';
+      a2 = art('np-line-art');
+      const text = el('span', 'np-line-text');
+      lineTitle = el('span', 'np-line-title');
+      lineSep = el('span', 'np-line-sep', ' · ');
+      lineArtist = el('span', 'np-line-artist');
+      text.append(lineTitle, lineSep, lineArtist);
+      const lbar = el('span', 'np-bar');
+      lbar.setAttribute('aria-hidden', 'true');
+      lineFill = el('i');
+      lbar.appendChild(lineFill);
+      line.append(a2, eq(), text, lbar);
+      eyebrow.appendChild(line);
+    }
+    // text of any script: direction from the text itself (an ellipsis must eat the end, not the start)
+    // (the one-line version is one run of text: its container takes the direction of the title — the
+    // parts inside carry no dir attribute, which would hide their text from it; music.css isolates them)
+    [title, artist, lineTitle && lineTitle.parentNode].forEach((e) => { if (e) e.dir = 'auto'; });
+    ui = { dock: dock, card: card, line: line, arts: [a1].concat(a2 ? [a2] : []), state: state, source: source, title: title, artist: artist, clock: clock,
+      fills: [fill].concat(lineFill ? [lineFill] : []), bars: [bar].concat(lineFill ? [lineFill.parentNode] : []), lineTitle: lineTitle, lineArtist: lineArtist, lineSep: lineSep };
+    // the clock only ticks while the hero is on screen
+    if ('IntersectionObserver' in window) new IntersectionObserver((en) => { inView = en[0].isIntersecting; syncClock(); }).observe(hero);
+    window.addEventListener('resize', () => { if (!fitRaf) fitRaf = requestAnimationFrame(() => { fitRaf = 0; fit(); }); }, { passive: true });
+  }
+
+  let cur = null;           // the track on the card
+  let seq = 0;              // bumps on every change: late answers from an earlier track are dropped
+  let shown = false, inView = true, clockTimer = 0, staleTimer = 0, showTimer = 0, slowTimer = 0, fitRaf = 0, cheered = false;
+
+  function setLink(a, t) {
+    if (!a) return;
+    const what = t.title + (t.artist ? ' by ' + t.artist : '');
+    if (t.link) {
+      a.href = t.link;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.setAttribute('aria-label', (t.paused ? 'Paused: ' : 'Now playing: ') + what + ', on ' + t.source + ' (opens in a new tab)');
+      a.removeAttribute('role');
+    } else {
+      a.removeAttribute('href');
+      a.removeAttribute('target');
+      a.removeAttribute('rel');
+      a.setAttribute('role', 'group');
+      a.setAttribute('aria-label', (t.paused ? 'Paused: ' : 'Now playing: ') + what + ', on ' + t.source);
+    }
+    a.title = what + (t.album ? ' — ' + t.album : '') + ' (' + t.source + ')';
+  }
+  function renderText(t) {
+    ui.state.textContent = t.paused ? 'paused' : 'now playing';
+    ui.source.textContent = t.source;
+    ui.title.textContent = t.title;
+    ui.artist.textContent = t.artist || t.album || t.source;
+    setLink(ui.card, t);
+    if (ui.line) {
+      ui.lineTitle.textContent = t.title;
+      ui.lineArtist.textContent = t.artist;
+      ui.lineSep.hidden = !t.artist;
+      setLink(ui.line, t);
+    }
+    root.classList.toggle('music-paused', !!t.paused);
+  }
+  const mmss = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (r < 10 ? '0' : '') + r;
+  };
+  function tick() {
+    if (!cur || !ui) return;
+    const timed = cur.timed, span = cur.end - cur.start;
+    const pos = timed ? Math.max(0, Date.now() - cur.start) : 0;
+    const hasBar = timed && span > 0;
+    const k = hasBar ? Math.min(1, pos / span) : 0;
+    for (let i = 0; i < ui.fills.length; i++) {
+      ui.bars[i].hidden = !hasBar;
+      ui.fills[i].style.transform = 'scaleX(' + k.toFixed(4) + ')';
+    }
+    const text = !timed ? '' : hasBar ? mmss(Math.min(pos, span)) + ' / ' + mmss(span) : mmss(pos);
+    if (ui.clock.textContent !== text) ui.clock.textContent = text;
+    stepBars();
+  }
+  // Where the background has settled for a still picture (software rendering, or no WebGL) a
+  // running CSS animation is dear: every frame is composited on the CPU (measured: a third of a
+  // core for these four bars). There the bars take a new height with each tick of the clock instead.
+  let barStep = 0;
+  function stepBars() {
+    const layer = document.querySelector('.background-animation');
+    const frugal = !!layer && (layer.classList.contains('is-heavy') || layer.classList.contains('is-veiled'));
+    if (frugal !== root.classList.contains('music-frugal')) root.classList.toggle('music-frugal', frugal);
+    if (!frugal || !cur || cur.paused || reducedQuery.matches) return;
+    barStep++;
+    // (the terminal's own status bars are held still there by styles.css: they step along)
+    const bars = hero.querySelectorAll('.np-eq i, .cli-equalizer .cli-bar');
+    for (let i = 0; i < bars.length; i++) bars[i].style.transform = 'scaleY(' + (0.3 + 0.7 * Math.abs(Math.sin(barStep * (1.7 + 0.9 * (i % 4)) + i))).toFixed(2) + ')';
+  }
+  function syncClock() {
+    const want = !!cur && shown && !cur.paused && inView && !document.hidden;   // (once a second; nothing runs while nothing plays)
+    if (want && !clockTimer) { tick(); clockTimer = setInterval(tick, 1000); }
+    else if (!want && clockTimer) { clearInterval(clockTimer); clockTimer = 0; }
+  }
+  document.addEventListener('visibilitychange', syncClock);
+
+  // The docked card needs free room under the hero's buttons. music.css gives it that on tall
+  // enough desktop screens; if a layout still leaves too little (zoomed text, a grown hero),
+  // html.music-tight switches to the one-line version.
+  function fit() {
+    if (!ui) return;
+    root.classList.remove('music-tight');
+    if (getComputedStyle(ui.dock).display === 'none') return;
+    const links = hero.querySelector('.hero-links'), cue = hero.querySelector('.scroll-cue');
+    const r = ui.dock.getBoundingClientRect(), h = hero.getBoundingClientRect();
+    const below = links ? links.getBoundingClientRect().bottom : 0;
+    const c = cue && cue.offsetWidth ? cue.getBoundingClientRect() : null;
+    // (the card's entrance moves it a few px; measure the resting place)
+    const top = h.bottom - parseFloat(getComputedStyle(ui.dock).bottom || 0) - r.height;
+    if (top < below + 24 || (c && r.right > c.left - 8 && top < c.bottom)) root.classList.add('music-tight');
+    placeCover();                           // the cover follows the rendering that is displayed
+  }
+  function visibleArt() {
+    for (let i = 0; ui && i < ui.arts.length; i++) if (ui.arts[i].getClientRects().length) return ui.arts[i];
+    return null;
+  }
+  const entranceDone = () => !root.classList.contains('motion') || root.classList.contains('m-hero-done');
+
+  // ---- the background -----------------------------------------------------------
+  const bg = () => (window.__livingBg && typeof window.__livingBg.setPalette === 'function' ? window.__livingBg : null);
+  function paint(palette, fresh) {
+    const b = bg();
+    if (!b) return;
+    try {
+      const origin = visibleArt();
+      b.setPalette(palette, { fade: FADE_IN_MS, origin: origin });
+      // a new track whose colours are the ones already up (same album): still one soft bloom
+      // (does nothing when setPalette has just sent a wave of its own)
+      if (fresh && typeof b.pulse === 'function') b.pulse(origin);
+    } catch (_) { /* the card works without the background */ }
+  }
+  function unpaint() {
+    const b = bg();
+    if (b) { try { b.setPalette(null, { fade: FADE_OUT_MS }); } catch (_) { /* fine */ } }
+  }
+
+  function applyCover(entry) {
+    // the card's own colour: the first colourful entry (a grey ground may lead the palette)
+    let lead = entry.palette[0], lab = toLab(lead[0], lead[1], lead[2]), C = Math.hypot(lab[1], lab[2]);
+    for (let i = 1; i < entry.palette.length && C < 0.04; i++) {
+      const p = entry.palette[i], l2 = toLab(p[0], p[1], p[2]), c2 = Math.hypot(l2[1], l2[2]);
+      if (c2 >= 0.04) { lead = p; lab = l2; C = c2; }
+    }
+    let second = lead;
+    for (let i = 0; i < entry.palette.length && second === lead; i++) if (entry.palette[i].join() !== lead.join()) second = entry.palette[i];
+    // the card's accent: the lead colour's hue and chroma; music.css picks the lightness per flavour
+    hero.style.setProperty('--np-h', ((Math.atan2(lab[2], lab[1]) * 180 / Math.PI + 360) % 360).toFixed(1));
+    hero.style.setProperty('--np-ch', C.toFixed(3));
+    hero.style.setProperty('--np-raw', 'rgb(' + lead.join(' ') + ')');
+    hero.style.setProperty('--np-raw2', 'rgb(' + second.join(' ') + ')');
+    if (entry.src && !entry.img) {
+      // a palette remembered from earlier in this tab session: the picture itself is fetched to be shown (the browser has it cached)
+      const img = entry.img = coverElement(entry.cors);
+      img.onload = () => { if (coverImg === img) placeCover(); };
+      img.onerror = () => { if (entry.img === img) entry.img = null; if (coverImg === img) { coverImg = null; placeCover(); } };
+      img.src = entry.src;
+    }
+    coverImg = entry.img || null;
+    placeCover();
+  }
+  // no cover (yet): the placeholder tile and the flavour's accent
+  function plainCover() {
+    ['--np-h', '--np-ch', '--np-raw', '--np-raw2'].forEach((p) => hero.style.removeProperty(p));
+    coverImg = null;
+    placeCover();
+  }
+  function coverElement(cors) {
+    const img = new Image();
+    img.className = 'np-img';
+    img.alt = '';
+    img.decoding = 'async';
+    img.draggable = false;
+    img.referrerPolicy = 'no-referrer';
+    if (cors) img.crossOrigin = 'anonymous';
+    return img;
+  }
+
+  function show() {
+    if (shown || !cur) return;
+    clearTimeout(showTimer);
+    // never in the middle of the hero's entrance: wait for it (3s at most)
+    if (!showSince) showSince = performance.now();
+    if (!entranceDone() && performance.now() - showSince < 3000) { showTimer = setTimeout(show, 120); return; }
+    shown = true;
+    stepBars();
+    fit();
+    void ui.dock.offsetWidth;             // the hidden state is committed before the transition starts
+    root.classList.add('music-on');
+    syncClock();
+    if (pendingPaint) { const p = pendingPaint; pendingPaint = null; paint(p.palette, p.fresh); }
+    if (!cheered) {
+      // Clawd notices the first track of a visit (once per tab session), if he is around and free
+      cheered = true;
+      try {
+        if (!sessionStorage.getItem('music-bg:hi')) {
+          sessionStorage.setItem('music-bg:hi', '1');
+          setTimeout(() => { try { if (cur && window.Pets && Pets.clawd && typeof Pets.clawd.do === 'function') Pets.clawd.do('celebrate'); } catch (_) { /* no pets */ } }, 1800);
+        }
+      } catch (_) { /* storage can be unavailable */ }
+    }
+  }
+  let pendingPaint = null, showSince = 0, gone = '';
+
+  function start(t, fresh) {
+    const mine = ++seq;
+    cur = t;
+    if (!ui) build();
+    renderText(t);
+    tick();
+    clearTimeout(staleTimer);
+    // with believable timestamps, a track that ended long ago without any news is not playing any more
+    // (…and the same presence coming round again later does not bring it back: see onPresence)
+    if (t.timed && t.end && t.end - Date.now() < 6 * 3600e3) staleTimer = setTimeout(() => { if (seq === mine) { gone = t.key + '|' + t.end; stop(); } }, Math.max(0, t.end - Date.now()) + END_GRACE_MS);
+    const seed = t.title + '\u0001' + t.artist;
+    // A slow cover host must not hold the card back: after a moment it shows without the
+    // picture, in the flavour's own accent, and takes its colours when (if) they arrive.
+    clearTimeout(slowTimer);
+    slowTimer = setTimeout(() => { if (seq === mine && cur) { plainCover(); show(); } }, COVER_PATIENCE_MS);
+    const ready = (entry) => {
+      if (seq !== mine || !cur) return;
+      clearTimeout(slowTimer);
+      applyCover(entry);
+      if (t.paused) { pendingPaint = null; unpaint(); show(); return; }   // paused: the card stays, the colours drift home
+      if (shown) paint(entry.palette, fresh);
+      else { pendingPaint = { palette: entry.palette, fresh: false }; show(); }
+    };
+    if (t.art) ready(t.art);                                  // (demo: a cover made on the spot)
+    else if (t.cover) loadCover(t.cover, seed, ready);
+    else ready({ src: '', cors: false, palette: derivedPalette(seed), derived: true });
+    syncClock();
+  }
+  function stop() {
+    ++seq;
+    clearTimeout(staleTimer);
+    clearTimeout(showTimer);
+    clearTimeout(slowTimer);
+    pendingPaint = null;
+    showSince = 0;
+    if (!cur) return;
+    cur = null;
+    shown = false;
+    root.classList.remove('music-on', 'music-paused');
+    syncClock();
+    unpaint();
+  }
+
+  function onPresence(data) {
+    let t = null;
+    try { t = readTrack(data); } catch (_) { t = null; }
+    try {
+      if (!t) { gone = ''; return stop(); }
+      if (gone) { if (gone === t.key + '|' + t.end) return; gone = ''; }   // that track was over; nothing new has been said
+      if (!cur || cur.key !== t.key) return start(t, !!cur);
+      // the same track: a seek, a pause, a resume, or a cover that arrived late
+      const changed = cur.cover !== t.cover || cur.paused !== t.paused;
+      if (changed || cur.start !== t.start || cur.end !== t.end || cur.link !== t.link) start(t, false);
+    } catch (err) {
+      if (window.console) console.warn('music:', err);
+    }
+  }
+
+  // ---- ?music-bg=demo -------------------------------------------------------------
+  // A way to see all this without playing music: a few made-up tracks take turns, their
+  // covers drawn right here (no network at all), then silence, and round again. The real
+  // presence is ignored meanwhile.
+  function runDemo() {
+    const SETS = [
+      ['Neon Harbour', 'The Night Ferries', ['#ff4d8d', '#3b1a6e', '#12b5cb', '#ffd166']],
+      ['Moss & Ember', 'Quiet Cartographers', ['#2f6b3c', '#d9a441', '#1d3b2a', '#f2e2b0']],
+      ['Blue Hour', 'Satellite Weather', ['#0b1f5c', '#3a6ff0', '#0a0f2e', '#8fb4ff']],
+      ['Paper Moon', 'Low Tide Radio', ['#f2f0ea', '#d8d5cc', '#c9c6bd', '#e23d28']],
+    ];
+    const arts = [];
+    const artOf = (i) => {
+      if (arts[i]) return arts[i];
+      const c = SETS[i][2], cv = document.createElement('canvas');
+      cv.width = cv.height = 160;
+      const x = cv.getContext('2d'), g = x.createLinearGradient(0, 0, 160, 160);
+      g.addColorStop(0, c[0]); g.addColorStop(0.55, c[1]); g.addColorStop(1, c[2]);
+      x.fillStyle = g; x.fillRect(0, 0, 160, 160);
+      x.fillStyle = c[3]; x.beginPath(); x.arc(106, 60, 30, 0, 7); x.fill();
+      let palette = null, src = '';
+      try { palette = extractPalette(cv); src = cv.toDataURL('image/png'); } catch (_) { /* no canvas: the derived colours will do */ }
+      return (arts[i] = { src: src, cors: false, palette: palette || derivedPalette(SETS[i][0]), derived: !palette });
+    };
+    let n = 0;
+    const next = () => {
+      const i = n++ % (SETS.length + 1);
+      if (i === SETS.length) { stop(); setTimeout(next, 7000); return; }
+      const now = Date.now();
+      const t = track({ id: '', title: SETS[i][0], artist: SETS[i][1], album: '', source: 'demo', cover: '', link: '', start: now - 41000 - i * 9000, end: now + 158000, paused: false });
+      t.art = artOf(i);
+      start(t, !!cur);
+      setTimeout(next, 13000);
+    };
+    next();
+  }
+
+  if (sw === 'demo') {
+    if (document.readyState === 'complete') runDemo(); else window.addEventListener('load', runDemo, { once: true });
+  } else {
+    document.addEventListener('presence:update', (e) => onPresence(e && e.detail));
+    // presence that arrived before this script did
+    try { if (typeof lanyardState !== 'undefined' && lanyardState && lanyardState.data) onPresence(lanyardState.data); } catch (_) { /* not there */ }
+  }
+
+  window.__music = {
+    /** What is on the card right now, and where its colours came from. */
+    info() {
+      const c = cur ? cur.art || (cur.cover ? covers.get(cur.cover) : null) : null;
+      const t = cur ? Object.assign({}, cur) : null;
+      if (t) delete t.art;
+      return { track: t, shown: shown, cover: c ? { src: c.src.slice(0, 200), cors: c.cors, palette: c.palette, derived: c.derived } : null, tight: root.classList.contains('music-tight') };
+    },
+    /** Feed a presence payload by hand (same shape as Lanyard's data); null stops the music. */
+    demo(data) { onPresence(data || null); },
+    readTrack: readTrack,
+    extractPalette: extractPalette,
+    derivedPalette: derivedPalette,
+  };
+})();

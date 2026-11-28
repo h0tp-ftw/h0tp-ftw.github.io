@@ -17,6 +17,10 @@
  * up -> one small, soft still frame that is never redrawn for scroll (it breathes, and a wash of
  * light wanders over it, a step every few seconds); hidden tab -> paused.
  *
+ * Other colours: window.__livingBg.setPalette([[r, g, b], …] | null, { fade, origin }) blends the
+ * veils toward a guest palette (assets/music.js passes the playing track's cover colours),
+ * re-shaped to the flavour's own lightness so the contrast guard and the look both hold.
+ *
  * Turn it off:  localStorage.setItem('living-bg', 'off')   (or ?living-bg=off)
  * Debug hook:   window.__livingBg  (setTime, play, pause, info, ...)
  */
@@ -54,6 +58,12 @@
   let MAX_PIXELS_HEAVY = 0.2e6;   // software GL / too slow: one soft still frame, cheap to draw // phones / touch
   const AA = 4.75;                // contrast target behind text (WCAG AA is 4.5; the rest is margin for grain)
   const PALETTE = ['mauve', 'pink', 'blue', 'lavender', 'teal'];
+  // Guest palettes (setPalette): how far the veils go toward them, and how the change travels.
+  const GUEST_MIX = 0.86;         // 1 would replace the flavour's colours outright
+  const GUEST_FADE_MS = 3600;     // a new palette arriving
+  const GUEST_LEAVE_MS = 4000;    // drifting back to the flavour
+  const GUEST_BLOOM = 0.55;       // how much more light the fabric catches as the new colours pass
+  const GUEST_LIVELY = 0.3;       // the drift is this much faster while a guest palette is up
 
   // ---- shaders ------------------------------------------------------------
   const VERT = 'attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }';
@@ -86,6 +96,11 @@ uniform vec3  uBase;     // page colour        (linear)
 uniform vec3  uDeep;     // crust              (linear)
 uniform vec3  uInk;      // text colour        (linear)
 uniform vec3  uPal[5];   // mauve, pink, blue, lavender, teal (linear)
+uniform vec3  uPal2[5];  // the palette arriving behind the wave front (same as uPal when nothing is arriving)
+uniform vec4  uWave;     // xy: where the new palette spreads from (field space), z: front radius, w: front softness (0 = no wave)
+uniform float uBloom;    // extra light on the fabric as the front passes
+
+vec3 gPal[5];            // the palette at this pixel
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
@@ -112,11 +127,11 @@ float noise(vec2 p) {
 
 vec3 palette(float x) {
   x = fract(x) * 5.0;
-  vec3 c = mix(uPal[0], uPal[1], smoothstep(0.0, 1.0, x));
-  c = mix(c, uPal[2], smoothstep(1.0, 2.0, x));
-  c = mix(c, uPal[3], smoothstep(2.0, 3.0, x));
-  c = mix(c, uPal[4], smoothstep(3.0, 4.0, x));
-  c = mix(c, uPal[0], smoothstep(4.0, 5.0, x));
+  vec3 c = mix(gPal[0], gPal[1], smoothstep(0.0, 1.0, x));
+  c = mix(c, gPal[2], smoothstep(1.0, 2.0, x));
+  c = mix(c, gPal[3], smoothstep(2.0, 3.0, x));
+  c = mix(c, gPal[4], smoothstep(3.0, 4.0, x));
+  c = mix(c, gPal[0], smoothstep(4.0, 5.0, x));
   return c;
 }
 
@@ -148,6 +163,7 @@ void main() {
   vec2 uv = frag / uRes;
   float aspect = uRes.x / uRes.y;
   vec2 p = (frag - 0.5 * uRes) / uRes.y;      // y: -0.5..0.5, up is +
+  vec2 p0 = p;                                // the same before any zoom or pull (the pointer's space)
   // portrait screens: zoom out a little so the composition still reads
   p *= mix(0.72, 1.0, smoothstep(0.55, 1.0, aspect));
 
@@ -186,6 +202,17 @@ void main() {
   float g0 = noise(pf * 0.55 + vec2(t * 0.012, -t * 0.009));
   float g1 = noise(pf * 0.95 + vec2(-t * 0.010, t * 0.014) + 7.3);
   float lift = smoothstep(-0.55, 0.6, g0 + 0.4 * g1);
+
+  // A guest palette arrives as a slow, soft wave from where it was announced (the now-playing
+  // card); the front follows the fabric's own folds a little instead of being a perfect circle.
+  float wk = 0.0;
+  if (uWave.w > 0.0) {
+    float wd = length(p0 - uWave.xy) + 0.22 * g0 + 0.08 * g1;
+    wk = 1.0 - smoothstep(uWave.z - uWave.w, uWave.z, wd);
+  }
+  for (int i = 0; i < 5; i++) gPal[i] = mix(uPal[i], uPal2[i], wk);
+  float bloom = uBloom * 4.0 * wk * (1.0 - wk);   // only inside the soft front itself
+
   vec3 haze = palette(0.18 + 0.35 * g1 + 0.02 * t);
 
   vec3 colD = mix(uDeep * 0.6, uBase * 0.75, 0.1 + 0.6 * lift);
@@ -219,7 +246,7 @@ void main() {
     float shade = exp(-v * 16.0);                        // the fold's soft shadow on what lies beneath
     float env = 0.62 + 0.38 * sin(sa * 1.25 + fi * 9.1 + t * 0.02) * sin(q.y * 1.9 - fi * 3.3 - t * 0.013 + warp);
     vec3 tint = rich(palette(fi * 0.21 + 0.10 * warp + along * 0.14 + t * 0.004));
-    float a = env * energy * (1.0 + 0.35 * near);        // the fabric catches a little more light near the pointer
+    float a = env * energy * (1.0 + 0.35 * near + bloom); // the fabric catches a little more light near the pointer (and as new colours pass)
 
     colD *= 1.0 - 0.35 * shade * a;
     vec3 lit = tint / max(dot(tint, LUMA), 0.05) * lim;     // the tint at exactly the contrast ceiling
@@ -315,10 +342,11 @@ void main() {
   // ---- renderer -----------------------------------------------------------
   // Everything that touches WebGL lives in this one function.
   // A frame is one Float32Array: [time, px, pointer xyz, scroll, calm, hero, intro, light,
-  // limit xy, grain, grainAmt, base, deep, ink, pal x5, quiet x3 (vec4), quietLim x3, width, height, gain].
+  // limit xy, grain, grainAmt, base, deep, ink, pal x5, quiet x3 (vec4), quietLim x3, width, height, gain,
+  // pal2 x5, wave (vec4), bloom].
   function createRenderer(canvas, cfg, report) {
     const attrs = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'default', preserveDrawingBuffer: false };
-    const NAMES = ['uRes', 'uPx', 'uTime', 'uPointer', 'uScroll', 'uCalm', 'uHero', 'uQuiet', 'uQuietLim', 'uIntro', 'uLight', 'uLimit', 'uGrain', 'uGrainAmt', 'uGain', 'uBase', 'uDeep', 'uInk', 'uPal'];
+    const NAMES = ['uRes', 'uPx', 'uTime', 'uPointer', 'uScroll', 'uCalm', 'uHero', 'uQuiet', 'uQuietLim', 'uIntro', 'uLight', 'uLimit', 'uGrain', 'uGrainAmt', 'uGain', 'uBase', 'uDeep', 'uInk', 'uPal', 'uPal2', 'uWave', 'uBloom'];
     let gl = null, U = null, w0 = 0, h0 = 0;
 
     function init() {
@@ -404,6 +432,9 @@ void main() {
       gl.uniform3f(U.uDeep, f[17], f[18], f[19]);
       gl.uniform3f(U.uInk, f[20], f[21], f[22]);
       gl.uniform3fv(U.uPal, f.subarray(23, 38));
+      gl.uniform3fv(U.uPal2, f.subarray(56, 71));
+      gl.uniform4f(U.uWave, f[71], f[72], f[73], f[74]);
+      gl.uniform1f(U.uBloom, f[75]);
       gl.uniform4fv(U.uQuiet, f.subarray(38, 50));
       gl.uniform1fv(U.uQuietLim, f.subarray(50, 53));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -439,7 +470,7 @@ void main() {
   let paceAfter = 0, winBest = 1e9, winSpan = 0, winTicks = 0, winBusy = false, retried = false;
   let draws = 0;
   let heavy = false;              // drawing is expensive here (software GL, or it proved too slow)
-  const frameData = new Float32Array(56);
+  const frameData = new Float32Array(76);
 
   const heroEl = document.getElementById('hero') || document.querySelector('.hero');
   // Small text that sits directly on the background inside the hero. Each gets a calm pool
@@ -525,6 +556,7 @@ void main() {
     }
     themeTo = next;
     if (!themeNow) themeNow = next;
+    guestRetheme(next, !!themeFrom);   // a guest palette is re-shaped for the new flavour, in step
     // text colours may still be transitioning: measure now (errs on the calm side) and again once settled
     measure();
     clearTimeout(remeasureTimer);
@@ -532,6 +564,7 @@ void main() {
     placeCalm();
     if (quietly) return;
     if (!running || !themeFrom) draw(performance.now()); // a snap must be on screen this very frame
+    if (guest) guestKick(true);
   }
 
   function scrollState() {
@@ -564,6 +597,27 @@ void main() {
     f[12] = grainSeed;
     f[13] = heavy ? 0.3 : 1;
     for (let i = 0; i < 24; i++) f[14 + i] = T[3 + i];          // base, deep, ink, palette
+    // a guest palette (setPalette): A is on screen, B arrives behind the wave front
+    f[71] = f[72] = f[73] = f[74] = f[75] = 0;
+    if (guest) guestStep(now, T);
+    if (guest) {
+      const A = guest.A.now, B = guest.B.now, wv = guest.wave;
+      for (let i = 0; i < 15; i++) { f[23 + i] = A[i]; f[56 + i] = B[i]; }
+      if (wv) {
+        let k = Math.min(1, Math.max(0, (now - wv.t0) / wv.dur));
+        const s = Math.sin(Math.PI * k);
+        k = 1 - Math.pow(1 - k, 1.6);             // sets off at once, arrives gently
+        f[71] = wv.x;
+        f[72] = wv.y;
+        f[73] = -0.15 + (wv.reach + 0.95) * k;   // from nothing showing to past the farthest corner
+        f[74] = 0.5;
+        f[75] = wv.bloom * s * s;
+      }
+    } else {
+      for (let i = 0; i < 15; i++) f[56 + i] = T[12 + i];
+      if (guestDirty) guestCss();               // back to the flavour: the CSS layers follow
+    }
+    if (guest && !guestMoving && guestDirty) guestCss();
     for (let i = 0; i < 3; i++) {
       const q = quiet[i];
       f[38 + i * 4] = q ? q[0] / cssW : 0;
@@ -646,7 +700,7 @@ void main() {
     // whatever the display's refresh rate) only while something quick is happening:
     // entrance, theme fade, pointer, scrolling.
     const s = scrollState();
-    const busy = intro < 1 || themeFrom
+    const busy = intro < 1 || themeFrom || (guest && guest.wave)
       || Math.abs(pointer.tx - pointer.x) > 0.5 || Math.abs(pointer.ty - pointer.y) > 0.5 || Math.abs(pointer.tp - pointer.p) > 0.01
       || Math.abs(s.v - scrollV) > 0.002 || Math.abs(s.calm - calm) > 0.002;
     if (now - last < (busy && !smallQuery.matches && variant !== 'quiet' ? 13 : 30)) return;
@@ -664,7 +718,9 @@ void main() {
       const k = Math.min(1, (now - introStart) / INTRO_MS);
       intro = 1 - Math.pow(1 - k, 3);
     }
-    time += dt * (1 - 0.45 * calm);
+    // while a guest palette is up (music is playing) the drift is a touch quicker
+    lively += ((guest && guest.B.cols ? 1 : 0) - lively) * ease(0.5);
+    time += dt * (1 - 0.45 * calm) * (1 + GUEST_LIVELY * lively);
     grainSeed = (grainSeed + 7.31) % 289;
     draw(now);
   }
@@ -847,6 +903,281 @@ void main() {
     }
   }
 
+  // ---- guest palette -------------------------------------------------------
+  // setPalette() lets another script (assets/music.js: the playing track's cover) lend the veils
+  // its colours. They are never used raw. Each guest colour gives its hue and chroma to one of
+  // the five palette slots and takes that slot's lightness from the flavour, so a dark flavour
+  // keeps soft light veils and latte keeps thin washes; its luminance is then held at or below
+  // (dark) / at or above (latte) the flavour colour it stands in for, after blending it with
+  // that colour (GUEST_MIX: not a replacement). Whatever the guest, each slot is therefore no brighter
+  // (dark) / no darker (latte) than without it — and the shader's own limiter does not look at
+  // the palette at all.
+  // Two layers: A is what the screen shows; B is what arrives behind a wave front (a new
+  // track's colours spread from the now-playing card). Without a wave, B is A.
+
+  // OKLab (Björn Ottosson) from / to linear sRGB
+  function toOklab(c) {
+    const l = Math.cbrt(0.4122214708 * c[0] + 0.5363325363 * c[1] + 0.0514459929 * c[2]);
+    const m = Math.cbrt(0.2119034982 * c[0] + 0.6806995451 * c[1] + 0.1073969566 * c[2]);
+    const s = Math.cbrt(0.0883024619 * c[0] + 0.2817188376 * c[1] + 0.6299787005 * c[2]);
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+  }
+  function fromOklab(L, a, b) {
+    const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
+    const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
+    const s = Math.pow(L - 0.0894841775 * a - 1.2914855480 * b, 3);
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+  }
+  const toSrgb = (c) => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)));
+  const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  // which guest colour each of the five slots takes when there are fewer than five
+  const SLOT_ORDER = [[0, 0, 0, 0, 0], [0, 1, 0, 1, 0], [0, 1, 2, 0, 1], [0, 1, 2, 3, 0], [0, 1, 2, 3, 4]];
+
+  // guest colours (sRGB 0-255, most prominent first) -> 15 floats: the five slots, linear, for flavour T
+  function adapt(cols, T) {
+    const light = T[0] > 0.5, out = new Float32Array(15);
+    const order = SLOT_ORDER[Math.min(cols.length, 5) - 1];
+    const flav = [];
+    let cTop = 0;
+    for (let i = 0; i < 5; i++) {
+      const c = [T[12 + i * 3], T[13 + i * 3], T[14 + i * 3]], lab = toOklab(c);
+      flav.push({ c: c, L: lab[0], a: lab[1], b: lab[2], C: Math.hypot(lab[1], lab[2]), Y: luma(c) });
+      cTop = Math.max(cTop, flav[i].C);
+    }
+    cTop *= 1.2;                       // a guest may be a little more colourful than the flavour's own veils
+    for (let i = 0; i < 5; i++) {
+      const g = cols[order[i]], F = flav[i];
+      const lab = toOklab([toLinear(g[0]), toLinear(g[1]), toLinear(g[2])]);
+      const Cg = Math.hypot(lab[1], lab[2]);
+      // muted covers are lifted to the veils' usual saturation; greys stay grey (their hue means nothing)
+      let C = Math.min(cTop, Cg + (Math.max(Cg, 0.85 * F.C) - Cg) * smooth(0.012, 0.045, Cg));
+      // the slot's own lightness, nudged by whether the guest colour was a light or a dark one
+      let L = F.L + 0.03 * Math.max(-1, Math.min(1, (lab[0] - 0.62) / 0.3));
+      const ca = Cg > 1e-6 ? lab[1] / Cg : 0, cb = Cg > 1e-6 ? lab[2] / Cg : 0;
+      let c, got;
+      const fit = () => {
+        got = C;
+        c = fromOklab(L, ca * got, cb * got);
+        for (let n = 0; n < 40 && (Math.min(c[0], c[1], c[2]) < -0.0005 || Math.max(c[0], c[1], c[2]) > 1.0005); n++) {
+          got *= 0.93;                 // pull toward grey until the colour exists in sRGB
+          c = fromOklab(L, ca * got, cb * got);
+        }
+      };
+      fit();
+      // latte's pigments are deep; a hue that turns to mud that deep (yellow, lime, cyan) may sit lighter — lighter is always safe there
+      for (let n = 0; light && n < 6 && got < 0.8 * C; n++) { L += 0.04; fit(); }
+      // a blend, not a replacement — in OKLab, where mixing two hues keeps more of both than mixing light does
+      c = fromOklab(F.L + (L - F.L) * GUEST_MIX, F.a + (ca * got - F.a) * GUEST_MIX, F.b + (cb * got - F.b) * GUEST_MIX)
+        .map((v) => Math.min(1, Math.max(0, v)));
+      // never brighter (dark) / darker (latte) than the flavour colour it stands in for
+      const Y = luma(c);
+      if (!light && Y > F.Y) c = c.map((v) => v * F.Y / Y);
+      else if (light && Y < F.Y) { const k = (F.Y - Y) / Math.max(1e-6, 1 - Y); c = c.map((v) => v + (1 - v) * k); }
+      for (let j = 0; j < 3; j++) out[i * 3 + j] = c[j];
+    }
+    return out;
+  }
+
+  let guest = null;            // null: the flavour's colours only. { A, B, wave } while a guest palette is up or leaving
+  let guestMoving = false, guestDirty = false, guestTimer = 0, guestCssKey = '', guestT = null, lively = 0;
+  const palOf = (T) => Float32Array.from(T.slice(12, 27));
+  const newLayer = (cols, to, now) => ({ cols: cols, to: to, from: null, t0: 0, dur: 0, now: now });
+  function retarget(layer, cols, to, now, dur) {
+    layer.from = dur > 0 ? Float32Array.from(layer.now) : null;
+    layer.cols = cols;
+    layer.to = to;
+    layer.t0 = now;
+    layer.dur = dur;
+  }
+  // advance one layer; T is the flavour as it is on screen right now. True while it is fading.
+  function layerStep(layer, T, now) {
+    const tgt = layer.cols ? layer.to : T, o = layer.cols ? 0 : 12, out = layer.now;
+    if (layer.from) {
+      let k = (now - layer.t0) / layer.dur;
+      if (k < 1) {
+        k = k <= 0 ? 0 : k * k * k * (k * (k * 6 - 15) + 10);
+        for (let i = 0; i < 15; i++) out[i] = layer.from[i] + (tgt[o + i] - layer.from[i]) * k;
+        return true;
+      }
+      layer.from = null;
+    }
+    for (let i = 0; i < 15; i++) out[i] = tgt[o + i];
+    return false;
+  }
+  function guestStep(now, T) {
+    const g = guest;
+    let moving = layerStep(g.A, T, now);
+    if (g.B !== g.A) moving = layerStep(g.B, T, now) || moving;
+    if (g.wave) {
+      if (now - g.wave.t0 >= g.wave.dur) { g.A = g.B; g.wave = null; }   // the front has left the screen
+      else moving = true;
+    }
+    if (!moving && !g.A.cols && !g.B.cols) guest = null;                // back to the flavour: nothing left to do
+    guestMoving = moving;
+    return moving;
+  }
+  // The CSS layers (the sketch without WebGL, the wandering light) take the same colours through
+  // custom properties. Their 18%-over-the-ground mixes happen in gamma space, so each colour is
+  // also held to its flavour colour's brightness there.
+  function guestCss() {
+    guestDirty = false;
+    let key = '';
+    const vals = [];
+    if (guest) {
+      const T = themeNow || guestT || (guestT = readTheme()), light = T[0] > 0.5, p = guest.B.now;
+      const ground = light ? [255, 255, 255] : [toSrgb(T[6]), toSrgb(T[7]), toSrgb(T[8])];
+      const mixY = (c) => luma([0, 1, 2].map((j) => toLinear(0.18 * c[j] + 0.82 * ground[j])));
+      for (let i = 0; i < 5; i++) {
+        let c = [toSrgb(p[i * 3]), toSrgb(p[i * 3 + 1]), toSrgb(p[i * 3 + 2])];
+        const ref = mixY([toSrgb(T[12 + i * 3]), toSrgb(T[13 + i * 3]), toSrgb(T[14 + i * 3])]);
+        for (let n = 0; n < 24 && (light ? mixY(c) < ref - 1e-4 : mixY(c) > ref + 1e-4); n++) {
+          c = c.map((v) => (light ? Math.min(255, Math.round(v + (255 - v) * 0.08 + 0.5)) : Math.floor(v * 0.95)));
+        }
+        vals.push('rgb(' + c.join(' ') + ')');
+      }
+      key = vals.join('|');
+    }
+    if (key === guestCssKey) return;
+    guestCssKey = key;
+    for (let i = 0; i < 5; i++) {
+      if (key) host.style.setProperty('--lbg-c' + (i + 1), vals[i]);
+      else host.style.removeProperty('--lbg-c' + (i + 1));
+    }
+  }
+  // While the loop runs it draws the change by itself. When nothing animates (a still frame, no
+  // WebGL, a hidden tab) the change is stepped: a real GPU redraws every frame; software GL,
+  // where a redraw is a ~50ms frame for the page, about three times a second (ten redraws for a
+  // new palette, then none); the CSS sketch, dearer still to repaint, twice a second.
+  let guestRaf = 0;
+  function guestKick(drawn) {
+    guestDirty = true;
+    if (running) return;
+    clearTimeout(guestTimer);
+    cancelAnimationFrame(guestRaf);
+    const step = (skipDraw) => {
+      guestTimer = guestRaf = 0;
+      if (running) return;
+      const now = performance.now(), gl = glReady && !lost && local && themeNow;
+      if (gl && skipDraw !== true) draw(now);
+      else if (!gl && guest) guestStep(now, guestT || (guestT = readTheme()));
+      guestCss();
+      if (!guest || !guestMoving) return;
+      if (gl && !heavy) guestRaf = requestAnimationFrame(step);      // a real GPU: a frame is cheap
+      else guestTimer = setTimeout(step, gl ? 360 : 500);
+    };
+    step(drawn);
+  }
+  function guestRetheme(T, animate) {
+    guestT = T;
+    if (!guest) return;
+    const now = performance.now(), dur = animate ? THEME_FADE_MS : 0;
+    if (guest.A.cols) retarget(guest.A, guest.A.cols, adapt(guest.A.cols, T), now, dur);
+    if (guest.B !== guest.A && guest.B.cols) retarget(guest.B, guest.B.cols, adapt(guest.B.cols, T), now, dur);
+    guestDirty = true;
+  }
+  // Without WebGL nobody else watches the flavour (ready() never ran): re-shape the guest here.
+  new MutationObserver(() => {
+    if (everReady) return;               // setTheme() does it, in step with the canvas
+    guestRetheme(readTheme(), false);
+    if (guest) guestKick();
+  }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+
+  function parseColour(c) {
+    if (typeof c === 'string') {
+      const mm = /^#?([0-9a-f]{6})$/i.exec(c.trim());
+      if (!mm) return null;
+      const n = parseInt(mm[1], 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    if (!c || typeof c.length !== 'number' || c.length < 3) return null;
+    const out = [+c[0], +c[1], +c[2]];
+    for (let i = 0; i < 3; i++) { if (!isFinite(out[i])) return null; out[i] = Math.min(255, Math.max(0, out[i])); }
+    return out;
+  }
+  // where a wave starts: an element's centre or { x, y } in viewport px -> field space, plus how far the screen reaches from there
+  function waveOrigin(o) {
+    let x = NaN, y = NaN;
+    if (o && typeof o.getBoundingClientRect === 'function') {
+      const r = o.getBoundingClientRect();
+      if (r.width || r.height) { x = r.left + r.width / 2; y = r.top + r.height / 2; }
+    } else if (o) { x = +o.x; y = +o.y; }
+    if (!isFinite(x) || !isFinite(y)) return null;
+    const fx = (x - cssW / 2) / cssH, fy = -(y - cssH / 2) / cssH, hx = cssW / cssH / 2;
+    return { x: fx, y: fy, reach: Math.hypot(Math.abs(fx) + hx, Math.abs(fy) + 0.5) };
+  }
+  /**
+   * Lend the veils a palette, or take it back.
+   *   colours  up to five [r, g, b] (0-255) or '#rrggbb', most prominent first; null / [] = the flavour's own colours
+   *   opts     { fade: ms, origin: Element | { x, y } (viewport px; the colours spread from there), bloom: false to skip the extra light }
+   * Returns true when a guest palette is (now) up. Never throws; calling it again with the same colours does nothing.
+   */
+  function setPalette(colours, opts) {
+    try {
+      opts = opts || {};
+      const list = [];
+      if (colours && typeof colours !== 'string' && typeof colours.length === 'number') {
+        for (let i = 0; i < colours.length && list.length < 5; i++) { const c = parseColour(colours[i]); if (c) list.push(c); }
+      }
+      const cols = list.length ? list : null;
+      const key = (c) => (c ? c.join('|') : '');
+      if (key(cols) === key(guest ? guest.B.cols : null)) return !!cols;
+      const reduced = reducedQuery.matches, live = glReady && !lost && !!themeNow;
+      let fade = +opts.fade;
+      if (!(fade >= 0)) fade = cols ? GUEST_FADE_MS : GUEST_LEAVE_MS;
+      fade = Math.min(fade, 20000);
+      // reduced motion: a plain quick fade where a frame is cheap, one redraw where it is not
+      if (reduced) fade = live && !heavy ? Math.min(fade, 400) : 0;
+      const now = performance.now(), T = themeTo || readTheme();
+      guestT = T;
+      if (!guest) {
+        const showing = palOf(themeNow || T);
+        guest = { A: newLayer(null, null, showing), B: null, wave: null };
+        guest.B = guest.A;
+      }
+      const g = guest, to = cols ? adapt(cols, T) : null;
+      const from = cols && running && !reduced && fade > 0 && !g.wave ? waveOrigin(opts.origin) : null;
+      if (from) {
+        // outside the front everything stays as it is; behind it the new palette is already complete
+        g.B = newLayer(cols, to, Float32Array.from(to));
+        g.wave = { t0: now, dur: fade, x: from.x, y: from.y, reach: from.reach, bloom: opts.bloom === false ? 0 : GUEST_BLOOM };
+      } else if (g.wave) {
+        // a wave is still travelling: both sides cross-fade where they are
+        retarget(g.B, cols, to, now, Math.min(fade, 1400));
+        if (!cols) retarget(g.A, null, null, now, fade);
+      } else {
+        retarget(g.A, cols, to, now, fade);
+        g.B = g.A;
+      }
+      guestKick();
+      return !!cols;
+    } catch (err) {
+      if (window.console) console.warn('living-bg: setPalette', err);
+      return false;
+    }
+  }
+  /**
+   * One soft bloom through the veils from origin, colours unchanged (a new track of the same
+   * album). Only while a guest palette is up, the picture is animating, and no wave is on its way.
+   */
+  function pulse(origin) {
+    try {
+      if (!guest || guest.wave || !guest.A.cols || !running || reducedQuery.matches) return false;
+      const from = waveOrigin(origin);
+      if (!from) return false;
+      const A = guest.A;
+      guest.B = { cols: A.cols, to: A.to, from: A.from, t0: A.t0, dur: A.dur, now: Float32Array.from(A.now) };
+      guest.wave = { t0: performance.now(), dur: GUEST_FADE_MS, x: from.x, y: from.y, reach: from.reach, bloom: GUEST_BLOOM };
+      return true;
+    } catch (_) { return false; }
+  }
+  const api = window.__livingBg = window.__livingBg || {};
+  api.setPalette = setPalette;
+  api.pulse = pulse;
+
   // ---- events -------------------------------------------------------------
   // Nothing heavy ever runs on the scroll path. While animating, the loop reads scrollY itself.
   // When still: a capable GPU gets at most one frame per tick (and none once the hero is
@@ -1005,7 +1336,7 @@ void main() {
   // ---- debug / tuning hook ------------------------------------------------
   function installHook() {
     const sync = () => { const s = scrollState(); scrollV = edgeV = s.v; calm = s.calm; };
-    window.__livingBg = {
+    Object.assign(api, {
       /** Freeze on an exact time (seconds) and draw that frame. */
       setTime(t) { stop(); frozenTime = +t; intro = 1; sync(); themeFrom = null; draw(performance.now()); },
       play() { frozenTime = null; if (!still) start(); },
@@ -1014,7 +1345,7 @@ void main() {
       pause() { stop(); },
       redraw() { sync(); draw(performance.now()); },
       set(o) { if ('calm' in o) calm = o.calm; if ('intro' in o) intro = o.intro; if ('scroll' in o) scrollV = o.scroll; if ('pointer' in o) { pointer.x = pointer.tx = o.pointer[0]; pointer.y = pointer.ty = o.pointer[1]; pointer.p = pointer.tp = 1; } draw(performance.now()); },
-      info() { return { running, still, heavy, draws, quiet: quiet.map((q) => q.map((v) => (v == null ? null : +v.toFixed(3)))), heroEnd, lost, software, scale, quality, size: [bufW, bufH], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
+      info() { return { running, still, heavy, draws, guest: guest ? { colours: guest.B.cols, adapted: guest.B.to ? Array.from(guest.B.to, toSrgb) : null, wave: !!guest.wave, moving: guestMoving, css: guestCssKey } : null, quiet: quiet.map((q) => q.map((v) => (v == null ? null : +v.toFixed(3)))), heroEnd, lost, software, scale, quality, size: [bufW, bufH], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
       /** The rendered frame (RGBA, bottom-up) — used to verify text contrast. */
       pixels() { draw(performance.now()); return local.pixels(); },
       /** Time one finished draw (ms), optionally at another heavy-mode pixel budget. */
@@ -1027,6 +1358,8 @@ void main() {
         local.finish();
         return { ms: performance.now() - t0, size: [bufW, bufH] };
       },
-    };
+      /** Hold a guest palette's wave at a fraction (0..1) of its way, for looking at it. */
+      seekGuest(k) { if (guest && guest.wave) { guest.wave.dur = 1e9; guest.wave.t0 = performance.now() - k * 1e9; } requestDraw(true); },
+    });
   }
 })();

@@ -2924,21 +2924,34 @@ a.setup-chip:hover::after {
   vertical-align: -1px;
 }
 
+/* The bars are scaled, not resized: a height animation lays the terminal line out again on
+   every frame; a transform is left to the compositor. Same look (they grow from the bottom). */
 .cli-equalizer .cli-bar {
   width: 2.5px;
+  height: 100%;
   background: var(--ctp-green);
   border-radius: 1px;
+  transform-origin: 50% 100%;
   animation: cliSoundBars 0.75s ease-in-out infinite alternate;
 }
 
-.cli-equalizer .cli-bar:nth-child(1) { height: 40%; animation-delay: 0.1s; }
-.cli-equalizer .cli-bar:nth-child(2) { height: 100%; animation-delay: 0.3s; }
-.cli-equalizer .cli-bar:nth-child(3) { height: 60%; animation-delay: 0.2s; }
-.cli-equalizer .cli-bar:nth-child(4) { height: 85%; animation-delay: 0.4s; }
+.cli-equalizer .cli-bar:nth-child(1) { transform: scaleY(0.4); animation-delay: 0.1s; }
+.cli-equalizer .cli-bar:nth-child(2) { transform: scaleY(1); animation-delay: 0.3s; }
+.cli-equalizer .cli-bar:nth-child(3) { transform: scaleY(0.6); animation-delay: 0.2s; }
+.cli-equalizer .cli-bar:nth-child(4) { transform: scaleY(0.85); animation-delay: 0.4s; }
 
 @keyframes cliSoundBars {
-  0% { height: 25%; }
-  100% { height: 100%; }
+  0% { transform: scaleY(0.25); }
+  100% { transform: scaleY(1); }
+}
+
+/* Where the living background has settled for a still picture (.is-heavy: software rendering,
+   .is-veiled: no WebGL) every frame of a running animation is composited on the CPU —
+   measured on such a browser: these four bars alone took about half a core (40–60%) for as
+   long as music was in the presence. There the status badges hold still (the bars at their uneven resting
+   heights; assets/music.js, when it runs, moves them once a second with its clock). */
+.background-animation:is(.is-heavy, .is-veiled) ~ .hero :is(.cli-equalizer .cli-bar, .cli-game-dot, .cli-stream-dot) {
+  animation: none;
 }
 
 .cli-game-badge {

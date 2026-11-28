@@ -28,14 +28,14 @@
     function describePresence(data) {
         const status = ['online', 'idle', 'dnd'].indexOf(data.discord_status) !== -1 ? data.discord_status : 'offline';
         const label = { online: 'online', idle: 'idle', dnd: 'do not disturb', offline: 'offline' }[status];
-        let doing = '';
+        let doing = '', kind = '';
         if (status !== 'offline') {
             const acts = (Array.isArray(data.activities) ? data.activities : []).filter(Boolean);
             const ofType = function (type) { return acts.find(function (a) { return a.type === type && a.name; }); };
             const music = acts.find(function (a) { return a.type === 2 || /music/i.test(a.name || ''); });
             const custom = acts.find(function (a) { return a.type === 4 && a.state; });
-            if (data.listening_to_spotify && data.spotify && data.spotify.song) doing = 'listening to ' + data.spotify.song;
-            else if (music) doing = 'listening to ' + (music.details || music.state || music.name);
+            if (data.listening_to_spotify && data.spotify && data.spotify.song) { doing = 'listening to ' + data.spotify.song; kind = 'music'; }
+            else if (music) { doing = 'listening to ' + (music.details || music.state || music.name); kind = 'music'; }
             else if (ofType(1)) doing = 'streaming ' + ofType(1).name;
             else if (ofType(3)) doing = 'watching ' + ofType(3).name;
             else if (ofType(5)) doing = 'competing in ' + ofType(5).name;
@@ -45,7 +45,7 @@
                 doing = (isTool ? 'in ' : 'playing ') + name;
             } else if (custom) doing = custom.state;
         }
-        return { status: status, text: doing ? label + ' · ' + doing : label };
+        return { status: status, label: label, doing: doing, kind: kind, text: doing ? label + ' · ' + doing : label };
     }
     function showPresence(data) {
         if (!data || !presenceLine) return;
@@ -54,7 +54,18 @@
         mark.className = 'presence-mark';
         mark.setAttribute('aria-hidden', 'true');
         presenceLine.textContent = '';
-        presenceLine.append(mark, now.text);
+        if (now.kind === 'music' && window.__music) {
+            // With assets/music.js running, "listening to …" is its own element: while the
+            // now-playing card shows the track, music.css folds that half away so the page
+            // does not say it twice.
+            const doing = document.createElement('span');
+            doing.className = 'presence-doing';
+            doing.dataset.kind = now.kind;
+            doing.textContent = ' · ' + now.doing;
+            presenceLine.append(mark, now.label, doing);
+        } else {
+            presenceLine.append(mark, now.text);
+        }
         presenceLine.title = 'Discord: ' + now.text;
         presenceLine.dataset.status = now.status;
         if (presenceDot) {
