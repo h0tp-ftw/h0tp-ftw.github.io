@@ -786,13 +786,26 @@ main:focus-visible {
 /* ---------- 6. Theme switcher ---------- */
 
 .top-nav-container {
+  /* One height for everything in the top-right cluster (switcher, palette chip). */
+  --cluster-h: 2.75rem;
   top: 1.25rem;
   right: 1.25rem;
+  gap: 0.5rem;
+}
+
+/* The command palette's chip joins the cluster: same height and surface as the switcher. */
+.top-nav-container > .cmdk-trigger {
+  height: var(--cluster-h);
+  border-color: var(--hairline);
+  background: var(--surface-float);
+  box-shadow: var(--shadow-float);
 }
 
 .theme-switcher {
+  box-sizing: border-box;
+  height: var(--cluster-h);
   gap: 2px;
-  padding: 4px;
+  padding: 3px;
   border: 1px solid var(--hairline);
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
@@ -803,8 +816,8 @@ main:focus-visible {
 .theme-btn {
   position: relative;
   width: auto;
-  min-width: 2.25rem;
-  height: 2.25rem;
+  min-width: calc(var(--cluster-h) - 8px);
+  height: calc(var(--cluster-h) - 8px);
   padding: 0 0.5625rem;
   color: var(--ctp-subtext0);
 }
@@ -910,13 +923,16 @@ main:focus-visible {
 
 @media (max-width: 1023.98px) {
   .top-nav-container {
+    --cluster-h: 3rem;
     top: 0.85rem;
     right: 0.85rem;
   }
 
+  .top-nav-container > .cmdk-trigger {
+    min-width: var(--cluster-h);
+  }
+
   .theme-btn {
-    min-width: 2.5rem;
-    height: 2.5rem;
     padding: 0 0.6875rem;
   }
 
@@ -1090,7 +1106,7 @@ a.setup-chip:focus-visible::after {
   margin-top: 0;
   padding: 0;
   border-top: 1px solid var(--hairline);
-  background: color-mix(in srgb, var(--ctp-mantle) 70%, transparent);
+  background: color-mix(in srgb, var(--ctp-mantle) 86%, transparent);
   text-align: left;
 }
 
@@ -1242,6 +1258,24 @@ a.setup-chip:focus-visible::after {
   font-size: var(--fs-sm);
   line-height: 1.6;
   color: var(--ctp-subtext0);
+}
+
+/* Right-hand controls: the pets switch (added by pets.js) sits beside "back to top". */
+.footer-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.footer-actions .pets-toggle {
+  order: -1;
+  min-height: 0;
+  height: 2.5rem;
+  margin: 0;
+  font-size: var(--fs-xs);
+  letter-spacing: 0;
 }
 
 .footer-top {
