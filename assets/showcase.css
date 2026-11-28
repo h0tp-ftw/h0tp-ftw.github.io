@@ -560,8 +560,8 @@ a.sc-person:focus-visible {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   /* room for the hover lift + focus ring inside the clipped drawer */
-  padding: 30px 5px 8px;
-  margin-inline: -5px;
+  padding: 30px 8px 10px;
+  margin-inline: -8px;
 }
 
 .sc-index-label {
@@ -732,6 +732,8 @@ a.sc-person:focus-visible {
    ============================================ */
 
 .projects-grid.sc-stars-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
@@ -833,6 +835,9 @@ a.sc-person:focus-visible {
 
 /* the two section buttons: calmer, same family as the rest */
 .surprise-section .surprise-actions {
+  /* above the grid, so dealt cards slide out from behind the button */
+  position: relative;
+  z-index: 2;
   gap: 0.75rem;
   margin-bottom: 2.25rem;
 }
@@ -934,8 +939,8 @@ a.sc-person:focus-visible {
   min-height: 0;
   overflow: hidden;
   /* keep focus rings and hover lift inside the clip */
-  padding: 6px 6px 10px;
-  margin: -6px -6px 0;
+  padding: 8px 8px 10px;
+  margin: -8px -8px 0;
 }
 
 .all-stars-inline.sc-collapse.collapsed .sc-collapse-inner {
@@ -1701,6 +1706,14 @@ a.sc-person:focus-visible {
 
   .sc-tile--bare .sc-tile-name {
     font-size: 1.22rem;
+  }
+
+  .sc-tile-sigil {
+    display: none;
+  }
+
+  .sc-tile--bare .sc-meta {
+    padding-right: 0;
   }
 
   .sc-tile-text {

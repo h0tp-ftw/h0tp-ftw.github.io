@@ -73,7 +73,9 @@
     }
 
     function cleanText(text) {
-        return String(text || '').replace(/\s+/g, ' ').trim();
+        return String(text || '')
+            .replace(/(^|\s):[a-z0-9_+-]+:(?=\s|$)/gi, '$1')   // GitHub emoji shortcodes (":rocket:") render as noise here
+            .replace(/\s+/g, ' ').trim();
     }
 
     function timeAgo(iso) {
@@ -132,6 +134,8 @@
 
     // ---------- pointer spotlight (CSS vars, rAF-throttled, fine pointers only) ----------
 
+    var REACH = 380;   // px beyond a card's edge at which its glow can still be seen
+
     function spotlight(container) {
         if (container.__scSpot) return;
         container.__scSpot = true;
@@ -143,10 +147,22 @@
             raf = requestAnimationFrame(function () {
                 raf = 0;
                 var cards = container.querySelectorAll('.sc-card');
-                for (var i = 0; i < cards.length; i++) {
-                    var r = cards[i].getBoundingClientRect();
-                    cards[i].style.setProperty('--mx', (pending.clientX - r.left).toFixed(1) + 'px');
-                    cards[i].style.setProperty('--my', (pending.clientY - r.top).toFixed(1) + 'px');
+                var rects = [], i;
+                for (i = 0; i < cards.length; i++) rects.push(cards[i].getBoundingClientRect());   // read…
+                for (i = 0; i < cards.length; i++) {                                                // …then write
+                    var r = rects[i], x = pending.clientX, y = pending.clientY;
+                    var far = x < r.left - REACH || x > r.right + REACH || y < r.top - REACH || y > r.bottom + REACH;
+                    if (far) {
+                        if (!cards[i].__scFar) {          // park the glow once, then leave the card alone
+                            cards[i].__scFar = true;
+                            cards[i].style.setProperty('--mx', '-999px');
+                            cards[i].style.setProperty('--my', '-999px');
+                        }
+                        continue;
+                    }
+                    cards[i].__scFar = false;
+                    cards[i].style.setProperty('--mx', (x - r.left).toFixed(1) + 'px');
+                    cards[i].style.setProperty('--my', (y - r.top).toFixed(1) + 'px');
                 }
             });
         }, { passive: true });
@@ -537,11 +553,24 @@
             var anchorTop = btn.getBoundingClientRect().top;
             more.classList.toggle('is-open', open);
             if (!open) {
-                var until = performance.now() + (mqReduce.matches ? 60 : 620);
-                (function hold() {
+                var holding = true;
+                var settle = function () {
                     var drift = btn.getBoundingClientRect().top - anchorTop;
-                    if (Math.abs(drift) > 0.5) window.scrollBy(0, drift);
-                    if (performance.now() < until) requestAnimationFrame(hold);
+                    if (Math.abs(drift) > 0.5) window.scrollBy({ top: drift, behavior: 'instant' });
+                };
+                var release = function (e) {
+                    if (e && (e.target !== more || e.propertyName !== 'grid-template-rows')) return;
+                    if (!holding) return;
+                    holding = false;
+                    more.removeEventListener('transitionend', release);
+                    if (!open) settle();
+                };
+                more.addEventListener('transitionend', release);
+                setTimeout(release, 2000);
+                (function hold() {
+                    if (!holding || open) return;
+                    settle();
+                    requestAnimationFrame(hold);
                 })();
             }
         });
@@ -708,6 +737,8 @@
                 '<span>' + esc(def.label) + '</span><span class="sc-chip-count"></span>';
             chips.appendChild(chip);
         });
+
+        if (chipDefs.length < 2) chips.hidden = true;
 
         function matchesLang(repo, lang) {
             if (!lang) return true;
