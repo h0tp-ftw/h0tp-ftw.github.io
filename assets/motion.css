@@ -43,13 +43,30 @@
    2. Pre-paint holding states (only while .motion is set)
    -------------------------------------------- */
 
-/* Hero waits (a few ms) for its entrance to be armed. */
-html.motion:not(.m-hero-init) .hero > * {
+/* Hero and page chrome wait (a few ms) for the entrance to be armed. */
+html.motion:not(.m-hero-init) .hero > *,
+html.motion:not(.m-hero-init) :is(.top-nav-container, .floating-nav) {
   opacity: 0;
 }
 
+/* The cat perches on the terminal: it fades in once the window has landed. */
+html.motion:not(.m-hero-settled) #oneko {
+  opacity: 0 !important;
+}
+
+html.motion:not(.m-hero-done) #oneko {
+  transition: opacity 0.6s ease;
+}
+
+/* The terminal types its own boot lines once its script is up. Until then
+   (or until the window has landed, whichever comes first) the static lines
+   stay out of sight, layout kept, rather than show and be yanked away. */
+html.motion:not(.m-dcl) .hero .terminal-output > * {
+  visibility: hidden;
+}
+
 /* Static reveal targets below the hero wait for the observer. */
-html.motion:not(.m-ready) :is(.section-header, .setup-panel, .surprise-actions) {
+html.motion:not(.m-ready) :is(.section-header, .setup-grid, .setup-panel, .surprise-actions) {
   opacity: 0;
 }
 
@@ -61,6 +78,12 @@ html.motion .m-reveal {
 }
 
 /* Characters of the hero headline while they are split for the entrance. */
+/* The wrapper stands in for a text node: in a flex headline it must keep the
+   text's place (order 0) whatever the headline says about its element children. */
+.m-split {
+  order: 0 !important;
+}
+
 .m-word {
   display: inline-block;
   white-space: nowrap;
@@ -84,7 +107,7 @@ html.motion .m-reveal {
 @media print {
   html.motion .m-reveal,
   html.motion .hero > *,
-  html.motion :is(.section-header, .setup-panel, .surprise-actions) {
+  html.motion :is(.section-header, .setup-grid, .setup-panel, .surprise-actions) {
     opacity: 1 !important;
   }
 }
@@ -96,6 +119,11 @@ html.motion .m-reveal {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
+}
+
+/* the page stays clickable under the transition */
+html.m-theming::view-transition {
+  pointer-events: none;
 }
 
 html.m-theming::view-transition-group(root) {
@@ -197,33 +225,42 @@ html.m-js .scroll-progress::after {
    5. Micro-interactions
    -------------------------------------------- */
 
-/* Magnetic targets: JS writes --m-mx / --m-my, CSS does the easing. */
+/* Magnetic targets: JS writes --m-mx / --m-my, CSS does the easing.
+   The transition lists repeat what the base styles animate for these two
+   controls and add translate; --m-mag-t is the magnet's own timing. */
 html.motion .m-magnet {
+  --m-mag-t: 0.7s var(--m-ease-spring);
   translate: var(--m-mx, 0px) var(--m-my, 0px);
-  transition:
-    all 0.3s ease,
-    translate 0.7s var(--m-ease-spring),
-    scale 0.16s ease;
 }
 
 html.motion .m-magnet.m-mag-on {
+  --m-mag-t: 0.22s var(--m-ease);
+}
+
+html.motion .hero-link.m-magnet {
   transition:
-    all 0.3s ease,
-    translate 0.22s var(--m-ease),
-    scale 0.16s ease;
+    transform 200ms var(--ease-out, ease),
+    background-color var(--t-fast, 160ms) ease,
+    border-color var(--t-fast, 160ms) ease,
+    color var(--t-fast, 160ms) ease,
+    box-shadow var(--t-fast, 160ms) ease,
+    translate var(--m-mag-t);
+}
+
+html.motion .nav-item.m-magnet {
+  transition:
+    background-color var(--t-fast, 160ms) ease,
+    color var(--t-fast, 160ms) ease,
+    transform var(--t-fast, 160ms) ease,
+    translate var(--m-mag-t);
 }
 
 html.motion .m-magnet > svg {
   translate: calc(var(--m-mx, 0px) * 0.3) calc(var(--m-my, 0px) * 0.3);
-  transition: translate 0.7s var(--m-ease-spring);
-}
-
-html.motion .m-magnet.m-mag-on > svg {
-  transition: translate 0.22s var(--m-ease);
+  transition: translate var(--m-mag-t);
 }
 
 /* Press states (buttons already scale via the base stylesheet). */
-html.m-js a.hero-link:active,
 html.m-js a.setup-chip:active {
   scale: 0.97;
 }

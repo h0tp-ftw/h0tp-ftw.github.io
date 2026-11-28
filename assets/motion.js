@@ -41,7 +41,7 @@
   function bail() {
     // Never leave content hidden: drop every holding state.
     root.classList.remove('motion');
-    root.classList.add('m-hero-init', 'm-ready');
+    root.classList.add('m-hero-init', 'm-hero-settled', 'm-ready', 'm-dcl');
     var hidden = document.querySelectorAll('.m-reveal');
     for (var i = 0; i < hidden.length; i++) hidden[i].classList.remove('m-reveal');
   }
@@ -115,8 +115,19 @@
         }
         wrap.appendChild(word);
       });
+      // Separate boxes lose the font's kerning; measure before and after and
+      // hand the difference back so nothing shifts when the text is restored.
+      var before = 0;
+      try { var range = document.createRange(); range.selectNodeContents(node); before = range.getBoundingClientRect().width; } catch (_) { before = 0; }
       node.parentNode.replaceChild(wrap, node);
       undo.push(function () { if (wrap.parentNode) wrap.parentNode.replaceChild(node, wrap); });
+      if (before && pieces.length > 1) {
+        var drift = wrap.getBoundingClientRect().width - before;
+        if (Math.abs(drift) > 0.2 && Math.abs(drift) < 12) {
+          var ls = parseFloat(getComputedStyle(wrap).letterSpacing) || 0;
+          wrap.style.letterSpacing = (ls - drift / pieces.length) + 'px';
+        }
+      }
 
       if (gradientHost) {
         // Gradient text is painted by the parent's background clipped to its
@@ -213,26 +224,37 @@
     if (heroDone) return;
     heroDone = true;
     var hero = document.getElementById('hero') || document.querySelector('.hero');
-    if (!full || !hero) { root.classList.add('m-hero-init'); return; }
+    if (!full || !hero) { root.classList.add('m-hero-init', 'm-hero-settled'); return; }
 
     // If the page opened scrolled past the hero (reload, #anchor) skip the show.
     var skip = (window.scrollY || 0) > window.innerHeight * 0.6;
-    if (skip) { root.classList.add('m-hero-init'); return; }
+    if (skip) { root.classList.add('m-hero-init', 'm-hero-settled'); return; }
 
     var avatar = hero.querySelector('.profile-image');
+    var eyebrow = hero.querySelector('.hero-eyebrow');
     var title = hero.querySelector('.username') || hero.querySelector('h1');
+    var lede = hero.querySelector('.hero-lede');
     var term = hero.querySelector('.terminal-window');
+    var cue = hero.querySelector('.scroll-cue');
     var links = $all('.hero-links > *', hero);
     if (!links.length) links = $all('.hero-link', hero);
-    var known = [avatar, title, term].concat(links).filter(Boolean);
-    var last = null;
+    var known = [avatar, eyebrow, title, lede, term, cue].concat(links).filter(Boolean);
     var anims = [];
-    function track(a) { anims.push(a); return a; }
+    function track(a) { if (a) anims.push(a); return a; }
+    // "from" only: the animation lands on whatever the stylesheet says, so
+    // states owned by other features (hidden dock, faded cue) are respected.
+    function from(el, frame, delay, duration) {
+      try {
+        frame.offset = 0;
+        return el.animate([frame], { duration: duration || 700, delay: delay || 0, easing: EASE, fill: 'backwards' });
+      } catch (_) { return null; }
+    }
 
-    // t = 0       avatar settles out of a soft blur
-    if (avatar) track(rise(avatar, 0, { y: 14, scale: 0.82, blur: 10, duration: 900 }));
+    // t = 0       identity: avatar settles out of a soft blur, its label slides in beside it
+    if (avatar) track(rise(avatar, 0, { y: 10, scale: 0.8, blur: 8, duration: 900 }));
+    if (eyebrow) track(from(eyebrow, { opacity: 0, translate: '-12px 0' }, 90, 750));
 
-    // t = 120ms   headline, character by character
+    // t = 140ms   headline, character by character; the mascot pops in last
     var split = null;
     if (title) {
       split = splitHeadline(title, 'char');
@@ -240,13 +262,12 @@
       split.units.forEach(function (u) {
         if (u.kind === 'text') {
           track(u.el.animate(
-            [{ opacity: 0, translate: '0 0.55em', filter: 'blur(6px)' },
+            [{ opacity: 0, translate: '0 0.5em', filter: 'blur(6px)' },
              { opacity: 1, translate: '0 0', filter: 'blur(0px)' }],
             { duration: 700, delay: t, easing: EASE, fill: 'backwards' }));
           t += 34;
         } else {
-          // mascots and other inline elements pop in with a little spring
-          t += 60;
+          t += 70;
           track(u.el.animate(
             [{ opacity: 0, translate: '0 0.4em', scale: '0.6' },
              { opacity: 1, translate: '0 0', scale: '1' }],
@@ -256,23 +277,35 @@
       });
     }
 
-    // t = 380ms   terminal window lifts in, its lines print one after another
+    // t = 220ms   terminal window lifts in. Only the frame: what is printed
+    //             inside belongs to the terminal itself (it types its own boot).
     if (term) {
-      track(rise(term, 380, { y: 36, scale: 0.965, duration: 900 }));
-      var lines = $all('.terminal-output > *', term);
-      var prompt = term.querySelector('.terminal-interactive-line');
-      if (prompt) lines.push(prompt);
-      lines.forEach(function (line, i) {
-        track(line.animate(
-          [{ opacity: 0, translate: '-6px 0' }, { opacity: 1, translate: '0 0' }],
-          { duration: 420, delay: 580 + i * 55, easing: EASE, fill: 'backwards' }));
-      });
+      var termIn = track(rise(term, 220, { y: 30, scale: 0.975, duration: 850 }));
+      // The static lines stay out of sight while the window travels, so the
+      // terminal's script can type them. If that script has not arrived by the
+      // time the window lands (slow network), show them as they are instead.
+      termIn.finished.then(function () {
+        if (root.classList.contains('m-dcl')) return;
+        root.classList.add('m-dcl');
+        var output = term.querySelector('.terminal-output');
+        if (output) output.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+      }, function () {});
     }
 
-    // t = 660ms   the two calls to action
+    // t = 480ms   the sentence under the headline, then the calls to action
+    if (lede) track(rise(lede, 480, { y: 16, duration: 750 }));
     links.forEach(function (link, i) {
-      last = track(rise(link, 660 + i * 80, { y: 18, duration: 650 }));
+      track(rise(link, 620 + i * 80, { y: 16, duration: 650 }));
     });
+
+    // page chrome eases in around the composition instead of sitting there from frame 0
+    var chrome = document.querySelector('.top-nav-container');
+    if (chrome) track(from(chrome, { opacity: 0, translate: '0 -10px' }, 380, 750));
+    var rail = document.querySelector('.floating-nav');
+    if (rail && window.matchMedia('(min-width: 1024px)').matches) {
+      track(from(rail, { opacity: 0, translate: '12px 0' }, 520, 750));
+    }
+    if (cue) track(from(cue, { opacity: 0, translate: '0 -6px' }, 1050, 900));
 
     // Anything else a redesign adds to the hero still gets a graceful entrance.
     var container = hero.querySelector('.hero-content') || hero;
@@ -282,11 +315,13 @@
     others.forEach(function (child, i) { track(rise(child, 300 + i * 90, { y: 20 })); });
     if (container !== hero) {
       $all(':scope > *', hero).forEach(function (child) {
-        if (child !== container && !child.contains(container)) track(rise(child, 300, { y: 20 }));
+        if (child !== container && !child.contains(container) && known.indexOf(child) < 0) track(rise(child, 300, { y: 20 }));
       });
     }
 
     root.classList.add('m-hero-init');
+    // the cat perched on the terminal arrives once there is a terminal to perch on
+    setTimeout(function () { root.classList.add('m-hero-settled'); }, 760);
 
     // Put the headline back exactly as it was once the characters have landed.
     var finish = safe(function () {
@@ -334,33 +369,60 @@
     el.classList.add('m-in');
   }
 
+  // How fast the page is moving, so reveals can get out of the way:
+  //   1    normal entrance
+  //   0.5  one big jump (Page Down, a jump link): a brisk version
+  //   0    a sustained fling: things are simply there (a 160ms fade)
+  var scrollLog = [];
+  var lastScrollY = window.scrollY || 0;
+  window.addEventListener('scroll', function () {
+    var y = window.scrollY || 0;
+    scrollLog.push({ t: performance.now(), d: Math.abs(y - lastScrollY) });
+    if (scrollLog.length > 24) scrollLog.shift();
+    lastScrollY = y;
+  }, { passive: true });
+
+  var lastPace = 1;
+  function pace() {
+    var now = performance.now();
+    var travelled = 0, jump = 0;
+    for (var i = 0; i < scrollLog.length; i++) {
+      if (now - scrollLog[i].t > 160) continue;
+      travelled += scrollLog[i].d;
+      jump = Math.max(jump, scrollLog[i].d);
+    }
+    var speed = travelled / 160;               // px per ms over the last 160ms
+    if (speed > 3.2 && jump < travelled * 0.8) return 0;   // sustained fling (about 3+ screens a second)
+    if (speed > 1.3 || jump > 400) return 0.5;
+    return 1;
+  }
+
+  function anim(el, frames, duration, delay, extra) {
+    var opts = { duration: duration, delay: delay, easing: EASE, fill: 'backwards' };
+    if (extra) for (var k in extra) opts[k] = extra[k];
+    return el.animate(frames, opts);
+  }
+
   // Section titles: each word rises from behind its own clip edge (a mask-up
   // built from a static clip and a transform), then the markup is restored.
-  function playTitle(el, delay) {
+  function playTitle(el, delay, f) {
     var split = null;
     try { split = splitHeadline(el, 'word'); } catch (err) { split = null; }
     if (!split || !split.units.length) {
       if (split) split.undo();
-      return el.animate(
-        [{ opacity: 0, translate: '0 22px' }, { opacity: 1, translate: '0 0' }],
-        { duration: 760, delay: delay, easing: EASE, fill: 'backwards' });
+      return anim(el, [{ opacity: 0, translate: '0 18px' }, { opacity: 1, translate: '0 0' }], 600 * f, delay);
     }
     var anims = [];
     split.units.forEach(function (u, i) {
-      var d = delay + Math.min(i * 70, 420);
+      var d = delay + Math.min(i * 45, 225) * f;
       anims.push(u.kind === 'text'
-        ? u.el.animate(
-            [{ translate: '0 118%' }, { translate: '0 0' }],
-            { duration: 900, delay: d, easing: EASE, fill: 'backwards' })
-        : u.el.animate(
-            [{ opacity: 0, translate: '0 0.5em' }, { opacity: 1, translate: '0 0' }],
-            { duration: 800, delay: d, easing: EASE, fill: 'backwards' }));
+        ? anim(u.el, [{ translate: '0 118%' }, { translate: '0 0' }], 680 * f, d)
+        : anim(u.el, [{ opacity: 0, translate: '0 0.5em' }, { opacity: 1, translate: '0 0' }], 600 * f, d));
     });
     // A decorative underline, if the title has one, draws in underneath.
     try {
-      el.animate(
-        [{ opacity: 0, scale: '0 1', transformOrigin: '0 50%' }, { opacity: 1, scale: '1 1', transformOrigin: '0 50%' }],
-        { duration: 900, delay: delay + 260, easing: EASE, fill: 'backwards', pseudoElement: '::after' });
+      anim(el, [{ opacity: 0, scale: '0 1', transformOrigin: '0 50%' }, { opacity: 1, scale: '1 1', transformOrigin: '0 50%' }],
+        700 * f, delay + 160 * f, { pseudoElement: '::after' });
     } catch (_) { /* no pseudo-element animation support */ }
     var undo = safe(function () { if (split) { split.undo(); split = null; } });
     Promise.all(anims.map(function (a) { return a.finished.catch(function () {}); })).then(undo);
@@ -368,49 +430,72 @@
     return anims[anims.length - 1];
   }
 
-  function play(el, delay) {
+  // Every entrance is sized to read as "settled" within about 600ms of coming
+  // into view (the ease-out does most of its travel in the first third).
+  function play(el, delay, f) {
     var kind = el.__motion;
-    var anim;
+    if (!f) {
+      // moving too fast to watch: no travel, just a short fade
+      anim(el, [{ opacity: 0 }, { opacity: 1 }], 160, 0, { easing: 'ease-out' });
+      showNow(el);
+      return;
+    }
     if (kind === 'title') {
-      anim = playTitle(el, delay);
+      playTitle(el, delay, f);
+    } else if (kind === 'sheet') {
+      anim(el, [{ opacity: 0, translate: '0 24px' }, { opacity: 1, translate: '0 0' }], 620 * f, delay);
+      // then each column fills in: its label, then its chips, left to right
+      $all(':scope > *', el).slice(0, 12).forEach(function (panel, col) {
+        var parts = $all('.setup-panel-label, .setup-chip', panel);
+        if (!parts.length) parts = $all(':scope > *', panel);
+        parts.slice(0, 14).forEach(function (part, i) {
+          anim(part, [{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }],
+            380 * f, delay + (80 + Math.min(col, 5) * 40 + Math.min(i, 6) * 24) * f);
+        });
+      });
+    } else if (kind === 'lead') {
+      anim(el, [{ opacity: 0, translate: '-12px 0' }, { opacity: 1, translate: '0 0' }], 520 * f, delay);
+      // its hairline, if it has one, draws out to the edge of the column
+      try {
+        anim(el, [{ scale: '0 1', transformOrigin: '0 50%' }, { scale: '1 1', transformOrigin: '0 50%' }],
+          760 * f, delay + 60 * f, { pseudoElement: '::after' });
+      } catch (_) { /* no pseudo-element animation support */ }
     } else if (kind === 'card') {
       var quick = el.__motionQuick;
-      anim = el.animate(
-        [{ opacity: 0, translate: '0 ' + (quick ? 12 : 34) + 'px', scale: quick ? '1' : '0.97' },
+      anim(el,
+        [{ opacity: 0, translate: '0 ' + (quick ? 12 : 26) + 'px', scale: quick ? '1' : '0.975' },
          { opacity: 1, translate: '0 0', scale: '1' }],
-        { duration: quick ? 380 : 760, delay: delay, easing: EASE, fill: 'backwards' });
+        (quick ? 340 : 600) * f, delay);
       if (!quick) {
-        countUpWithin(el, delay + 150);
+        countUpWithin(el, delay + 120);
         // chips inside a setup panel follow their panel in, one by one
         $all('.setup-chip', el).slice(0, 12).forEach(function (chip, i) {
-          chip.animate(
-            [{ opacity: 0, translate: '-10px 0' }, { opacity: 1, translate: '0 0' }],
-            { duration: 520, delay: delay + 220 + i * 55, easing: EASE, fill: 'backwards' });
+          anim(chip, [{ opacity: 0, translate: '-8px 0' }, { opacity: 1, translate: '0 0' }],
+            420 * f, delay + (140 + Math.min(i, 6) * 32) * f);
         });
       }
     } else {
-      anim = el.animate(
-        [{ opacity: 0, translate: '0 22px' }, { opacity: 1, translate: '0 0' }],
-        { duration: 760, delay: delay, easing: EASE, fill: 'backwards' });
+      anim(el, [{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], 560 * f, delay);
     }
     showNow(el);
-    return anim;
   }
 
   var onIntersect = safe(function (entries) {
     var batch = [];
     entries.forEach(function (entry) {
       var el = entry.target;
-      if (entry.isIntersecting) {
-        batch.push({ el: el, rect: entry.boundingClientRect });
-        io.unobserve(el);
-      } else if (entry.boundingClientRect.bottom < 0 && entry.boundingClientRect.height > 0) {
-        // Already scrolled past (reload mid-page, jump links): no show needed.
+      if (!entry.isIntersecting) return;
+      io.unobserve(el);
+      if (entry.boundingClientRect.bottom < 0) {
+        // Already scrolled past (reload mid-page, End key, jump links): no show needed.
         showNow(el);
-        io.unobserve(el);
+      } else {
+        batch.push({ el: el, rect: entry.boundingClientRect });
       }
     });
     if (!batch.length) return;
+    var f = pace();
+    lastPace = f;
 
     // Group by parent so each header / grid choreographs on its own,
     // then cascade the groups from top to bottom.
@@ -436,25 +521,32 @@
       items.forEach(function (item) {
         if (item.rect.top - rowTop > 12) { row++; col = 0; rowTop = item.rect.top; } else { col++; }
         var quick = item.el.__motionQuick;
-        var step = quick ? 28 : (item.el.__motion === 'card' ? 70 : 100);
-        var d = Math.min((row + col) * step, quick ? 200 : 560);
-        // a subtitle waits for its title's words to land
-        if (hasTitle && item.el.__motion !== 'title') d += 220;
+        var step = quick ? 26 : (item.el.__motion === 'card' ? 55 : 70);
+        var d = Math.min((row + col) * step, quick ? 180 : 300);
+        if (hasTitle) {
+          // header order: eyebrow → title words → subtitle
+          var k = item.el.__motion;
+          d = k === 'lead' ? 0 : k === 'title' ? 70 : 230 + Math.min(Math.max(0, row - 2), 3) * 60;
+        }
         maxDelay = Math.max(maxDelay, d);
-        play(item.el, base + d);
+        play(item.el, (base + d) * f, f);
       });
-      base += Math.min(maxDelay, 160) + 90;
+      // what sits under a header follows close behind it
+      base += hasTitle ? 140 : Math.min(maxDelay, 120) + 60;
     });
   });
 
   function tagCards(scope) {
+    if (scope.closest && scope.closest('.sc-reveal')) return;
     if (scope.matches && scope.matches(CARD_SEL)) tag(scope, 'card');
     if (scope.querySelectorAll) $all(CARD_SEL, scope).forEach(function (c) { tag(c, 'card'); });
   }
 
   var initReveals = safe(function () {
     if (!full) return;
-    io = new IntersectionObserver(onIntersect, { threshold: 0, rootMargin: '0px 0px -7% 0px' });
+    // The root reaches far above the viewport, so anything the visitor has
+    // already passed counts as seen instead of waiting for a scroll back up.
+    io = new IntersectionObserver(onIntersect, { threshold: 0, rootMargin: '100000px 0px -7% 0px' });
 
     var inHero = function (el) { return !!el.closest('.hero, #hero'); };
 
@@ -463,15 +555,28 @@
       if (inHero(header)) return;
       var kids = $all(':scope > *', header);
       if (!kids.length) { tag(header, 'block'); return; }
+      var seenTitle = false;
       kids.forEach(function (kid) {
         var isTitle = kid.matches('.section-title, h1, h2, h3');
-        tag(kid, isTitle ? 'title' : 'block');
+        // what comes before the title (eyebrow / path label) leads the header in
+        tag(kid, isTitle ? 'title' : (seenTitle ? 'block' : 'lead'));
+        if (isTitle) seenTitle = true;
       });
+    });
+
+    // A setup grid that is one painted surface (a sheet with hairline dividers)
+    // arrives as one piece and its columns fill in; separate panels arrive as cards.
+    $all('.setup-grid').forEach(function (grid) {
+      var cs = getComputedStyle(grid);
+      var painted = cs.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor);
+      if (painted && !inHero(grid)) tag(grid, 'sheet');
     });
 
     // Existing reveal hooks + panels.
     $all('.fade-in-up, .fade-in-left, .fade-in-right, .setup-panel, .surprise-actions').forEach(function (el) {
       if (inHero(el) || el.matches('.section-header, .hero-content')) return;
+      var sheet = el.closest('.setup-grid');
+      if (sheet && sheet.__motion === 'sheet') return;
       tag(el, el.matches('.setup-panel') ? 'card' : 'block');
     });
 
@@ -494,6 +599,8 @@
             for (var i = 0; i < rec.addedNodes.length; i++) {
               var node = rec.addedNodes[i];
               if (node.nodeType !== 1 || node.matches(GRID_SEL) || node.matches(CARD_SEL)) continue;
+              // the showcase brings its own controls in (.sc-*): not ours to reveal
+              if (/(^|\s)sc-/.test(String(node.className)) || node.querySelector('[class^="sc-"], [class*=" sc-"]')) continue;
               if (node.matches('button, a') || node.querySelector('button, a')) {
                 if (!node.querySelector(GRID_SEL)) tag(node, 'block');
               }
@@ -562,9 +669,9 @@
   // ------------------------------------------------------------------
   // 3. THEME SWITCH: circular reveal from wherever the change came from
   // ------------------------------------------------------------------
-  var lastClick = { t: 0, x: 0, y: 0, target: null };
+  var lastClick = { t: 0, x: 0, y: 0, target: null, real: false };
   document.addEventListener('click', function (e) {
-    lastClick = { t: performance.now(), x: e.clientX, y: e.clientY, target: e.target };
+    lastClick = { t: performance.now(), x: e.clientX, y: e.clientY, target: e.target, real: e.isTrusted !== false };
   }, true);
 
   function centreOf(el) {
@@ -575,15 +682,19 @@
 
   function themeOrigin(name) {
     var o = null;
-    if (performance.now() - lastClick.t < 700 && lastClick.target && lastClick.target.closest) {
+    var active = document.activeElement;
+    var typing = !!(active && active.closest && active.closest('.terminal-window'));
+    // a real click on a theme button blooms from that button; a scripted one
+    // (the terminal's "theme" command presses the button for us) does not count
+    if (performance.now() - lastClick.t < 700 && lastClick.target && lastClick.target.closest && (lastClick.real || !typing)) {
       var btn = lastClick.target.closest('.theme-btn, [data-theme-val]');
       if (btn) o = centreOf(btn);
       else if (lastClick.x || lastClick.y) o = { x: lastClick.x, y: lastClick.y };
     }
     if (!o) {
       // typed "theme mocha" in the terminal: bloom out of the prompt
-      var a = document.activeElement;
-      if (a && a.closest && a.closest('.terminal-window')) {
+      var a = active;
+      if (typing) {
         var r = a.getBoundingClientRect();
         if (r.width) o = { x: r.left + 12, y: r.top + r.height / 2 };
       }
@@ -613,34 +724,43 @@
         return run();
       }
       var o = themeOrigin(name);
-      var feather = clamp(Math.round(window.innerWidth * 0.05), 28, 72);
-      var radius = Math.hypot(Math.max(o.x, window.innerWidth - o.x), Math.max(o.y, window.innerHeight - o.y)) + feather + 2;
-      root.style.setProperty('--m-vt-x', o.x + 'px');
-      root.style.setProperty('--m-vt-y', o.y + 'px');
-      root.style.setProperty('--m-vt-r', radius + 'px');
-      root.style.setProperty('--m-vt-feather', feather + 'px');
-      root.classList.add('m-theming');
-
-      var transition;
-      try {
-        transition = document.startViewTransition(function () {
-          root.classList.add('m-theme-snap');
-          run();
-        });
-      } catch (err) {
-        root.classList.remove('m-theming', 'm-theme-snap');
-        return run();
-      }
-      var unsnap = function () {
-        requestAnimationFrame(function () {
-          requestAnimationFrame(function () { root.classList.remove('m-theme-snap'); });
-        });
-      };
-      transition.ready.then(unsnap, unsnap);
       var token = (applyThemeWithReveal.__token = {});
-      transition.finished.then(null, function () {}).then(function () {
-        if (applyThemeWithReveal.__token !== token) return; // a newer switch owns the class
-        root.classList.remove('m-theming', 'm-theme-snap');
+      // other scripts read this class to tell a reveal is on its way
+      root.classList.add('m-theming');
+      // Start on a microtask: a caller that paints the flavour itself right
+      // after asking (the command palette has usually previewed it already)
+      // then gets a plain state update instead of a reveal of nothing.
+      Promise.resolve().then(function () {
+        if (applyThemeWithReveal.__token !== token) return;
+        if (root.getAttribute('data-theme') === name) { root.classList.remove('m-theming'); run(); return; }
+        var feather = clamp(Math.round(window.innerWidth * 0.05), 28, 72);
+        var radius = Math.hypot(Math.max(o.x, window.innerWidth - o.x), Math.max(o.y, window.innerHeight - o.y)) + feather + 2;
+        root.style.setProperty('--m-vt-x', o.x + 'px');
+        root.style.setProperty('--m-vt-y', o.y + 'px');
+        root.style.setProperty('--m-vt-r', radius + 'px');
+        root.style.setProperty('--m-vt-feather', feather + 'px');
+
+        var transition;
+        try {
+          transition = document.startViewTransition(function () {
+            root.classList.add('m-theme-snap');
+            run();
+          });
+        } catch (err) {
+          root.classList.remove('m-theming', 'm-theme-snap');
+          run();
+          return;
+        }
+        var unsnap = function () {
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () { root.classList.remove('m-theme-snap'); });
+          });
+        };
+        transition.ready.then(unsnap, unsnap);
+        transition.finished.then(null, function () {}).then(function () {
+          if (applyThemeWithReveal.__token !== token) return; // a newer switch owns the class
+          root.classList.remove('m-theming', 'm-theme-snap');
+        });
       });
     }
     applyThemeWithReveal.__motion = true;
@@ -718,6 +838,8 @@
   // ------------------------------------------------------------------
   var initLight = safe(function () {
     if (!full || !mqFine.matches || window.innerWidth < 768) return;
+    // The living background already leans toward the pointer; two lights is one too many.
+    if (document.querySelector('.background-animation canvas, .background-animation.is-live')) return;
     var light = document.createElement('div');
     light.className = 'm-light';
     light.setAttribute('aria-hidden', 'true');
@@ -853,6 +975,8 @@
   // BOOT
   // ------------------------------------------------------------------
   function boot() {
+    // From here the terminal's own script decides what its lines do.
+    root.classList.add('m-dcl');
     initHero();
     initReveals();
     initTheme();
@@ -872,5 +996,5 @@
   if (mqReduce.addEventListener) mqReduce.addEventListener('change', onReduce);
   else if (mqReduce.addListener) mqReduce.addListener(onReduce);
 
-  window.h0tpMotion = { scrollTo: scrollToElement, countUp: countUpWithin };
+  window.h0tpMotion = { scrollTo: scrollToElement, countUp: countUpWithin, pace: function () { return lastPace; } };
 })();
