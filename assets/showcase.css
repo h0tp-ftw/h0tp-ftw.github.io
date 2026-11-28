@@ -133,14 +133,14 @@ a.sc-person:focus-visible {
 }
 
 .sc-reveal.is-in {
-  animation: sc-rise 720ms var(--sc-ease) both;
-  animation-delay: calc(var(--i, 0) * 70ms);
+  animation: sc-rise 480ms var(--sc-ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
 }
 
 @keyframes sc-rise {
   from {
     opacity: 0;
-    transform: translateY(22px);
+    transform: translateY(16px);
   }
 
   to {
@@ -247,9 +247,8 @@ a.sc-person:focus-visible {
     transform: translate(2px, -2px);
   }
 
-  .sc-tile:hover .sc-tile-sigil {
-    opacity: 0.9;
-    transform: translateY(-3px);
+  .sc-tile:hover .sc-tile-art .sc-sprite {
+    --lit: 1;
   }
 }
 
@@ -510,27 +509,27 @@ a.sc-person:focus-visible {
   max-width: 38em;
 }
 
-.sc-tile--bare .sc-tile-name {
-  font-size: 1.55rem;
-  letter-spacing: -0.025em;
-}
-
-/* a description-less repo gets its own generated critter instead of filler text */
-.sc-tile-sigil {
-  position: absolute;
-  right: 22px;
-  bottom: 20px;
-  width: 42px;
-  height: 42px;
-  fill: currentColor;
-  color: var(--tile-accent);
-  opacity: 0.34;
-  transition: opacity 300ms ease, transform 400ms var(--sc-ease);
+/* a description-less repo: same title and footer as its siblings, and a small
+   line-up of its own generated critters where the description would be */
+.sc-tile-art {
+  align-self: flex-start;
+  display: grid;
+  margin: 0.3rem 0 0.9rem;
+  grid-template-columns: repeat(4, 28px);
+  gap: 12px 14px;
+  -webkit-mask-image: linear-gradient(100deg, #000 30%, transparent 96%);
+  mask-image: linear-gradient(100deg, #000 30%, transparent 96%);
   pointer-events: none;
 }
 
-.sc-tile--bare .sc-meta {
-  padding-right: 54px;
+.sc-tile-art .sc-sprite {
+  width: 28px;   /* 7 cells × 4px */
+  height: 28px;
+  --wake: var(--lit, 0);
+  opacity: calc(0.26 + var(--wake) * 0.6);
+  transition:
+    opacity 320ms ease calc(var(--k, 0) * 45ms),
+    transform 320ms var(--sc-ease) calc(var(--k, 0) * 45ms);
 }
 
 /* the index: everything else, compact */
@@ -632,7 +631,7 @@ a.sc-person:focus-visible {
   opacity: 1;
   transform: translateY(0);
   transition:
-    opacity 420ms ease calc(120ms + var(--i, 0) * 28ms),
+    opacity 300ms ease calc(60ms + var(--i, 0) * 18ms),
     transform 220ms var(--sc-ease),
     box-shadow 220ms var(--sc-ease);
 }
@@ -842,32 +841,44 @@ a.sc-person:focus-visible {
   margin-bottom: 2.25rem;
 }
 
+/* One button language across the site (foundation's .hero-link recipe):
+   primary = solid text-coloured pill that turns accent on hover,
+   secondary = hairline pill that takes an accent tint. */
 .surprise-section .surprise-btn,
 .surprise-section .show-all-btn-inline {
-  min-height: 48px;
-  padding: 0.7rem 1.4rem;
+  height: 3.25rem;
+  min-height: 0;
+  padding: 0 1.35rem 0 1.2rem;
+  gap: 0.65rem;
+  border: 1px solid transparent;
   border-radius: 999px;
+  box-shadow: none;
   font-family: var(--font-body);
-  font-size: 0.98rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
   transition:
     transform 200ms var(--sc-ease),
-    box-shadow 200ms ease,
-    background-color 200ms ease,
-    color 200ms ease;
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
 }
 
 .surprise-section .surprise-btn {
-  gap: 0.6rem;
-  background: var(--accent);
+  background: var(--ctp-text);
   color: var(--ctp-base);
-  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 80%, transparent);
 }
 
 .surprise-section .surprise-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 14px 28px -12px color-mix(in srgb, var(--accent) 90%, transparent);
+  background: var(--accent);
+  color: var(--ctp-base);
+  box-shadow: none;
+}
+
+.surprise-section .surprise-btn:active:not(:disabled),
+.surprise-section .show-all-btn-inline:active {
+  transform: translateY(0) scale(0.98);
 }
 
 .surprise-section .surprise-btn:disabled {
@@ -882,18 +893,17 @@ a.sc-person:focus-visible {
 }
 
 .surprise-section .show-all-btn-inline {
-  gap: 0.6rem;
-  border: 0;
-  background: var(--sc-surface);
-  box-shadow: inset 0 0 0 1px var(--sc-line-strong);
+  border-color: var(--sc-line-strong);
+  background: color-mix(in srgb, var(--ctp-mantle) 55%, transparent);
   color: var(--ctp-text);
 }
 
 .surprise-section .show-all-btn-inline:hover {
-  background: var(--sc-surface);
-  color: var(--accent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
-  transform: none;
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--accent-tint, color-mix(in srgb, var(--accent) 12%, transparent));
+  color: var(--ctp-text);
+  box-shadow: none;
 }
 
 .surprise-section .show-all-btn-inline .btn-count {
@@ -1817,16 +1827,8 @@ a.sc-person:focus-visible {
     padding: 18px 18px 16px;
   }
 
-  .sc-tile--bare .sc-tile-name {
-    font-size: 1.22rem;
-  }
-
-  .sc-tile-sigil {
+  .sc-tile-art {
     display: none;
-  }
-
-  .sc-tile--bare .sc-meta {
-    padding-right: 0;
   }
 
   .sc-tile-text {

@@ -108,7 +108,7 @@
             revealIO.unobserve(entry.target);
             showRevealed(entry.target);
         });
-    }, { threshold: 0.1, rootMargin: '0px 0px -5% 0px' }) : null;
+    }, { threshold: 0.04, rootMargin: '0px 0px -2% 0px' }) : null;
 
     function showRevealed(node) {
         var cb = revealCallbacks.get(node);
@@ -120,7 +120,7 @@
             node.removeEventListener('animationend', onEnd);
             done();
         });
-        setTimeout(done, 2200); // safety net if the animation never runs
+        setTimeout(done, 1400); // safety net if the animation never runs
         if (cb) cb();
     }
 
@@ -305,7 +305,7 @@
     function countUp(node) {
         var target = Number(node.getAttribute('data-count')) || 0;
         if (mqReduce.matches || target < 2) return;
-        var duration = Math.min(1600, 700 + target * 8), start = 0;
+        var duration = Math.min(850, 450 + target * 5), start = 0;
         node.textContent = '0';
         function frame(now) {
             if (!start) start = now;
@@ -450,7 +450,19 @@
             (item.text ? '<p class="sc-tile-text">' + esc(item.text) + '</p>' : '') +
             '<span class="sc-meta">' + langDot(repo.language) + statHtml(item) + '</span>' +
             '<span class="sr-only"> — open on GitHub</span>';
-        if (!item.text) card.appendChild(spriteSvg(hash(repo.name || ''), 'sc-tile-sigil'));
+        if (!item.text) {
+            // No description: a small line-up of this repo's own generated critters takes its place.
+            var art = el('span', 'sc-tile-art');
+            art.setAttribute('aria-hidden', 'true');
+            var seed = hash(repo.name || '');
+            for (var k = 0; k < 8; k++) {
+                var svg = spriteSvg(seed + k * 7919, 'sc-sprite');
+                svg.style.color = 'var(--ctp-' + SPRITE_TONES[(k * 5 + (seed % 7)) % SPRITE_TONES.length] + ')';
+                svg.style.setProperty('--k', k % 4 + (k > 3 ? 1 : 0));
+                art.appendChild(svg);
+            }
+            card.insertBefore(art, card.querySelector('.sc-meta'));
+        }
         return card;
     }
 
@@ -491,9 +503,7 @@
             var big = featureTile(feature);
             container.appendChild(big);
             reveal(big, order++, function () {
-                setTimeout(function () {
-                    big.querySelectorAll('.sc-num').forEach(countUp);
-                }, mqReduce.matches ? 0 : 250);
+                big.querySelectorAll('.sc-num').forEach(countUp);
             });
         }
 
@@ -663,7 +673,7 @@
                     { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) rotate(' + spin + 'deg) scale(0.32)', opacity: 0 },
                     { opacity: 1, offset: 0.3 },
                     { transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 }
-                ], { duration: 640, delay: i * 75, easing: EASE, fill: 'backwards' });
+                ], { duration: 560, delay: i * 55, easing: EASE, fill: 'backwards' });
                 anim.onfinish = anim.oncancel = function () { card.style.zIndex = ''; };
             });
         }
@@ -807,7 +817,7 @@
                     card.animate([
                         { opacity: 0, transform: 'translateY(10px)' },
                         { opacity: 1, transform: 'translateY(0)' }
-                    ], { duration: 380, delay: Math.min(i, 11) * 28, easing: EASE, fill: 'backwards' });
+                    ], { duration: 300, delay: Math.min(i, 11) * 18, easing: EASE, fill: 'backwards' });
                 });
             }
 
