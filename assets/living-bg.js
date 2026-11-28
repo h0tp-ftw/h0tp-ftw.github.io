@@ -32,6 +32,14 @@
   } catch (_) { /* storage can be unavailable */ }
   if (mode === 'off') return;
 
+  // Per-page temperament, set on the host: data-living-bg="quiet" (long reading pages: dimmer,
+  // 30fps) or "full" (no hero/body split: the whole page gets the hero treatment).
+  const variant = host.getAttribute('data-living-bg') || '';
+  const GAIN = variant === 'quiet' ? 0.6 : 1;
+  // With the script running, text below the hero is always guarded (shader or CSS veil), so the
+  // CSS sketch of the opening frame may show; without it only the plain, safe ground does.
+  host.classList.add('lbg-on');
+
   const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const smallQuery = window.matchMedia('(max-width: 768px), (pointer: coarse)');
   const root = document.documentElement;
@@ -68,6 +76,7 @@ uniform float uHero;     // where the hero ends, as a fraction of the viewport f
 uniform vec4  uQuiet[3]; // boxes (x0, y0, x1, y1; viewport fractions from the top-left) holding small text on the bare background
 uniform float uQuietLim[3]; // the ceiling each of those boxes needs for its own text colour
 uniform float uIntro;    // 0 -> 1 entrance
+uniform float uGain;     // overall strength of the veils (lower on quiet pages)
 uniform float uLight;    // 0 dark flavour, 1 light flavour
 uniform vec2  uLimit;    // luminance ceiling (dark) / darkness ceiling (light): x hero, y calm
 uniform float uGrain;    // grain seed (changes per frame, constant when still)
@@ -153,7 +162,7 @@ void main() {
   vec2 pf = p;
   pf.y -= uScroll * 0.16;                     // slow parallax against the page
 
-  float energy = uIntro * mix(1.0, 0.7, uCalm);
+  float energy = uIntro * uGain * mix(1.0, 0.7, uCalm);
   // Only the hero (big type, its own panels) gets the generous ceiling; everything
   // below its edge — wherever that is on screen right now — gets the strict one.
   float strict = smoothstep(uHero - 0.24, uHero, 1.0 - uv.y);
@@ -242,7 +251,7 @@ void main() {
   // ---- starfield (dark flavours only) ---------------------------------------
   float st = stars(frag + vec2(m.x, -m.y) * presence * 10.0 * uPx + vec2(0.0, -uScroll * 0.05 * uRes.y), 150.0 * uPx, 11.0, t)
            + 0.6 * stars(frag + vec2(m.x, -m.y) * presence * 4.0 * uPx + vec2(0.0, -uScroll * 0.02 * uRes.y), 97.0 * uPx, 47.0, t * 0.7);
-  colD += uInk * st * 0.5 * uIntro * mix(1.0, 0.6, uCalm) * min(1.0, uPx * 1.5);   // upscaled stars are bigger: dim them
+  colD += uInk * st * 0.5 * uIntro * uGain * mix(1.0, 0.6, uCalm) * min(1.0, uPx * 1.5);   // upscaled stars are bigger: dim them
   // In the hero the folds' rim light sits above the ceiling on purpose (hairlines only).
   colD += rim * (1.0 - strict);
 
@@ -305,10 +314,10 @@ void main() {
   // ---- renderer -----------------------------------------------------------
   // Everything that touches WebGL lives in this one function.
   // A frame is one Float32Array: [time, px, pointer xyz, scroll, calm, hero, intro, light,
-  // limit xy, grain, grainAmt, base, deep, ink, pal x5, quiet x3 (vec4), quietLim x3, width, height].
+  // limit xy, grain, grainAmt, base, deep, ink, pal x5, quiet x3 (vec4), quietLim x3, width, height, gain].
   function createRenderer(canvas, cfg, report) {
     const attrs = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'default', preserveDrawingBuffer: false };
-    const NAMES = ['uRes', 'uPx', 'uTime', 'uPointer', 'uScroll', 'uCalm', 'uHero', 'uQuiet', 'uQuietLim', 'uIntro', 'uLight', 'uLimit', 'uGrain', 'uGrainAmt', 'uBase', 'uDeep', 'uInk', 'uPal'];
+    const NAMES = ['uRes', 'uPx', 'uTime', 'uPointer', 'uScroll', 'uCalm', 'uHero', 'uQuiet', 'uQuietLim', 'uIntro', 'uLight', 'uLimit', 'uGrain', 'uGrainAmt', 'uGain', 'uBase', 'uDeep', 'uInk', 'uPal'];
     let gl = null, U = null, w0 = 0, h0 = 0;
 
     function init() {
@@ -389,6 +398,7 @@ void main() {
       gl.uniform2f(U.uLimit, f[10], f[11]);
       gl.uniform1f(U.uGrain, f[12]);
       gl.uniform1f(U.uGrainAmt, f[13]);
+      gl.uniform1f(U.uGain, f[55]);
       gl.uniform3f(U.uBase, f[14], f[15], f[16]);
       gl.uniform3f(U.uDeep, f[17], f[18], f[19]);
       gl.uniform3f(U.uInk, f[20], f[21], f[22]);
@@ -428,12 +438,12 @@ void main() {
   let paceAfter = 0, winBest = 1e9, winSpan = 0, winTicks = 0, winBusy = false, retried = false;
   let draws = 0;
   let heavy = false;              // drawing is expensive here (software GL, or it proved too slow)
-  const frameData = new Float32Array(55);
+  const frameData = new Float32Array(56);
 
   const heroEl = document.getElementById('hero') || document.querySelector('.hero');
   // Small text that sits directly on the background inside the hero. Each gets a calm pool
   // behind it (its own contrast ceiling). Add data-living-bg-quiet to opt another element in.
-  const QUIET_SELECTOR = '[data-living-bg-quiet], .hero-eyebrow, .hero-lede, .scroll-cue';
+  const QUIET_SELECTOR = '[data-living-bg-quiet], #hero .hero-eyebrow, #hero .hero-lede, #hero .scroll-cue';
   const QUIET_PAD = 14;
   let quiet = [], remeasureTimer = 0;
 
@@ -467,13 +477,13 @@ void main() {
     return changed;
   }
   function measureBoxes() {
-    // bottom edge of the hero in page px (0 if there is no hero: strict everywhere)
-    heroEnd = heroEl ? heroEl.getBoundingClientRect().bottom + (window.scrollY || 0) : 0;
+    // bottom edge of the hero in page px (0 if there is no hero: strict everywhere;
+    // "full" pages have no such edge: everything gets the hero treatment)
+    heroEnd = variant === 'full' ? 1e7 : heroEl ? heroEl.getBoundingClientRect().bottom + (window.scrollY || 0) : 0;
     const prev = quiet;
     quiet = [];
-    if (!heroEl) return;
     const light = !!(themeTo && themeTo[0] > 0.5);
-    const els = heroEl.querySelectorAll(QUIET_SELECTOR);
+    const els = document.querySelectorAll(QUIET_SELECTOR);
     for (let i = 0; i < els.length && quiet.length < 3; i++) {
       if (!els[i].offsetWidth || !els[i].offsetHeight) continue;
       const q = pageBox(els[i]);
@@ -571,6 +581,7 @@ void main() {
     }
     f[53] = bufW;
     f[54] = bufH;
+    f[55] = GAIN;
     draws++;
     local.render(f);
   }
@@ -636,7 +647,7 @@ void main() {
     const busy = intro < 1 || themeFrom
       || Math.abs(pointer.tx - pointer.x) > 0.5 || Math.abs(pointer.ty - pointer.y) > 0.5 || Math.abs(pointer.tp - pointer.p) > 0.01
       || Math.abs(s.v - scrollV) > 0.002 || Math.abs(s.calm - calm) > 0.002;
-    if (now - last < (busy && !smallQuery.matches ? 13 : 30)) return;
+    if (now - last < (busy && !smallQuery.matches && variant !== 'quiet' ? 13 : 30)) return;
     const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
     last = now;
 
@@ -706,7 +717,28 @@ void main() {
   // small and soft, and below the hero the field is calmed by a plain CSS layer — a veil of the
   // page colour that starts at the hero's edge and is moved with a transform. Scrolling then
   // needs no GL work at all.
-  let calmEl = null, calmY = null, calmPct = '';
+  let calmEl = null, grainEl = null, calmY = null, calmPct = '';
+  // No WebGL (never got a context, or lost it): the CSS sketch is all there is, and it has no
+  // contrast guard of its own — so the same veil calms it below the hero. Scroll only moves it.
+  let noGL = false, veilWired = false, veilRaf = 0;
+  function fallbackVeil() {
+    noGL = true;
+    const again = () => {
+      if (!noGL) return;
+      cssH = Math.max(1, host.getBoundingClientRect().height);
+      measureBoxes();
+      placeCalm();
+    };
+    again();
+    if (veilWired) return;
+    veilWired = true;
+    window.addEventListener('scroll', () => {
+      if (noGL && !veilRaf) veilRaf = requestAnimationFrame(() => { veilRaf = 0; placeCalm(); });
+    }, { passive: true });
+    window.addEventListener('resize', again, { passive: true });
+    window.addEventListener('load', again, { once: true });
+    if (heroEl && window.ResizeObserver) new ResizeObserver(again).observe(heroEl);
+  }
   // The heavy-mode frame is upscaled, so its film grain is laid over it at native resolution
   // instead: a tiny random tile, generated once.
   function grainLayer() {
@@ -727,14 +759,15 @@ void main() {
     return el;
   }
   function placeCalm() {
-    if (!heavy) return;
+    if (!heavy && !noGL) return;
     if (!calmEl) {
       calmEl = document.createElement('div');
       calmEl.className = 'living-bg-calm';
       host.appendChild(calmEl);
-      host.appendChild(grainLayer());
     }
-    if (!host.classList.contains('is-heavy')) host.classList.add('is-heavy');
+    if (heavy && !grainEl) host.appendChild(grainEl = grainLayer());
+    const cls = heavy ? 'is-heavy' : 'is-veiled';
+    if (!host.classList.contains(cls)) host.classList.add(cls);
     // (style is only written when a value actually changes: this runs on the scroll path)
     const vh = window.innerHeight || cssH;
     const y = Math.round(Math.max(-0.3 * vh, Math.min(1.02 * cssH, heroEnd - (window.scrollY || 0) - 0.24 * vh)));
@@ -744,7 +777,10 @@ void main() {
     }
     // how opaque the veil must be for the hero-strength field to meet the strict ceiling under it
     const T = themeTo;
-    if (T) {
+    if (noGL && !heavy) {
+      // over the CSS sketch (no WebGL): a fixed, nearly opaque veil
+      if (calmPct !== '88%') calmEl.style.setProperty('--lbg-calm', calmPct = '88%');
+    } else if (T) {
       const baseTerm = T[0] > 0.5 ? 1 - luma(T.slice(3, 6)) : luma(T.slice(3, 6));
       const a = T[1] - baseTerm > 1e-4 ? (T[1] - T[2]) / (T[1] - baseTerm) + 0.04 : 1;
       const pct = Math.round(Math.max(0, Math.min(1, a)) * 100) + '%';
@@ -838,6 +874,7 @@ void main() {
     glReady = false;
     stop();
     host.classList.remove('is-live', 'is-covered'); // the CSS gradient stays
+    fallbackVeil();
   }
   function onRenderer(m) {
     if (m.t === 'ready') {
@@ -846,6 +883,14 @@ void main() {
       software = /swiftshader|llvmpipe|softpipe|swrast|software rasterizer|software renderer|basic render driver/i.test(m.renderer || '');
       glReady = true;
       lost = false;
+      noGL = false;
+      host.classList.remove('is-veiled');
+      // Remember a software-GL machine: its synchronous context creation is slow enough to
+      // freeze the page, so next time it is kept out of the hero's entrance (see boot()).
+      try {
+        if (software) localStorage.setItem('living-bg-sw', '1');
+        else localStorage.removeItem('living-bg-sw');
+      } catch (_) { /* storage can be unavailable */ }
       if (!everReady) { everReady = true; ready(); return; }
       host.classList.add('is-live');               // context restored
       setTimeout(() => { if (glReady && !lost) host.classList.add('is-covered'); }, 1000);
@@ -854,6 +899,7 @@ void main() {
       lost = true;
       stop();
       host.classList.remove('is-live', 'is-covered'); // the CSS gradient underneath takes over
+      fallbackVeil();
     }
   }
 
@@ -877,12 +923,25 @@ void main() {
       }
       mark('context');
     };
-    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 500 }); else setTimeout(go, 60);
+    if (!late) {
+      if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 500 }); else setTimeout(go, 60);
+      return;
+    }
+    // late ordering: after load, after the hero's entrance (motion.js marks <html class="m-hero-done">;
+    // 2.5s cap), then idle
+    const idle = () => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 }); else setTimeout(go, 120); };
+    const entranceDone = () => !root.classList.contains('motion') || root.classList.contains('m-hero-done');
+    const t0 = performance.now();
+    const wait = () => { if (entranceDone() || performance.now() - t0 > 2500) idle(); else setTimeout(wait, 100); };
+    wait();
   }
-  // As a deferred script this runs just before DOMContentLoaded: the first idle moment after
-  // that is the earliest point that does not delay the page's own first paint.
+  // Normally: the first idle moment after DOMContentLoaded (as a deferred script this runs just
+  // before it) — the earliest point that does not delay the page's own first paint.
+  // On a machine remembered as software-GL (or with ?living-bg=late): only after load.
+  let late = mode === 'late';
+  try { late = late || localStorage.getItem('living-bg-sw') === '1'; } catch (_) { /* storage can be unavailable */ }
   if (document.readyState === 'complete') boot();
-  else document.addEventListener('DOMContentLoaded', boot, { once: true });
+  else if (!late) document.addEventListener('DOMContentLoaded', boot, { once: true });
   window.addEventListener('load', boot, { once: true });
 
   // ---- debug / tuning hook ------------------------------------------------

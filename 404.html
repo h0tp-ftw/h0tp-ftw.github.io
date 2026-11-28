@@ -30,6 +30,7 @@
   <link rel="preload" href="/assets/fonts/inter-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/jetbrains-mono-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/fonts/fonts.css?v=20261127a">
+  <link rel="stylesheet" href="/assets/living-bg.css?v=20261127a">
   <style>
     /* ---- Catppuccin flavours (values mirror assets/styles.css) ---- */
     :root,:root[data-theme="frappe"]{--ctp-rosewater:#f2d5cf;--ctp-flamingo:#eebebe;--ctp-pink:#f4b8e4;--ctp-mauve:#ca9ee6;--ctp-red:#e78284;--ctp-maroon:#ea999c;--ctp-peach:#ef9f76;--ctp-yellow:#e5c890;--ctp-green:#a6d189;--ctp-teal:#81c8be;--ctp-sky:#99d1db;--ctp-sapphire:#85c1dc;--ctp-blue:#8caaee;--ctp-lavender:#babbf1;--ctp-text:#c6d0f5;--ctp-subtext1:#b5bfe2;--ctp-subtext0:#a5adce;--ctp-overlay2:#949cbb;--ctp-overlay1:#838ba7;--ctp-overlay0:#737994;--ctp-surface2:#626880;--ctp-surface1:#51576d;--ctp-surface0:#414559;--ctp-base:#303446;--ctp-mantle:#292c3c;--ctp-crust:#232634;--accent:var(--ctp-mauve);--accent-2:var(--ctp-pink);color-scheme:dark}
@@ -62,12 +63,7 @@
       transition: background-color 0.35s ease, color 0.35s ease;
       overflow-x: hidden;
     }
-    body::before {
-      content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
-      background:
-        radial-gradient(55% 50% at 50% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 70%),
-        radial-gradient(40% 40% at 100% 100%, color-mix(in srgb, var(--ctp-blue) 9%, transparent), transparent 70%);
-    }
+    /* background: the site's living background (/assets/living-bg.css + .js, hosted by .background-animation) */
     ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ctp-text); }
     a { color: var(--accent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; text-decoration-color: var(--accent-line); }
     a:hover { text-decoration-color: currentColor; }
@@ -238,6 +234,8 @@
 </head>
 
 <body data-theme="frappe">
+  <!-- Living background, full drama (CSS fallback here; canvas added by /assets/living-bg.js) -->
+  <div class="background-animation" data-living-bg="full" aria-hidden="true"></div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
     <symbol id="i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></symbol>
@@ -259,9 +257,9 @@
 
   <main>
     <div class="stage">
-      <p class="kicker">exit code 404 <span>/ no such file or directory</span></p>
+      <p class="kicker" data-living-bg-quiet>exit code 404 <span>/ no such file or directory</span></p>
       <h1>Lost in <span class="grad">/dev/null</span></h1>
-      <p class="lede">Whatever you were looking for isn't at this address. The link is old, mistyped, or a figment of an unpaid developer's imagination.</p>
+      <p class="lede" data-living-bg-quiet>Whatever you were looking for isn't at this address. The link is old, mistyped, or a figment of an unpaid developer's imagination.</p>
 
       <div class="term-wrap" id="term-wrap">
         <div class="clawd" id="clawd" data-pose="idle" aria-hidden="true">
@@ -311,7 +309,7 @@
     </div>
   </main>
 
-  <footer>h0tp-ftw.github.io <span aria-hidden="true">·</span> just another unpaid FOSS developer's missing page</footer>
+  <footer data-living-bg-quiet>h0tp-ftw.github.io <span aria-hidden="true">·</span> just another unpaid FOSS developer's missing page</footer>
 
   <script>
     (() => {
@@ -580,6 +578,7 @@
       })();
     })();
   </script>
+  <script src="/assets/living-bg.js?v=20261127a" defer></script>
 </body>
 
 </html>

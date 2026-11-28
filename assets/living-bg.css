@@ -2,11 +2,14 @@
    LIVING BACKGROUND  (see assets/living-bg.js)
    ============================================ */
 
-/* The layer itself. Its own painted gradient is the fallback — what shows before the
-   canvas is ready, without WebGL, or if the GL context is lost. It is an out-of-focus
-   sketch of the shader's opening frame (dark sky, a blue sheet across the upper middle,
-   a mauve fold rising from the lower left), so the canvas fading in over it reads as the
-   same picture coming alive rather than a swap. */
+/* The layer itself. What it paints on its own is the fallback — what shows before the
+   canvas is ready, without WebGL, or if the GL context is lost.
+   Two parts: a plain ground that is never brighter (dark flavours) or darker (latte) than
+   the page colour, so text on it always keeps the palette's own contrast; and, in ::before,
+   an out-of-focus sketch of the shader's opening frame (a blue sheet across the upper middle,
+   a mauve fold rising from the lower left) so that the canvas fading in reads as the same
+   picture coming alive. The sketch only shows once living-bg.js is running (.lbg-on):
+   the script is what keeps text below the hero guarded (shader, or the veil further down). */
 .background-animation {
   position: fixed;
   inset: 0;
@@ -18,23 +21,44 @@
   contain: strict;
   background:
     radial-gradient(140% 120% at 50% 42%, transparent 52%, color-mix(in srgb, var(--ctp-crust) 62%, transparent) 100%),
+    linear-gradient(180deg, var(--ctp-crust), var(--ctp-mantle) 36%, color-mix(in srgb, var(--ctp-base) 65%, var(--ctp-mantle)) 72%, var(--ctp-mantle));
+}
+
+.background-animation::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  background:
     radial-gradient(62% 40% at 78% 60%, color-mix(in srgb, var(--ctp-mauve) 20%, transparent), transparent 72%),
     radial-gradient(60% 36% at 34% 90%, color-mix(in srgb, var(--ctp-mauve) 15%, transparent), transparent 72%),
     radial-gradient(70% 24% at 44% 27%, color-mix(in srgb, var(--ctp-blue) 18%, transparent), transparent 72%),
     radial-gradient(42% 22% at 96% 20%, color-mix(in srgb, var(--ctp-lavender) 13%, transparent), transparent 72%),
-    radial-gradient(36% 20% at 0% 24%, color-mix(in srgb, var(--ctp-teal) 11%, transparent), transparent 72%),
-    linear-gradient(180deg, var(--ctp-crust), var(--ctp-mantle) 36%, color-mix(in srgb, var(--ctp-base) 65%, var(--ctp-mantle)) 72%, var(--ctp-mantle));
+    radial-gradient(36% 20% at 0% 24%, color-mix(in srgb, var(--ctp-teal) 11%, transparent), transparent 72%);
 }
 
-/* light flavour: the same sketch as thin pastel washes on the page colour */
+.background-animation.lbg-on::before {
+  opacity: 1;
+}
+
+/* quiet pages (long reads): everything at a lower voice */
+.background-animation.lbg-on[data-living-bg="quiet"]::before {
+  opacity: 0.55;
+}
+
+/* light flavour: ground from the page colour up to white, the sketch as thin pastel washes */
 :root[data-theme="latte"] .background-animation {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ctp-base) 72%, white), var(--ctp-base) 80%);
+}
+
+:root[data-theme="latte"] .background-animation::before {
   background:
-    radial-gradient(62% 40% at 78% 60%, color-mix(in srgb, var(--ctp-mauve) 8%, transparent), transparent 72%),
-    radial-gradient(60% 36% at 34% 90%, color-mix(in srgb, var(--ctp-pink) 8%, transparent), transparent 72%),
-    radial-gradient(70% 24% at 44% 27%, color-mix(in srgb, var(--ctp-lavender) 13%, transparent), transparent 72%),
-    radial-gradient(42% 22% at 96% 20%, color-mix(in srgb, var(--ctp-lavender) 12%, transparent), transparent 72%),
-    radial-gradient(36% 20% at 0% 24%, color-mix(in srgb, var(--ctp-teal) 5%, transparent), transparent 72%),
-    linear-gradient(180deg, color-mix(in srgb, var(--ctp-base) 72%, white), var(--ctp-base) 80%);
+    radial-gradient(62% 40% at 78% 60%, color-mix(in srgb, var(--ctp-mauve) 6%, transparent), transparent 72%),
+    radial-gradient(60% 36% at 34% 90%, color-mix(in srgb, var(--ctp-pink) 5%, transparent), transparent 72%),
+    radial-gradient(70% 24% at 44% 27%, color-mix(in srgb, var(--ctp-lavender) 10%, transparent), transparent 72%),
+    radial-gradient(42% 22% at 96% 20%, color-mix(in srgb, var(--ctp-lavender) 9%, transparent), transparent 72%),
+    radial-gradient(36% 20% at 0% 24%, color-mix(in srgb, var(--ctp-teal) 4%, transparent), transparent 72%);
 }
 
 .background-animation > canvas.living-bg {
@@ -51,22 +75,27 @@
   opacity: 1;
 }
 
-/* ...and once it has, the gradient underneath is no longer painted at all */
+/* ...and once it has, what lies underneath is no longer painted at all */
 .background-animation.is-live.is-covered {
   background: var(--ctp-base);
 }
 
-/* While the canvas is live, the hero's own static glow (foundation.css .hero::before) steps
-   aside: it sits above this layer, so its tint would undo the contrast guard behind the
-   hero's small text (measured: latte lede 4.15:1 with it, 4.97:1 without). */
-.background-animation.is-live ~ .hero::before {
+.background-animation.is-live.is-covered::before {
+  display: none;
+}
+
+/* While living-bg.js is running, the hero's own static glow (foundation.css .hero::before)
+   steps aside: it sits above this layer, so its tint would undo the contrast guard behind
+   the hero's small text (measured: latte lede 4.15:1 with it, 4.97:1 without). */
+.background-animation.lbg-on ~ .hero::before {
   opacity: 0;
   transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Software-GL / slow machines only (living-bg.js adds it): instead of redrawing the canvas as
-   the page scrolls, a veil of the page colour starting at the hero's edge calms the field
-   below it. Moved with a transform, so scrolling costs no GL work. */
+/* Added by living-bg.js in two cases — software-GL / slow machines (instead of redrawing the
+   canvas as the page scrolls) and no WebGL at all (over the CSS sketch): a veil of the page
+   colour starting at the hero's edge calms everything below it. Moved with a transform, so
+   scrolling costs no GL work and no repaint. */
 .background-animation > .living-bg-calm {
   position: absolute;
   top: 0;
@@ -94,13 +123,25 @@
 }
 
 .background-animation.is-live.is-heavy > .living-bg-calm,
-.background-animation.is-live.is-heavy > .living-bg-grain {
+.background-animation.is-live.is-heavy > .living-bg-grain,
+.background-animation.is-veiled > .living-bg-calm {
   opacity: 1;
+}
+
+/* on a light page the dark half of the grain reads stronger: halve it */
+:root[data-theme="latte"] .background-animation.is-live.is-heavy > .living-bg-grain {
+  opacity: 0.5;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .background-animation > canvas.living-bg,
-  .background-animation.is-live ~ .hero::before {
+  .background-animation.lbg-on ~ .hero::before {
     transition: none;
+  }
+}
+
+@media print {
+  .background-animation {
+    display: none;
   }
 }

@@ -48,9 +48,12 @@
   <link rel="preload" href="../assets/fonts/jetbrains-mono-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/fonts/fonts.css?v=20261127a">
   <link rel="stylesheet" href="guide.css?v=20261127a">
+  <link rel="stylesheet" href="../assets/living-bg.css?v=20261127a">
 </head>
 
 <body data-theme="frappe">
+  <!-- Living background, quiet temperament (CSS fallback here; canvas added by ../assets/living-bg.js) -->
+  <div class="background-animation" data-living-bg="quiet" aria-hidden="true"></div>
   <!-- Icon sprite (inline so the page needs no icon font or CDN) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
@@ -106,17 +109,17 @@
     <!-- Hero -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow">
+        <p class="eyebrow" data-living-bg-quiet>
           <span class="path">~/guides/youtube-music-together</span>
           <span class="badge"><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-headphones"/></svg> Powered by Pear Desktop</span>
         </p>
         <h1 id="hero-title">Listen <span class="grad">Together</span></h1>
-        <p class="lede">Use Pear Desktop to listen with friends!</p>
+        <p class="lede" data-living-bg-quiet>Use Pear Desktop to listen with friends!</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#getting-started">Start the setup <svg width="18" height="18" aria-hidden="true" class="i arrow"><use href="#i-down"/></svg></a>
           <a class="btn btn-ghost" href="#get-pear"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg> Get Pear Desktop</a>
         </div>
-        <ul class="hero-meta" aria-label="At a glance">
+        <ul class="hero-meta" aria-label="At a glance" data-living-bg-quiet>
           <li>6 steps</li>
           <li>host or join</li>
           <li>peer-to-peer sync</li>
@@ -502,6 +505,7 @@
   </footer>
 
   <script src="guide.js?v=20261127a" defer></script>
+  <script src="../assets/living-bg.js?v=20261127a" defer></script>
 </body>
 
 </html>
