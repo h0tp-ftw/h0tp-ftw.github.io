@@ -13,27 +13,35 @@
   --cmdk-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* ---------- trigger chip (sits beside the theme switcher) ---------- */
+/* ---------- trigger chip (sits beside the theme switcher) ----------
+   It borrows the switcher's surface tokens from foundation.css (with the older
+   glass variables as fallbacks) and stretches to the switcher's height, so the
+   two always read as one control group. Like the switcher it folds down to its
+   icon once the page has scrolled (html.is-scrolled) and unfolds on hover/focus. */
 
 .cmdk-trigger {
+  align-self: stretch;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  height: 40px;
-  padding: 0 0.5rem 0 0.8rem;
+  min-height: 40px;
+  padding: 0 0.5rem 0 0.8125rem;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-  box-shadow: 0 4px 20px color-mix(in srgb, var(--shadow-color) 35%, transparent);
+  border: 1px solid var(--hairline, var(--glass-border));
+  background: var(--surface-float, var(--glass-bg));
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: var(--shadow-float, 0 4px 20px color-mix(in srgb, var(--shadow-color) 35%, transparent));
   color: var(--ctp-subtext0);
-  font: 500 0.8125rem/1 var(--font-body);
-  letter-spacing: 0.005em;
+  font: 500 0.75rem/1 var(--font-mono);
+  letter-spacing: 0.01em;
+  text-transform: lowercase;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 160ms ease, border-color 160ms ease, transform 160ms var(--cmdk-ease);
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    padding 360ms var(--cmdk-ease),
+    transform 160ms var(--cmdk-ease);
 }
 
 .cmdk-trigger svg {
@@ -56,6 +64,20 @@
   outline-offset: 2px;
 }
 
+.cmdk-trigger-label,
+.cmdk-trigger-kbd {
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 6rem;
+  margin-left: 0.5rem;
+  transition:
+    max-width 360ms var(--cmdk-ease),
+    margin-left 360ms var(--cmdk-ease),
+    padding 360ms var(--cmdk-ease),
+    border-color 200ms ease,
+    opacity 200ms ease;
+}
+
 .cmdk-trigger-kbd {
   display: inline-flex;
   align-items: center;
@@ -68,6 +90,21 @@
   color: var(--ctp-subtext1);
   font: 500 0.6875rem/1 var(--font-mono);
   letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+/* folded: just the magnifier, as round as the folded switcher next to it */
+.is-scrolled .cmdk-trigger:not(:hover, :focus-visible) {
+  padding-inline: 0.875rem;
+}
+
+.is-scrolled .cmdk-trigger:not(:hover, :focus-visible) .cmdk-trigger-label,
+.is-scrolled .cmdk-trigger:not(:hover, :focus-visible) .cmdk-trigger-kbd {
+  max-width: 0;
+  margin-left: 0;
+  padding-inline: 0;
+  border-color: transparent;
+  opacity: 0;
 }
 
 .cmdk-trigger-floating {
@@ -75,6 +112,7 @@
   top: 1rem;
   left: 1rem;
   z-index: 2000;
+  height: 40px;
 }
 
 @media (max-width: 1100px) {
@@ -83,13 +121,14 @@
   }
 }
 
-@media (max-width: 768px), (hover: none) {
-  .cmdk-trigger {
-    width: 40px;
+/* touch and small screens: a round icon button the same height as the switcher */
+@media (max-width: 1023.98px), (hover: none) {
+  .cmdk-trigger,
+  .is-scrolled .cmdk-trigger:not(:hover, :focus-visible) {
+    aspect-ratio: 1;
+    min-width: 40px;
     padding: 0;
     justify-content: center;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 
   .cmdk-trigger-label,
@@ -98,9 +137,11 @@
   }
 }
 
-/* the cat toggle */
-.cmdk-cat-off #oneko {
-  display: none !important;
+@media (max-width: 768px) {
+  .cmdk-trigger {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* ---------- overlay ---------- */
@@ -814,7 +855,9 @@
 
   .cmdk-hl,
   .cmdk-out,
-  .cmdk-trigger {
+  .cmdk-trigger,
+  .cmdk-trigger-label,
+  .cmdk-trigger-kbd {
     transition: none;
   }
 

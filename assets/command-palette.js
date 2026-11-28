@@ -4,7 +4,7 @@
    Self-contained: builds its own DOM, owns no markup in index.html.
    Talks to the rest of the site only through things that already
    exist on the page (section ids, the theme buttons, the hero
-   terminal's input, assets/data/*.json). If this file fails to
+   terminal via HeroTerminal.run, the Pets API, assets/data/*.json). If this file fails to
    load, nothing else on the page changes.
    Turn it off: remove the <script>/<link> tags for command-palette.
    ============================================================ */
@@ -21,7 +21,6 @@
     const THEMES = ['frappe', 'macchiato', 'mocha', 'latte'];
     const GITHUB_USER = 'h0tp-ftw';
     const RECENT_KEY = 'cmdk:recent';
-    const CAT_KEY = 'cmdk:cat';
     const RECENT_MAX = 8;
     const RECENT_SHOWN = 4;
     const GROUP_CAP = 5;
@@ -55,6 +54,8 @@
         spark: svg('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>'),
         out: svg('<path d="M8 16 16.5 7.5"/><path d="M9.5 7h7.5v7.5"/>'),
         clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+        play: svg('<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="15.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.8" cy="13.6" r=".6" fill="currentColor"/>'),
+        flag: svg('<path d="M5 21V4"/><path d="M5 4.5h11l-2 3.5 2 3.5H5"/>'),
         close: svg('<path d="m6 6 12 12M18 6 6 18"/>'),
         github: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>',
         discord: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0 a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>',
@@ -230,27 +231,53 @@
         root.style.colorScheme = name === 'latte' ? 'light' : 'dark';
     }
 
+    // While a flavour is only being tried on, <html> carries .cmdk-previewing so
+    // other scripts can tell a preview from a real switch. The class outlives the
+    // attribute change by a tick, so MutationObservers still see it.
+    let previewFlagTimer = 0;
+    function flagPreview(on) {
+        clearTimeout(previewFlagTimer);
+        if (on) root.classList.add('cmdk-previewing');
+        else previewFlagTimer = setTimeout(() => root.classList.remove('cmdk-previewing'), 0);
+    }
+
     function previewTheme(name) {
         if (currentTheme() === name) return;
         state.previewing = name !== state.themeAtOpen;
+        flagPreview(true);
         paintTheme(name);
+        if (!state.previewing) flagPreview(false);
     }
 
     function endPreview() {
         if (!state.previewing) return;
         state.previewing = false;
         if (state.themeAtOpen) paintTheme(state.themeAtOpen);
+        flagPreview(false);
     }
 
     function commitTheme(name) {
-        // Put the page back first so the site's own switcher sees a real change,
-        // then go through its button — that keeps every listener (saving to
-        // localStorage, the switcher's active state, any transition) in the loop.
-        if (state.previewing && state.themeAtOpen) paintTheme(state.themeAtOpen);
+        const alreadyShown = currentTheme() === name;
         state.previewing = false;
-        const btn = doc.querySelector('.theme-btn[data-theme-val="' + name + '"]');
-        if (btn) btn.click();
-        if (currentTheme() !== name) { paintTheme(name); store.set('theme', name); }
+        clearTimeout(previewFlagTimer);
+        root.classList.remove('cmdk-previewing');
+        if (alreadyShown && typeof window.applyTheme === 'function') {
+            // The preview is already on screen: just make it official (saves it and
+            // syncs the switcher). No second reveal of something the eye has seen.
+            window.applyTheme(name);
+            if (name !== state.themeAtOpen && window.Pets && window.Pets.clawd) { try { window.Pets.clawd.do('celebrate'); } catch (_) { /* pets are optional */ } }
+        } else {
+            // Not previewed (a tap, or "brew coffee"): go through the site's own
+            // button so its listeners and the theme transition run as usual.
+            if (state.themeAtOpen && currentTheme() !== state.themeAtOpen) paintTheme(state.themeAtOpen);
+            const btn = doc.querySelector('.theme-btn[data-theme-val="' + name + '"]');
+            if (btn) btn.click();
+        }
+        // motion.js applies the attribute a frame later inside its transition; only
+        // step in if nothing at all is going to change it.
+        setTimeout(() => {
+            if (currentTheme() !== name && !state.previewing && !root.classList.contains('m-theming')) { paintTheme(name); store.set('theme', name); }
+        }, 600);
         state.themeAtOpen = name;
     }
 
@@ -271,9 +298,12 @@
     function runInTerminal(command) {
         const win = doc.getElementById('terminal-window');
         const input = doc.getElementById('terminal-cli-input');
+        const ht = window.HeroTerminal;
+        const viaApi = ht && typeof ht.run === 'function';
         if (!input) {
-            if (typeof window.executeTerminalCommand === 'function') { window.executeTerminalCommand(command); return; }
-            toast('terminal not found on this page');
+            if (viaApi) ht.run(command);
+            else if (typeof window.executeTerminalCommand === 'function') window.executeTerminalCommand(command);
+            else toast('terminal not found on this page');
             return;
         }
         clearTimeout(typingTimer);
@@ -281,6 +311,7 @@
         const inView = frame.top >= 0 && frame.bottom <= window.innerHeight;
         if (!inView) (win || input).scrollIntoView({ behavior: smooth(), block: 'center' });
         const submit = () => {
+            if (viaApi) { input.value = ''; ht.run(command); return; }
             input.value = command;
             // Same path as a person pressing Enter, so history and any future
             // commands added to the terminal keep working from here.
@@ -316,12 +347,6 @@
         else fallback();
     }
 
-    function catHidden() { return root.classList.contains('cmdk-cat-off'); }
-    function setCat(hidden) {
-        root.classList.toggle('cmdk-cat-off', hidden);
-        store.set(CAT_KEY, hidden ? 'off' : 'on');
-    }
-    if (store.get(CAT_KEY) === 'off') root.classList.add('cmdk-cat-off');
 
     // ---------- catalogue ----------
     const TERMINAL_DESC = {
@@ -340,6 +365,34 @@
         clear: 'clear terminal output',
     };
     const TERMINAL_SKIP = new Set(['theme', 'cat', 'sudo', 'echo', 'exit']); // need arguments, or covered elsewhere
+    // With terminal-plus.js on the page (window.HeroTerminal.run) the shell knows a
+    // lot more. Listed by hand: only commands that make sense without arguments,
+    // in the order a visitor would want them. [command, description, play?, keywords]
+    const TERMINAL_PLUS = [
+        ['help', 'everything the terminal understands'],
+        ['neofetch', 'system info, with Clawd', 0, 'about stats'],
+        ['snake', 'the game: arrows, wasd or swipe', 1, 'play game arcade'],
+        ['matrix', 'take the red pill', 1, 'rain neo'],
+        ['fortune', 'wisdom from an unpaid developer', 1, 'quote joke cookie'],
+        ['clawdsay', 'make Clawd say things', 1, 'cowsay crab speak'],
+        ['coffee', 'order from the Catppuccin menu', 1, 'brew barista'],
+        ['weather', 'the forecast, indoors', 1, 'forecast'],
+        ['nyan', 'the original neofetch, Nyan Cat edition', 1, 'cat rainbow'],
+        ['ls', 'look around the home directory', 0, 'list files dir'],
+        ['tree', 'draw the directory tree', 0, 'files dir'],
+        ['whoami', 'the short bio', 0, 'about bio'],
+        ['skills', 'technical capabilities & stack'],
+        ['projects', 'featured open-source repositories'],
+        ['setup', 'development environment'],
+        ['stars', 'overview of starred repositories'],
+        ['status', 'what h0tp is up to right now'],
+        ['discord', 'live Discord status & activity'],
+        ['spotify', 'currently playing track', 0, 'music'],
+        ['history', 'what you typed (it is remembered)'],
+        ['uptime', 'how long you have been here'],
+        ['date', 'the current date and time', 0, 'time clock'],
+        ['clear', 'wipe the screen'],
+    ];
 
     function staticItems() {
         const items = [];
@@ -352,6 +405,7 @@
             ['featured-projects', 'Projects', 'things I build and maintain', ICON.grid, 'my projects repos repositories work ankimon'],
             ['surprise-section', 'Stars', 'discover projects I starred', ICON.star, 'starred discover surprise'],
             ['cool-people', 'People', 'cool people I follow', ICON.people, 'following friends developers'],
+            ['footer', 'Footer', 'links, the pets switch, the exit', ICON.flag, 'bottom end contact elsewhere guides'],
         ].forEach(([id, title, sub, icon, keywords]) => {
             if (id !== 'hero' && !doc.getElementById(id)) return;
             add({ id: 'nav:' + id, group: 'navigate', title, sub, icon, keywords: 'go jump section ' + keywords, hint: 'Jump to section', boost: 4, run: () => jumpTo(id) });
@@ -363,7 +417,7 @@
             ['repos', 'Search my repositories', 'everything on github.com/' + GITHUB_USER],
             ['stars', 'Search starred repositories', 'the good stuff I bookmarked'],
             ['people', 'Search people I follow', 'humans with taste'],
-            ['run', 'Run a terminal command', 'neofetch, matrix, whoami…'],
+            ['run', 'Run a terminal command', 'neofetch, snake, matrix…'],
         ].forEach(([scope, title, sub]) => {
             add({ id: 'scope:' + scope, group: 'search', title, sub, icon: scope === 'run' ? ICON.terminal : scope === 'people' ? ICON.people : scope === 'stars' ? ICON.star : ICON.repo,
                 keywords: 'find browse ' + scope, hint: 'Open', keepOpen: true, noRecent: true, boost: -2,
@@ -385,12 +439,15 @@
         });
 
         // terminal
-        const list = (typeof COMMANDS_LIST !== 'undefined' && Array.isArray(COMMANDS_LIST)) ? COMMANDS_LIST : Object.keys(TERMINAL_DESC);
-        if (doc.getElementById('terminal-cli-input')) {
-            list.forEach((cmd) => {
-                if (TERMINAL_SKIP.has(cmd)) return;
-                add({ id: 'cmd:' + cmd, group: 'terminal', title: cmd, mono: true, sub: TERMINAL_DESC[cmd] || 'run in the hero terminal', icon: ICON.terminal,
-                    keywords: 'terminal command run shell cli', hint: 'Run in terminal', run: () => runInTerminal(cmd) });
+        const plus = !!(window.HeroTerminal && typeof window.HeroTerminal.run === 'function');
+        const list = plus ? TERMINAL_PLUS
+            : ((typeof COMMANDS_LIST !== 'undefined' && Array.isArray(COMMANDS_LIST)) ? COMMANDS_LIST : Object.keys(TERMINAL_DESC))
+                .filter((cmd) => !TERMINAL_SKIP.has(cmd)).map((cmd) => [cmd, TERMINAL_DESC[cmd] || 'run in the hero terminal']);
+        const hasTerminal = !!doc.getElementById('terminal-cli-input');
+        if (hasTerminal) {
+            list.forEach(([cmd, desc, play, kw]) => {
+                add({ id: 'cmd:' + cmd, group: 'terminal', title: cmd, mono: true, sub: desc, icon: play ? ICON.play : ICON.terminal,
+                    keywords: 'terminal command run shell cli ' + (kw || ''), hint: play ? 'Play in terminal' : 'Run in terminal', run: () => runInTerminal(cmd) });
             });
             const files = (typeof TERMINAL_FILES !== 'undefined' && TERMINAL_FILES) ? Object.keys(TERMINAL_FILES) : [];
             files.forEach((f) => {
@@ -416,11 +473,15 @@
                     toast('rolled ' + pick.full_name);
                 } else { jumpTo('surprise-section'); const b = doc.getElementById('surprise-btn'); if (b) b.click(); }
             } });
-        if (doc.getElementById('oneko')) {
-            const hidden = catHidden();
-            add({ id: 'act:cat', group: 'actions', title: hidden ? 'Bring the cat back' : 'Send the cat away', sub: hidden ? 'all is forgiven' : 'it will remember this', icon: ICON.cat,
-                keywords: 'oneko neko kitty pet toggle hide show cursor cat', hint: hidden ? 'Show the cat' : 'Hide the cat', noRecent: true,
-                run: () => { setCat(!hidden); toast(hidden ? 'the cat is back. act natural.' : 'the cat has left the chat'); } });
+        if (plus && hasTerminal) {
+            add({ id: 'act:snake', group: 'actions', title: 'Play snake', sub: 'in the hero terminal. best score is kept', icon: ICON.play, keywords: 'game arcade fun bored', hint: 'Play in terminal', run: () => runInTerminal('snake') });
+        }
+        const pets = window.Pets;
+        if (pets && typeof pets.toggle === 'function') {
+            const awake = !!pets.enabled;
+            add({ id: 'act:pets', group: 'actions', title: awake ? 'Put the pets to sleep' : 'Wake the pets', sub: awake ? 'Clawd and the cat take five' : 'Clawd and the cat, back on shift', icon: ICON.cat,
+                keywords: 'pets pet cat oneko neko kitty clawd crab mascot toggle hide show asleep awake on off animation', hint: awake ? 'Lights out' : 'Wake them up', noRecent: true,
+                run: () => { pets.set(!awake); toast(awake ? 'shh. the pets are asleep.' : 'the pets are awake. act natural.'); } });
         }
 
         // easter eggs — only ever surface when searched for
@@ -428,7 +489,11 @@
         if (doc.getElementById('terminal-cli-input')) {
             egg('hire', 'sudo hire me', 'elevated privileges, reasonable rates', 'job work recruit recruiter employ hiring resume cv contract', () => runInTerminal('sudo hire me'), { hint: 'Run in terminal' });
         }
-        egg('rm', 'rm -rf /', 'delete everything', 'delete remove destroy nuke', () => toast('nice try. there is no build step to break.'));
+        egg('rm', 'rm -rf /', 'delete everything', 'delete remove destroy nuke', () => (plus && hasTerminal ? runInTerminal('rm -rf /') : toast('nice try. there is no build step to break.')), plus && hasTerminal ? { hint: 'Run in terminal (at your own risk)' } : null);
+        if (plus && hasTerminal) {
+            egg('blame', 'git blame', 'find out whose fault it is', 'git fault bug who', () => runInTerminal('git blame'), { hint: 'Run in terminal' });
+            egg('sandwich', 'sudo make me a sandwich', 'xkcd 149', 'sandwich make xkcd food hungry', () => runInTerminal('sudo make me a sandwich'), { hint: 'Run in terminal' });
+        }
         egg('vim', ':q!', 'exit vim', 'vim vi quit exit neovim nvim emacs', () => toast('E37: no write since last change. (esc works here, unlike vim.)'));
         egg('pay', 'pay h0tp', 'settle the invoice', 'salary money sponsor donate payment invoice paid unpaid broke', () => toast('402 payment required. just kidding, FOSS is unpaid. stars are free though.'));
         egg('coffee', 'brew coffee', "barista's choice: a random flavour", 'caffeine caffeinated espresso barista random theme tea', () => {
@@ -437,8 +502,12 @@
             commitTheme(pick);
             toast('one ' + pick + ', coming up');
         });
-        if (typeof window.triggerClawdJump === 'function') {
-            egg('clawd', 'clawd --jump', 'poke the crab', 'crab mascot claude pixel pet jump', () => { jumpTo('hero'); waitForScrollEnd(() => window.triggerClawdJump(true)); });
+        const clawdApi = window.Pets && window.Pets.clawd && typeof window.Pets.clawd.do === 'function';
+        if (clawdApi || typeof window.triggerClawdJump === 'function') {
+            egg('clawd', 'clawd --jump', 'poke the crab', 'crab mascot claude pixel pet jump', () => {
+                jumpTo('hero');
+                waitForScrollEnd(() => (clawdApi ? window.Pets.clawd.do('jump') : window.triggerClawdJump(true)));
+            });
         }
         return items;
     }
@@ -510,7 +579,7 @@
         if (!q) {
             if (scope) {
                 push(scopeGroup, all.filter((it) => it.group === scopeGroup).map((it) => ({ item: it })));
-                if (scope === 'run') push('eggs', all.filter((it) => it.id === 'egg:hire').map((it) => ({ item: it })));
+                if (scope === 'run') push('eggs', all.filter((it) => /^egg:(hire|rm|blame|sandwich)$/.test(it.id) && /terminal/i.test(it.hint)).map((it) => ({ item: it })));
                 return groups;
             }
             const byId = new Map(all.map((it) => [it.id, it]));
@@ -524,7 +593,7 @@
         const joined = tokens.join('');
         const buckets = new Map();
         for (const it of all) {
-            if (scope && it.group !== scopeGroup && !(scope === 'run' && it.id === 'egg:hire')) continue;
+            if (scope && it.group !== scopeGroup && !(scope === 'run' && /^egg:(hire|rm|blame|sandwich)$/.test(it.id) && /terminal/i.test(it.hint))) continue;
             const mt = matchItem(it, tokens, joined);
             if (!mt) continue;
             // eggs and the quieter commands only answer to a confident match
@@ -611,7 +680,12 @@
         rootEl.addEventListener('click', (e) => {
             if (e.target.closest('[data-cmdk-close]')) { close(); return; }
             const row = e.target.closest('.cmdk-item');
-            if (row) { setActive(+row.dataset.i, false); activate(); }
+            if (row) {
+                const i = +row.dataset.i, target = state.flat[i];
+                // a theme that was not being previewed (touch): skip the preview so the site's own transition plays
+                if (target && target.item.theme && i !== state.active) { endPreview(); state.active = i; } else setActive(i, false);
+                activate();
+            }
         });
         el.list.addEventListener('mousemove', (e) => {
             // ignore the synthetic moves a scrolling list produces under a resting pointer
@@ -777,7 +851,7 @@
             store.set(RECENT_KEY, JSON.stringify(recent));
         }
         if (it.keepOpen) { it.run(); return; }
-        const restore = !/^(cmd:|raw|egg:hire)/.test(it.id);
+        const restore = !/^(cmd:|raw|act:snake|egg:(hire|rm|blame|sandwich))/.test(it.id);
         close({ restoreFocus: restore, keepTheme: !!it.theme });
         it.run();
         catalogue = null; // titles like the cat toggle and "current" theme depend on state
