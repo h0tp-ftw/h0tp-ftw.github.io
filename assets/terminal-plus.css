@@ -423,10 +423,12 @@
 
 .tp-clawd { display: block; width: 9.1rem; height: auto; overflow: visible; }
 .tp-clawd-sm { width: 5.25rem; }
-.tp-clawd-body { fill: var(--ctp-peach); }
-.tp-clawd-eyes { fill: var(--tp-ink); transform-box: fill-box; transform-origin: center; }
-.tp-clawd-shadow { fill: color-mix(in srgb, var(--tp-ink) 38%, transparent); }
-:root[data-theme="latte"] .tp-clawd-shadow { fill: color-mix(in srgb, var(--ctp-text) 16%, transparent); }
+/* Clawd keeps his own colours in every flavour — the body coral and black eyes are sampled from
+   the mascot sheet (assets/clawd-sprite.webp), so the terminal's Clawd is the same creature as
+   the one sitting next to the headline. (The only literal colour in this file.) */
+.tp-clawd-body { fill: #de886d; }
+.tp-clawd-eyes { fill: black; transform-box: fill-box; transform-origin: center; }
+.tp-clawd-shadow { fill: color-mix(in srgb, black 62%, transparent); height: 0.5px; }   /* the sprite's thin ground line */
 .tp-clawd-blink .tp-clawd-eyes { animation: tp-clawd-blink 4.6s steps(1) infinite; }
 @keyframes tp-clawd-blink {
   0%, 93% { transform: none; }
@@ -635,7 +637,7 @@
 @container tp-term (max-width: 620px) {
   .tp-fetch { gap: 0.4rem 1.4rem; }
   .tp-fetch-info { gap: 0 0.9rem; }
-  .tp-clawd { width: 7.4rem; }
+  .tp-clawd:not(.tp-clawd-sm) { width: 7.4rem; }
   .tp-help,
   .tp-man,
   .tp-kvs { gap: 0.3rem 1rem; }
@@ -646,7 +648,7 @@
   .terminal-neofetch { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.6rem; }
   .nyan-anim-box { min-width: 0; font-size: 0.62rem; }
   .tp-fetch { grid-template-columns: 1fr; gap: 0.9rem; }
-  .tp-clawd { width: 7rem; }
+  .tp-clawd:not(.tp-clawd-sm) { width: 7rem; }
   .tp-clawd-sm { width: 4.4rem; }
   .tp-help,
   .tp-man { grid-template-columns: 1fr; gap: 0.1rem; }
