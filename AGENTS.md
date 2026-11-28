@@ -78,11 +78,13 @@ The base layer: typography, layout, section headers, hero composition, nav, them
 
 ### command-palette
 
-- **Files:** `assets/command-palette.js` + `assets/command-palette.css` (both new, everything namespaced `.cmdk-*`). The only edits elsewhere are one `<link>` and one `<script>` in `index.html`; the trigger chip is created by the script and inserted into `.top-nav-container`.
-- **Open:** ⌘K / Ctrl+K anywhere, `/` when not typing in a field, or the "Search" chip beside the theme switcher. `window.__cmdk.open()/close()/toggle()` for other scripts.
-- **What it searches:** sections, the four themes (arrowing over one previews it; Enter saves, Esc reverts), every repo / starred repo / followed user from `assets/data/*.json` (reuses `loadSnapshot()`'s cache, honours `HIDE_REPOS`), hero-terminal commands (read from `COMMANDS_LIST` and `TERMINAL_FILES` at open time, so new commands appear automatically), links and a few actions. Prefixes scope the search: `>` terminal, `@` people, `*` stars, `/` my repos.
-- **How it acts on the page:** only through existing hooks — clicks the real `.theme-btn`, types into `#terminal-cli-input` and dispatches Enter, scrolls to section ids. The cat toggle just sets `html.cmdk-cat-off` (CSS hides `#oneko`).
-- **Storage:** `localStorage` keys `cmdk:recent` (recent item ids) and `cmdk:cat`.
+- **Files:** `assets/command-palette.js` + `assets/command-palette.css` (everything namespaced `.cmdk-*`). The only edits elsewhere are one `<link>` and one `<script>` in `index.html`; the trigger chip is created by the script and inserted into `.top-nav-container`, where it takes the theme switcher's height and surface tokens and folds to a round magnifier with `html.is-scrolled`.
+- **Open:** ⌘K / Ctrl+K anywhere, `/` when not typing in a field, or the "search" chip beside the theme switcher. `window.__cmdk.open()/close()/toggle()` for other scripts.
+- **What it searches:** sections, the four themes, every repo / starred repo / followed user from `assets/data/*.json` (reuses `loadSnapshot()`'s cache, honours `HIDE_REPOS`), hero-terminal commands, links and a few actions. Prefixes scope the search: `>` terminal (also runs whatever is typed, verbatim), `@` people, `*` stars, `/` my repos.
+- **Terminal commands:** with `terminal-plus.js` loaded the list is the hand-curated `TERMINAL_PLUS` table in `command-palette.js` (`[command, description, play?, keywords]`; only commands that work without arguments) — add new terminal commands there. Without it, the list falls back to `COMMANDS_LIST`. `cat <file>` entries come from `TERMINAL_FILES`.
+- **How it acts on the page:** only through existing hooks — runs terminal lines with `HeroTerminal.run()` (fallback: types into `#terminal-cli-input` and dispatches Enter), toggles the pets with `Pets.set()`, scrolls to section ids.
+- **Theme preview:** arrowing or hovering a flavour sets `data-theme` directly and puts `html.cmdk-previewing` on the page (removed one tick after the preview ends, so MutationObservers can tell a preview from a real switch). Enter on a previewed flavour calls `applyTheme()` with the attribute already set, so it is saved without replaying the theme transition; Esc reverts. A flavour picked without a preview (a tap, "brew coffee") clicks the real `.theme-btn`, so the normal transition plays.
+- **Storage:** `localStorage` key `cmdk:recent` (recent item ids).
 - **Adding an item:** push one object in `staticItems()` (`id`, `group`, `title`, `sub`, `icon`, `keywords`, `hint`, `run`). Easter eggs use `hidden: true` and only show on an exact word match.
 - **Turn it off:** delete the two tags in `index.html`. Nothing else depends on it.
 
