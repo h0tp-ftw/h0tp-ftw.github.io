@@ -120,7 +120,7 @@ float stars(vec2 px, float cell, float seed, float t) {
   vec2 g = px / cell;
   vec2 id = floor(g);
   vec2 h = hash22(id + seed);
-  float pick = step(0.72, hash12(id * 1.7 + seed + 3.1));
+  float pick = step(0.66, hash12(id * 1.7 + seed + 3.1));
   vec2 d = (fract(g) - (0.15 + 0.7 * h)) * cell;
   float r = mix(0.55, 1.25, h.x * h.y) * uPx;
   float tw = 0.55 + 0.45 * sin(t * (0.6 + 1.6 * h.y) + h.x * 40.0);
@@ -223,14 +223,15 @@ void main() {
   // ---- starfield (dark flavours only) ---------------------------------------
   float st = stars(frag + vec2(m.x, -m.y) * presence * 10.0 * uPx + vec2(0.0, -uScroll * 0.05 * uRes.y), 150.0 * uPx, 11.0, t)
            + 0.6 * stars(frag + vec2(m.x, -m.y) * presence * 4.0 * uPx + vec2(0.0, -uScroll * 0.02 * uRes.y), 97.0 * uPx, 47.0, t * 0.7);
-  colD += uInk * st * 0.42 * uIntro * mix(1.0, 0.6, uCalm);
+  colD += uInk * st * 0.5 * uIntro * mix(1.0, 0.6, uCalm);
   // In the hero the folds' rim light sits above the ceiling on purpose (hairlines only).
   colD += rim * (1.0 - strict);
 
   vec3 col = mix(colD, colL, uLight);
 
   // ---- encode + grain (doubles as dither: no banding) -----------------------
-  col = pow(max(col, 0.0), vec3(1.0 / 2.2));
+  col = clamp(col, 0.0, 1.0);
+  col = mix(col * 12.92, 1.055 * pow(col, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));   // exact sRGB, so the guard's numbers hold
   float n1 = hash12(frag + uGrain);
   float n2 = hash12(frag * 1.31 + uGrain + 17.0);
   float grain = (n1 + n2 - 1.0);                          // triangular, -1..1
@@ -310,8 +311,12 @@ void main() {
     const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
     if (!hp || hp.precision < 23) return false; // hashes need highp; fall back to CSS
     try {
-      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-      const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+      // Firefox reports the real renderer directly (and warns about the extension)
+      let renderer = String(gl.getParameter(gl.RENDERER) || '');
+      if (!/firefox/i.test(navigator.userAgent)) {
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        if (dbg) renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || renderer);
+      }
       software = /swiftshader|llvmpipe|softpipe|software/i.test(renderer);
     } catch (_) { software = false; }
     const sheets = smallQuery.matches ? 3 : 4;
@@ -529,7 +534,7 @@ void main() {
     host.classList.add('is-live');
 
     new MutationObserver(() => setTheme(true)).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-    window.addEventListener('resize', () => { resize(); if (!running) draw(performance.now()); }, { passive: true });
+    window.addEventListener('resize', () => { resize(); draw(performance.now()); }, { passive: true });
     window.addEventListener('scroll', requestStill, { passive: true });
     window.addEventListener('pointermove', onPointer, { passive: true });
     document.documentElement.addEventListener('pointerleave', () => { pointer.tp = 0; }, { passive: true });
@@ -558,6 +563,7 @@ void main() {
   }
 
   boot();
+  if (!gl) return;
 
   // ---- debug / tuning hook ------------------------------------------------
   window.__livingBg = {
@@ -566,7 +572,7 @@ void main() {
     play() { frozenTime = null; if (!still) start(); },
     pause() { stop(); },
     redraw() { const s = scrollState(); scrollV = edgeV = s.v; calm = s.calm; draw(performance.now()); },
-    set(o) { if ('calm' in o) calm = o.calm; if ('scroll' in o) scrollV = o.scroll; if ('pointer' in o) { pointer.x = pointer.tx = o.pointer[0]; pointer.y = pointer.ty = o.pointer[1]; pointer.p = pointer.tp = 1; } draw(performance.now()); },
+    set(o) { if ('calm' in o) calm = o.calm; if ('intro' in o) intro = o.intro; if ('scroll' in o) scrollV = o.scroll; if ('pointer' in o) { pointer.x = pointer.tx = o.pointer[0]; pointer.y = pointer.ty = o.pointer[1]; pointer.p = pointer.tp = 1; } draw(performance.now()); },
     info() { return { running, still, lost, software, scale, quality, size: [canvas.width, canvas.height], time, calm, frameEma, theme: themeNow && themeNow.slice(0, 3) }; },
     /** Read back the rendered frame (RGBA, bottom-up) — used to verify text contrast. */
     pixels() { draw(performance.now()); const px = new Uint8Array(canvas.width * canvas.height * 4); gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px); return { w: canvas.width, h: canvas.height, px }; },
