@@ -1161,7 +1161,7 @@ function modelNamesFrom(data) {
         if (name) names[key] = name;
     }
     // A models.json written before families existed carried just this one name.
-    if (!names['gemini-flash'] && clean(data.gemini_flash)) names['gemini-flash'] = clean(data.gemini_flash);
+    if (!data.families && clean(data.gemini_flash)) names['gemini-flash'] = clean(data.gemini_flash);
     return names;
 }
 

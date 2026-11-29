@@ -1369,8 +1369,13 @@ a.setup-chip:focus-visible::after {
 }
 
 /* The sheet's last row: where the "auto" names come from and when they were checked. */
+/* Badge in its own column, so a wrapped second line lines up with the text. */
 .setup-note {
   grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.55rem;
   margin: 0;
   padding: 0.75rem 1.5rem 0.8rem;
   background: var(--surface-card);
@@ -1381,7 +1386,11 @@ a.setup-chip:focus-visible::after {
 }
 
 .setup-note .chip-auto {
-  margin-right: 0.55rem;
+  margin-right: 0;
+}
+
+.setup-note time {
+  white-space: nowrap;
 }
 
 /* Four columns need ~280px each before labels start wrapping. */

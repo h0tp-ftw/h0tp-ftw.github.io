@@ -231,6 +231,36 @@ class ModelFamiliesTest(unittest.TestCase):
                            "x-ai/grok-9-fast", "other/gpt-9", "google/gemini-1.5-flash")
         self.assertEqual({k: v["name"] for k, v in got.items()}, {"gemini-flash": "Gemini 1.5 Flash"})
 
+    def test_hyphenated_versions(self):
+        got = self.resolve("anthropic/claude-opus-4-5", "anthropic/claude-opus-4.1", "anthropic/claude-3-5-sonnet",
+                           "openai/gpt-5-2", "openai/gpt-5.1", "anthropic/claude-haiku-4-10", "anthropic/claude-haiku-4.9")
+        self.assertEqual(got["claude-opus"]["name"], "Claude Opus 4.5")
+        self.assertEqual(got["claude-opus"]["version"], "4.5")
+        self.assertEqual(got["claude-opus"]["id"], "anthropic/claude-opus-4-5")    # the id stays as listed
+        self.assertEqual(got["claude-sonnet"]["name"], "Claude Sonnet 3.5")
+        self.assertEqual(got["gpt"]["name"], "GPT-5.2")                           # 5-2 beats 5.1
+        self.assertEqual(got["claude-haiku"]["name"], "Claude Haiku 4.10")
+
+    def test_dates_and_revisions_are_not_versions(self):
+        got = self.resolve("anthropic/claude-opus-4-20250514", "anthropic/claude-3-5-sonnet-20240620",
+                           "x-ai/grok-4-0709", "x-ai/grok-2-1212", "openai/gpt-4-0613", "openai/gpt-4-1106-preview",
+                           "openai/gpt-5-001", "anthropic/claude-opus-4-05", "anthropic/claude-sonnet-4-123")
+        self.assertEqual(got, {})
+        got = self.resolve("google/gemini-2.0-flash-001", "google/gemini-2-5-flash-001")
+        self.assertEqual(got["gemini-flash"]["name"], "Gemini 2.5 Flash")          # a revision suffix is not the version
+
+    def test_odd_created_values(self):
+        listing = [{"id": "google/gemini-2.0-flash", "created": float("nan")},
+                   {"id": "google/gemini-2.0-flash-001", "created": float("inf")},
+                   {"id": "openai/gpt-5", "created": True}, {"id": "x-ai/grok-4", "created": "1750000000"},
+                   {"id": "anthropic/claude-opus-4.6", "created": 1786000000}]
+        got = snapshot.resolve_families(listing)
+        self.assertEqual(got["gemini-flash"]["created"], 0)
+        self.assertEqual(got["gpt"]["created"], 0)
+        self.assertEqual(got["grok"]["created"], 0)
+        self.assertEqual(got["claude-opus"]["created"], 1786000000)
+        json.dumps(got, allow_nan=False)                                           # nothing unwritable
+
     def test_same_version_goes_to_the_newest_entry(self):
         listing = [_m("google/gemini-2.0-flash", "a", 100), _m("google/gemini-2.0-flash-001", "b", 200),
                    _m("google/gemini-2.0-flash-002", "c", 150)]
@@ -538,6 +568,10 @@ class SnapshotRunTest(unittest.TestCase):
         self.assertEqual(fams["claude-opus"]["id"], "anthropic/claude-opus-4.7")
         self.assertEqual(fams["gpt"]["name"], "GPT-5.1")                      # moving forward is fine
         self.assertNotEqual(self.load("models")["updated"], "2026-11-01T06:20:00Z")
+        note = self.load("meta")["datasets"]["models"]["note"]
+        self.assertIn("claude-opus", note)                                    # the run says what it kept
+        self.assertIn("Claude Opus 4.7", note)
+        self.assertNotIn("gpt:", note)
 
     def test_a_models_json_from_before_families(self):
         self.save("models", {"gemini_flash": "Gemini 3.9 Flash"})          # newer than anything listed
@@ -549,6 +583,15 @@ class SnapshotRunTest(unittest.TestCase):
         self.save("models", {"gemini_flash": "Gemini 2.5 Flash"})          # older: replaced
         self.assertEqual(snapshot.main(), 0)
         self.assertEqual(self.load("models")["gemini_flash"], "Gemini 3.7 Flash")
+
+    def test_deleting_a_family_entry_lets_the_listing_decide(self):
+        # The old key no longer counts once the file has a "families" object.
+        self.save("models", {"gemini_flash": "Gemini 9 Flash", "families": {
+            "claude-opus": {"name": "Claude Opus 4.6", "version": "4.6"}}})
+        self.assertEqual(snapshot.main(), 0)
+        models = self.load("models")
+        self.assertEqual(models["families"]["gemini-flash"]["name"], "Gemini 3.7 Flash")
+        self.assertEqual(models["gemini_flash"], "Gemini 3.7 Flash")
 
     def test_a_family_missing_from_the_listing_keeps_its_name(self):
         self.assertEqual(snapshot.main(), 0)

@@ -43,6 +43,7 @@ Env:
 import datetime
 import http.client
 import json
+import math
 import os
 import re
 import sys
@@ -262,7 +263,10 @@ def fetch_following(previous=None):
 # wording stays consistent. To add a family: one line here, then a chip with
 # data-model="<key>" in index.html (see AGENTS.md).
 
-V = r"(\d+(?:\.\d+){0,2})"        # a version: 4, 4.6, 2.5.1
+# A version: 4, 4.6, 2.5.1 — or with hyphens, as some ids write it (4-5, 3-5). A hyphen
+# part is one or two digits without a leading zero, so dates (-20250514, -0709, -1212)
+# and revision numbers (-001) are never read as part of a version.
+V = r"(\d+(?:\.\d+|-(?:[1-9]\d?|0)(?!\d)){0,2})"
 
 MODEL_FAMILIES = {
     # key:            (provider,    id patterns (name part, full match),                  display template)
@@ -305,7 +309,8 @@ def resolve_families(listing):
         if not slug or ":" in slug:                    # ":free", ":thinking", ":beta", ... variants
             continue
         created = m.get("created")
-        created = created if isinstance(created, (int, float)) and not isinstance(created, bool) else 0
+        ok = isinstance(created, (int, float)) and not isinstance(created, bool) and math.isfinite(created)
+        created = created if ok else 0                  # missing, text, NaN, Infinity -> 0
         for key, (prov, patterns, template) in MODEL_FAMILIES.items():
             if provider != prov:
                 continue
@@ -313,7 +318,7 @@ def resolve_families(listing):
                 hit = re.fullmatch(pattern, slug)
                 if not hit:
                     continue
-                text = hit.group(1)
+                text = hit.group(1).replace("-", ".")      # "4-5" -> "4.5"
                 version = _version(text)
                 cur = best.get(key)
                 order = 1 if cur is None else _cmp(version, cur[0])
@@ -334,14 +339,17 @@ def fetch_models(previous=None):
     page keeps the name written in its HTML.
     """
     previous = previous if isinstance(previous, dict) else {}
-    old = previous.get("families") if isinstance(previous.get("families"), dict) else {}
+    has_families = isinstance(previous.get("families"), dict)
+    old = previous["families"] if has_families else {}
     old = {k: v for k, v in old.items() if isinstance(v, dict) and isinstance(v.get("name"), str) and v["name"].strip()}
     legacy = previous.get("gemini_flash") if isinstance(previous.get("gemini_flash"), str) else None
-    if "gemini-flash" not in old and legacy and _version(legacy):
-        # models.json from before families existed: its one name still counts.
+    if not has_families and legacy and _version(legacy):
+        # A models.json from before families existed: its one name still counts. Once
+        # the file has a "families" object this is never used again, so deleting a
+        # family's entry really does let the listing decide afresh.
         old["gemini-flash"] = {"name": legacy, "version": ".".join(map(str, _version(legacy)))}
 
-    families, updated, problem = dict(old), previous.get("updated"), None
+    families, updated, problems = dict(old), previous.get("updated"), []
     try:
         data = request_json(MODELS_URL, auth=False)
         listing = data.get("data") if isinstance(data, dict) else None
@@ -354,19 +362,21 @@ def fetch_models(previous=None):
             before = old.get(key)
             was = _version(before.get("version") or before.get("name")) if before else None
             if was and _cmp(was, _version(entry["version"])) > 0:
-                log(f"  {key}: listing says {entry['name']}, older than {before['name']}; keeping {before['name']}")
+                problems.append(f"{key}: the listing's newest is {entry['name']}, older than the saved "
+                                f"{before['name']}; kept {before['name']}")
+                log(f"  models: {problems[-1]}")
                 continue
             families[key] = entry
         missing = [k for k in MODEL_FAMILIES if k not in found]
         if missing:
-            problem = "no current model found for " + ", ".join(missing) + "; kept what was there"
-            log(f"  models: {problem}")
+            problems.append("no current model found for " + ", ".join(missing) + "; kept what was there")
+            log(f"  models: {problems[-1]}")
         updated = now_iso()
     except Exception as e:  # noqa: BLE001 - a model name is never worth failing the run for
-        problem = f"model listing unavailable, kept the previous names: {str(e)[:200]}"
-        log(f"  models: {problem}")
-    if problem:
-        _notes["models"] = problem
+        problems.append(f"model listing unavailable, kept the previous names: {str(e)[:200]}")
+        log(f"  models: {problems[-1]}")
+    if problems:
+        _notes["models"] = "; ".join(problems)[:600]
 
     out = {"gemini_flash": (families.get("gemini-flash") or {}).get("name") or legacy or "Gemini Flash"}
     if updated:
