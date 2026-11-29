@@ -33,8 +33,8 @@ site without data):
     other lists it may become empty: "no approved notes" is a real answer.
 
 Exit status: 0 when every dataset is fine, 1 when at least one could not be
-refreshed or was kept because GitHub answered with an empty list (the workflow still commits what did succeed, then fails the run so
-the problem is visible).
+refreshed or was kept because GitHub answered with an empty list (the workflow
+still commits what did succeed, then fails the run so the problem is visible).
 
 Env:
   GH_USER            GitHub username (default: h0tp-ftw)
@@ -120,8 +120,11 @@ def _rate_limit_wait(err, body):
     return None
 
 
-def request_json(url, payload=None, auth=True):
-    """GET (or POST a JSON payload to) url and return parsed JSON, with retries."""
+def request_json(url, payload=None, auth=True, with_headers=False):
+    """GET (or POST a JSON payload to) url and return parsed JSON, with retries.
+
+    with_headers=True returns (JSON, response headers) instead.
+    """
     headers = {"User-Agent": f"{USER}-site-snapshot"}
     if auth:
         headers["Accept"] = "application/vnd.github+json"
@@ -138,7 +141,8 @@ def request_json(url, payload=None, auth=True):
         try:
             req = urllib.request.Request(url, data=data, headers=headers)
             with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-                return json.loads(r.read().decode("utf-8"))
+                parsed = json.loads(r.read().decode("utf-8"))
+                return (parsed, r.headers) if with_headers else parsed
         except urllib.error.HTTPError as e:
             try:
                 body = e.read().decode("utf-8", "replace")[:500]
@@ -411,14 +415,20 @@ def fetch_models(previous=None):
 #
 # This is other people's text on his page, so:
 #   * only the approved label publishes - nothing else about an issue does;
-#   * a note is reduced to plain text (no HTML, no markdown links or images, no
-#     control / invisible / direction-changing characters), on one line, at most
-#     GUESTBOOK_MAX_CHARS long. The page inserts it with textContent;
-#   * a published note is frozen: editing the issue afterwards changes nothing.
-#     The text is read again only when the approved label was added again later
-#     than the approval on record ("approved_at", from the issue's event log);
-#   * no display names: only the login the owner saw when approving (a display
-#     name is free text that can be changed to anything afterwards).
+#   * a note is reduced to one line of plain text: HTML tags and comments, markdown
+#     links and images (their text stays), control / invisible / direction-changing
+#     characters are taken out, and it is cut at GUESTBOOK_MAX_CHARS. What is left
+#     is text, not markup - a lone "<" or "List<String>" stays as written. Safety
+#     does not rest on this step: the page inserts notes with textContent only, and
+#     snapshot.js carries "<" as \u003c;
+#   * an approved note is frozen - text and login - from the first run that sees
+#     it, whether or not it is shown (a note with no usable text, or one beyond
+#     the newest GUESTBOOK_MAX_ENTRIES, is remembered too). Editing the issue
+#     afterwards changes nothing. It is read again only when the approved label
+#     was put on again after the run that read it ("read_at"). The memory is
+#     guestbook-record.json, next to guestbook.json;
+#   * no display names: only the login, as it was when the note was read (a
+#     display name is free text that can be changed to anything afterwards).
 
 GUESTBOOK_LABEL = "guestbook"                 # put on new notes by the issue form
 GUESTBOOK_APPROVED = "guestbook-approved"     # the only thing that publishes a note
@@ -426,15 +436,30 @@ GUESTBOOK_HEADING = "your note"               # the form field's label ("### You
 GUESTBOOK_MAX_CHARS = 280
 GUESTBOOK_MAX_RAW = 4000                      # how much of an issue body is looked at, at most
 GUESTBOOK_MAX_ENTRIES = 50                    # newest notes kept in the file
+GUESTBOOK_EVENT_PAGES = 10                    # newest pages (100 each) of an issue's event log that are searched
+GUESTBOOK_RECORD = "guestbook-record"         # every approved note as first read (not used by the page)
 GUESTBOOK_LABELS = (
     (GUESTBOOK_LABEL, "8caaee", "A note for the guestbook, waiting for a look"),
     (GUESTBOOK_APPROVED, "a6d189", "Shown in the guestbook on the site. Remove it to unpublish."),
 )
 
-_LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$")
+_LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?")
 _HEADING = re.compile(r"^#{1,6}[ \t]+(.*?)[ \t#]*$")
-_TAG = re.compile(r"</?[A-Za-z!?][^<>]*>?")
+# Real HTML (and the SVG / MathML roots): only these are treated as tags. "<String>",
+# "<me@example.org>" or "a <b" are somebody's text and stay.
+_HTML_TAGS = frozenset("""
+a abbr acronym address applet area article aside audio b base basefont bdi bdo bgsound big blink blockquote body br
+button canvas caption center cite code col colgroup data datalist dd del details dfn dialog dir div dl dt em embed
+fieldset figcaption figure font footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe
+image img input ins isindex kbd keygen label legend li link listing main map mark marquee math menu menuitem meta
+meter nav nobr noembed noframes noscript object ol optgroup option output p param picture plaintext pre progress q
+rb rp rt rtc ruby s samp script search section select slot small source spacer span strike strong style sub summary
+sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr xmp
+""".split())
+_TAG = re.compile(r"</?([A-Za-z][A-Za-z0-9]*)(?:[\s/][^<>]*)?>")
+_DECLARATION = re.compile(r"<[!?][^<>]*>")            # <!DOCTYPE …>, <![CDATA[…]]>, <?php … ?>
 _MARKERS = re.compile(r"(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1")
+_BLANKS = "\u3164\u115f\u1160\uffa0\u2800"             # "letters" and braille that draw nothing
 
 
 def guestbook_note(body):
@@ -450,16 +475,18 @@ def guestbook_note(body):
     for i, line in enumerate(lines):
         m = _HEADING.match(line.strip())
         if m and m.group(1).strip().lower() == GUESTBOOK_HEADING:
-            body = "\n".join(lines[i + 1:])
-            break
+            rest = lines[i + 1:]
+            first = next((ln.strip() for ln in rest if ln.strip()), "")
+            # The form's own "left empty" mark, whatever another field may add below it.
+            return "" if first == "_No response_" else "\n".join(rest)
     return "" if body.strip() == "_No response_" else body
 
 
 def _keep_char(text, i):
     ch = text[i]
     cat = unicodedata.category(ch)
-    if ch in "\t\n\r\x0b\x0c\x85" or cat in ("Zl", "Zp"):
-        return " "                      # tabs and every kind of line break: just a gap
+    if ch in "\t\n\r\x0b\x0c\x85" or cat in ("Zl", "Zp") or ch in _BLANKS:
+        return " "                      # tabs, every kind of line break, blank fillers: just a gap
     if cat == "Cc":
         return ""                       # other control characters
     if ch == "\u200d":
@@ -473,6 +500,18 @@ def _keep_char(text, i):
     return ch
 
 
+def _strip_markup(text):
+    text = re.sub(r"<!--.*?(?:-->|\Z)", " ", text, flags=re.S)                              # comments; an unclosed one
+    text = re.sub(r"<(script|style)\b.*?(?:</\1\s*>|\Z)", " ", text, flags=re.S | re.I)     # hides the rest on GitHub too
+    text = re.sub(r"<((?:https?://|mailto:)[^<>\s]+)>", r"\1", text)                        # <https://…> is text
+    text = re.sub(r"!?\[([^\[\]]*)\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+\"[^\"]*\")?\)", r"\1", text)
+    text = re.sub(r"!?\[([^\[\]]*)\]\[[^\[\]]*\]", r"\1", text)
+    text = _TAG.sub(lambda m: "" if m.group(1).lower() in _HTML_TAGS else m.group(0), text)
+    text = _DECLARATION.sub("", text)
+    # **bold**, __bold__, ~~gone~~ and code marks: keep the words
+    return _MARKERS.sub(r"\2", text).replace("`", "")
+
+
 def clean_note(text, limit=GUESTBOOK_MAX_CHARS):
     """Reduce a visitor's text to one line of plain text, at most limit characters."""
     if not isinstance(text, str):
@@ -482,18 +521,13 @@ def clean_note(text, limit=GUESTBOOK_MAX_CHARS):
     text = unicodedata.normalize("NFC", text[:GUESTBOOK_MAX_RAW])
     # Invisible characters go first, so none can sit inside "<script>" and hide it from the steps below.
     text = "".join(_keep_char(text, i) for i in range(len(text)))
-    text = re.sub(r"<!--.*?(?:-->|\Z)", " ", text, flags=re.S)                              # HTML comments
-    text = re.sub(r"<(script|style)\b.*?(?:</\1\s*>|\Z)", " ", text, flags=re.S | re.I)     # and what they wrap
-    text = re.sub(r"<((?:https?://|mailto:)[^<>\s]+)>", r"\1", text)                        # <https://…> is text
-    for _ in range(3):                                                                     # [![a](b)](c) nests
-        text = re.sub(r"!?\[([^\[\]]*)\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+\"[^\"]*\")?\)", r"\1", text)
-        text = re.sub(r"!?\[([^\[\]]*)\]\[[^\[\]]*\]", r"\1", text)
-    while True:                         # until stable: removing one thing must not assemble a tag
-        # tags go; **bold**, __bold__, ~~gone~~ and code marks keep their words
-        stripped = _MARKERS.sub(r"\2", _TAG.sub("", text)).replace("`", "")
+    for _ in range(50):                 # until stable: removing one thing must not assemble another
+        stripped = _strip_markup(text)
         if stripped == text:
             break
         text = stripped
+    else:
+        return ""                       # never settled: not a note worth showing
     out, marks = [], 0
     for ch in text:                     # at most two stacked accents per letter (no "zalgo" towers)
         marks = marks + 1 if unicodedata.category(ch) in ("Mn", "Me") and ch != "\ufe0f" else 0
@@ -544,17 +578,60 @@ def ensure_guestbook_labels():
     return problems
 
 
-def _approved_at(number):
-    """When the approved label was last put on this issue (ISO time), or None."""
-    latest = None
-    for ev in paginate(f"/repos/{REPO}/issues/{number}/events", max_pages=10):
+def _when(value):
+    """An ISO time ("…Z", with an offset, with fractions) as seconds, or None."""
+    if not isinstance(value, str):
+        return None
+    try:
+        t = datetime.datetime.fromisoformat(value.strip().replace("Z", "+00:00").replace("z", "+00:00"))
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=datetime.timezone.utc)
+    return t.timestamp()
+
+
+def _newest_approval(events):
+    best = None
+    for ev in events if isinstance(events, list) else []:
         if not isinstance(ev, dict) or ev.get("event") != "labeled":
             continue
         label = ev.get("label") if isinstance(ev.get("label"), dict) else {}
         when = ev.get("created_at")
-        if str(label.get("name", "")).lower() == GUESTBOOK_APPROVED and isinstance(when, str):
-            latest = when if latest is None or when > latest else latest
-    return latest
+        if str(label.get("name", "")).lower() == GUESTBOOK_APPROVED and _when(when) is not None:
+            if best is None or _when(when) > _when(best):
+                best = when
+    return best
+
+
+def _approved_at(number):
+    """When the approved label was last put on this issue (ISO time), or None.
+
+    The event log is oldest first and can be made long by anyone who can rename or
+    reopen the issue, so it is read from its end: page 1 tells where the last page
+    is, and the newest pages are searched backwards. One request for most issues.
+    """
+    base = f"{API}/repos/{REPO}/issues/{number}/events?per_page=100"
+    first, headers = request_json(f"{base}&page=1", with_headers=True)
+    if not isinstance(first, list):
+        raise GiveUp(f"event log of #{number}: expected a list, got {type(first).__name__}")
+    m = re.search(r"<[^<>]*[?&]page=(\d+)[^<>]*>\s*;\s*rel=\"last\"", headers.get("Link") or "")
+    last = int(m.group(1)) if m else 1
+    if last <= 1:
+        if len(first) < 100:
+            return _newest_approval(first)
+        # A full page and no pointer to the last one (not GitHub): walk forwards instead.
+        events = paginate(f"/repos/{REPO}/issues/{number}/events", max_pages=GUESTBOOK_EVENT_PAGES)
+        if len(events) >= GUESTBOOK_EVENT_PAGES * 100:
+            raise GiveUp(f"event log of #{number} is longer than {GUESTBOOK_EVENT_PAGES * 100} entries")
+        return _newest_approval(events)
+    for page in range(last, 0, -1):
+        if last - page >= GUESTBOOK_EVENT_PAGES:
+            raise GiveUp(f"event log of #{number}: no approval in its newest {GUESTBOOK_EVENT_PAGES * 100} entries")
+        found = _newest_approval(first if page == 1 else api(f"{base}&page={page}"))
+        if found:
+            return found
+    return None
 
 
 def fetch_guestbook(previous=None):
@@ -564,8 +641,15 @@ def fetch_guestbook(previous=None):
     the published notes as they are). An empty list is a real answer here.
     """
     problems = ensure_guestbook_labels()
-    known = {e.get("number"): e for e in previous or []
-             if isinstance(e, dict) and isinstance(e.get("text"), str) and e["text"]}
+    stamp = now_iso()               # taken before the list is read: "read no later than this"
+
+    # What is already on record (the record file wins; the published file alone still freezes).
+    known = {}
+    for source in (previous, read_json(GUESTBOOK_RECORD)):
+        for e in source if isinstance(source, list) else []:
+            if (isinstance(e, dict) and isinstance(e.get("number"), int) and not isinstance(e.get("number"), bool)
+                    and isinstance(e.get("text"), str)):
+                known[e["number"]] = e
 
     issues = []
     for it in paginate(f"/repos/{REPO}/issues?labels={GUESTBOOK_APPROVED}&state=all&sort=created&direction=desc"):
@@ -578,41 +662,57 @@ def fetch_guestbook(previous=None):
         issues.append(it)
     issues.sort(key=lambda it: (str(it.get("created_at") or ""), it["number"]), reverse=True)
 
-    entries, skipped = [], []
+    entries, record, skipped, unread = [], [], [], []
     for it in issues:
-        if len(entries) >= GUESTBOOK_MAX_ENTRIES:
-            break
         number, old = it["number"], known.get(it["number"])
-        try:
-            approved = _approved_at(number)
-        except Exception as e:  # noqa: BLE001 - then the note simply stays as it is
-            approved = None
-            log(f"  guestbook: no event log for #{number}: {e}")
-        if old and not (approved and old.get("approved_at") and approved > old["approved_at"]):
-            # Published before and not approved again since: the text is frozen.
+        in_window = len(entries) < GUESTBOOK_MAX_ENTRIES
+        approved = None
+        if in_window:                                       # beyond it a note simply stays as recorded
+            try:
+                approved = _approved_at(number)
+            except Exception as e:  # noqa: BLE001 - then the note simply stays as it is
+                unread.append(f"#{number}")
+                log(f"  guestbook: no event log for #{number}: {e}")
+        user = it.get("user") if isinstance(it.get("user"), dict) else {}
+        now_login = user.get("login") if isinstance(user.get("login"), str) and _LOGIN.fullmatch(user["login"]) else None
+        again = bool(old) and approved is not None and _when(old.get("read_at")) is not None \
+            and _when(approved) > _when(old["read_at"])
+        if old and not again:
+            # On record and not approved again since it was read: text and login are frozen.
+            login = old["login"] if isinstance(old.get("login"), str) and _LOGIN.fullmatch(old["login"]) else (now_login or "ghost")
             text, approved = old["text"], old.get("approved_at") or approved
+            read_at = old["read_at"] if _when(old.get("read_at")) is not None else stamp
         else:
-            text = clean_note(guestbook_note(it.get("body")))
+            login, text, read_at = now_login or "ghost", clean_note(guestbook_note(it.get("body"))), stamp
+        date = it.get("created_at") if isinstance(it.get("created_at"), str) else None
+        record.append({"number": number, "login": login, "date": date, "approved_at": approved, "read_at": read_at, "text": text})
+        if not in_window:
+            continue
         if not text:
             skipped.append(f"#{number}")
             continue
-        user = it.get("user") if isinstance(it.get("user"), dict) else {}
-        login = user.get("login") if isinstance(user.get("login"), str) and _LOGIN.match(user["login"]) else "ghost"
+        same_account = (now_login or "ghost").lower() == login.lower()
         avatar = user.get("avatar_url")
-        if not (isinstance(avatar, str) and avatar.startswith("https://")) or login == "ghost":
-            avatar = f"https://github.com/{login}.png"
+        if not (isinstance(avatar, str) and avatar.startswith("https://")) or now_login is None:
+            avatar = f"https://github.com/{login if same_account else 'ghost'}.png"
         entries.append({
             "number": number,
             "login": login,
             "avatar_url": avatar,
             "html_url": f"https://github.com/{REPO}/issues/{number}",
-            "profile_url": f"https://github.com/{login.replace('[bot]', '')}",
-            "date": it.get("created_at") if isinstance(it.get("created_at"), str) else None,
+            # No link once the account was renamed or deleted: the old name may be someone else's by now.
+            "profile_url": f"https://github.com/{login.replace('[bot]', '')}" if same_account else "",
+            "date": date,
             "approved_at": approved,
             "text": text,
         })
+    write_json(GUESTBOOK_RECORD, record)
     if skipped:
-        problems.append("no usable text in " + ", ".join(skipped[:20]) + " (left out)")
+        problems.append("no usable text in " + ", ".join(skipped[:20]) + " (left out, and kept that way until the "
+                        "label is taken off and put on again)")
+    if unread:
+        problems.append("could not read the event log of " + ", ".join(unread[:20]) + " (left as they were; a "
+                        "re-approval of these is not seen until it can be read)")
     if problems:
         _notes["guestbook"] = "; ".join(problems)[:600]
         log(f"  guestbook: {_notes['guestbook']}")
@@ -646,7 +746,9 @@ def write_bundle():
     """
     bundle = {name: read_json(name) for name in FILES}
     bundle["meta"] = read_json("meta")
-    body = json.dumps(bundle, ensure_ascii=True, separators=(",", ":"))
+    # ASCII only, and "<" written as \u003c: whatever text the data holds, the file
+    # cannot contain "</script" or "<!--" should it ever be inlined into a page.
+    body = json.dumps(bundle, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c")
     return write_text("snapshot.js", "// Generated by .github/scripts/snapshot.py from the JSON files beside it. Do not edit.\n"
                                      f"window.GITHUB_SNAPSHOT = {body};\n")
 

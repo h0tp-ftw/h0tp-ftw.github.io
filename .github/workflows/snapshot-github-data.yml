@@ -101,7 +101,7 @@ jobs:
       - name: Commit and push what changed
         id: push
         run: |
-          files="repos.json starred.json following.json models.json guestbook.json meta.json snapshot.js"
+          files="repos.json starred.json following.json models.json guestbook.json guestbook-record.json meta.json snapshot.js"
           stage() { for f in $files; do if [ -f "assets/data/$f" ]; then git add "assets/data/$f"; fi; done; }
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

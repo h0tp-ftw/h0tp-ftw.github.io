@@ -99,6 +99,34 @@ class GuestbookTextTest(unittest.TestCase):
         # what the visitor wrote under the heading is all theirs, headings included
         self.assertEqual(self.note("### Your note\n\nnice site\n### Also\n\ncool cat"), "nice site ### Also cool cat")
 
+    def test_text_that_only_looks_like_a_tag_stays(self):
+        # Only real, complete HTML tags are markup. Everything else is what the visitor wrote.
+        for text in ("x <y means less; the rest stays", "if a<x then c>d and e <f g", "Name <me@example.org> said hi",
+                     "List<String> x = new ArrayList<>();", "x <img src=x onerror=alert(1) y", "1 <2 and </3", "<- arrow <= <> <<",
+                     "Vec<u8> and Option<Box<T>>", "<3 <3 <3"):
+            self.assertEqual(self.note(text), text)
+        self.assertEqual(self.note("List<b>String</b> x <i"), "ListString x <i")
+        # A complete real tag is a tag wherever it stands, as on GitHub, where the owner read
+        # this as "if ad": what he did not see when approving is not published.
+        self.assertEqual(self.note("if a<b then c>d"), "if ad")
+
+    def test_blank_characters_do_not_make_a_note(self):
+        for blank in ("\u3164", "\u115f\u1160", "\uffa0 \u2800", "\u3164\u200b\u2800\u00ad"):
+            self.assertEqual(self.note("### Your note\n\n" + blank), "")
+        self.assertEqual(self.note("a\u3164\u3164b \u2800 c"), "a b c")
+
+    def test_no_response_counts_per_field(self):
+        self.assertEqual(self.note("### Your note\n\n_No response_\n\n### Another field\n\nx"), "")
+        self.assertEqual(self.note("### Your note\n\n\n  _No response_  \n"), "")
+        self.assertEqual(self.note("### Your note\n\nreal\n\n_No response_"), "real _No response_")
+        self.assertEqual(self.note("_No response_"), "")
+
+    def test_login_pattern_is_exact(self):
+        for ok in ("a", "pixel-otter", "A1-b2", "x" * 39, "dependabot[bot]"):
+            self.assertTrue(snapshot._LOGIN.fullmatch(ok), ok)
+        for bad in ("", "-a", "abc\n", "a b", "a/b", "x" * 40, "аdmin", "a[bot]x", "<b>"):
+            self.assertFalse(snapshot._LOGIN.fullmatch(bad), bad)
+
     def test_free_form_body(self):
         self.assertEqual(self.note("Just wanted to say hi.\n\nGreat terminal."), "Just wanted to say hi. Great terminal.")
         self.assertEqual(self.note("### Something else\n\nhi"), "### Something else hi")
@@ -111,9 +139,12 @@ class GuestbookTextTest(unittest.TestCase):
         self.assertEqual(self.note("fine <!-- never closed"), "fine")
         self.assertEqual(self.note("a<script>alert(1)</script>b<style>*{display:none}</style>c"), "a b c")
         self.assertEqual(self.note("x <img src=x onerror=alert(1)> y"), "x y")
-        self.assertEqual(self.note("x <img src=x onerror=alert(1) y"), "x")             # a tag left open goes too
-        self.assertEqual(self.note("<<b>script>alert(1)<<b>/script>"), "alert(1)")     # nothing reassembles
-        self.assertEqual(self.note("<scr<script>ipt>boo"), "")                        # an unclosed script takes the rest
+        self.assertEqual(self.note("<<b>script>alert(1)<<b>/script>"), "")             # nothing reassembles
+        self.assertEqual(self.note("<!<i>-- hidden -<b>->shown"), "shown")
+        self.assertEqual(self.note("<svg/onload=alert(1)>x<?php echo 1 ?><!DOCTYPE html><![CDATA[y]]>z"), "xz")
+        self.assertEqual(self.note("<IMG SRC=x><Br/><a\thref=x>t</A >"), "t")
+        self.assertEqual(self.note("<scr<script>ipt>boo"), "<scr")                    # an unclosed script takes the rest
+        self.assertEqual(self.note("seen <!-- the rest is hidden on GitHub too"), "seen")
         self.assertEqual(self.note("I <3 this & 1 < 2 > 0"), "I <3 this & 1 < 2 > 0")   # not tags: kept
         self.assertEqual(self.note("<details><summary>psst</summary>\n\nsecret\n</details>"), "psst secret")
 
@@ -167,23 +198,33 @@ class GuestbookTextTest(unittest.TestCase):
         for unit in ("**a ", "<", "<!--", "[x](", "![", "<b ", "__a __", "~~x ", "\u0301", "\u200d", "<script>", "[[[[", "(((("):
             out = self.note("### Your note\n\n" + unit * (65536 // len(unit)))
             self.assertLessEqual(len(out), 280)
-            self.assertIsNone(re.search(r"<[A-Za-z/!?]", out), unit)
+            self.assertFalse(self.markup_in(out), unit)
         self.assertLess(time.monotonic() - started, 5)
         long = self.note("word " * 13000)                                              # still cut the usual way
         self.assertTrue(long.startswith("word word") and long.endswith("word…") and len(long) <= 280)
 
-    def test_nothing_tag_like_ever_comes_out(self):
+    def markup_in(self, out):
+        """Complete HTML tags, comments or declarations left in a cleaned note."""
+        found = [m.group(0) for m in re.finditer(r"</?([A-Za-z][A-Za-z0-9]*)(?:[\s/][^<>]*)?>", out)
+                 if m.group(1).lower() in snapshot._HTML_TAGS]
+        return found + re.findall(r"<!--|<[!?][^<>]*>", out)
+
+    def test_no_markup_ever_comes_out(self):
+        # What must hold: no complete HTML tag, comment or declaration survives, the result is one
+        # short line, and cleaning it again changes nothing. (A bare "<" is text, see above; the page
+        # writes notes with textContent, so this is tidiness, not the safety barrier.)
         nasty = [
             "<script>alert(1)</script>", "<ScRiPt src=//x.example></sCrIpT>", "<<script>script>alert(1)<</script>/script>",
             "<img src=x onerror=alert(1)//", "<svg/onload=alert(1)>", "<a href='javascript:alert(1)'>x</a>",
             "<!--><script>alert(1)</script>-->", "<![CDATA[<b>x</b>]]>", "<?php echo 1 ?>", "</textarea><b>x",
             "<\x00script>alert(1)</script>", "<\u200bscript>alert(1)<\u200b/script>", "<b\n>x</b\n>",
             "[x](javascript:alert(1))", "[<b>x</b>](<https://a.example>)", "![<img src=x>](x)", "&lt;script&gt;",
+            "[a]`(b)`", "[a](`b`)", "<`b`>x", "<**b**>x", "<s<b>cript>x</s<i>cript>", "<a <b>href=x>y</a>",
             "<" * 50 + "b" + ">" * 50, "<b " * 500, "\u202e<b>x</b>", "a<b<c<d>e>f>g",
         ]
         for raw in nasty + [a + " " + b for a in nasty for b in nasty[:4]]:
             out = self.note("### Your note\n\n" + raw)
-            self.assertIsNone(re.search(r"<[A-Za-z/!?]", out), (raw, out))
+            self.assertFalse(self.markup_in(out), (raw, out))
             self.assertNotIn("javascript:", out.replace(" ", "") if "](" in raw else "")
             self.assertLessEqual(len(out), 280)
             self.assertEqual(out, " ".join(out.split()))
@@ -414,6 +455,7 @@ class FakeGitHub:
         self.posts = []         # (path, payload) of every POST
         self.ignore_label_filter = False   # answer with every issue, whatever ?labels= says
         self.allow_label_writes = True
+        self.no_link = False    # leave the Link header off paged answers
 
     def sign(self, number, body, login="pixel-otter", labels=("guestbook", "guestbook-approved"),
              created=None, approved=None, **extra):
@@ -495,7 +537,11 @@ def make_handler(gh):
                 return self.send(200, found[(page - 1) * per: page * per])
             parts = u.path.split("/")
             if u.path.startswith("/repos/me/site/issues/") and parts[-1] == "events":
-                return self.send(200, gh.events.get(int(parts[-2]), [])[(page - 1) * per: page * per])
+                log = gh.events.get(int(parts[-2]), [])
+                pages = max(1, -(-len(log) // per))
+                link = {} if gh.no_link or pages < 2 else {
+                    "Link": f'<http://{self.headers["Host"]}{u.path}?per_page={per}&page={pages}>; rel="last"'}
+                return self.send(200, log[(page - 1) * per: page * per], link)
             if u.path.startswith("/repos/me/site/labels/"):
                 name = parts[-1]
                 return self.send(200, {"name": name}) if name in gh.labels else self.send(404, {"message": "Not Found"})
@@ -533,13 +579,17 @@ class SnapshotRunTest(unittest.TestCase):
         base = f"http://127.0.0.1:{self.server.server_address[1]}"
         self.dir = tempfile.mkdtemp()
         self.saved = {k: getattr(snapshot, k) for k in
-                      ("USER", "TOKEN", "REPO", "API", "MODELS_URL", "OUT_DIR", "TIMEOUT", "sleep",
+                      ("USER", "TOKEN", "REPO", "API", "MODELS_URL", "OUT_DIR", "TIMEOUT", "sleep", "now_iso",
                        "WAIT_BUDGET", "DETAIL_BUDGET", "DETAIL_SECONDS")}
         self.waits = []
         snapshot.USER, snapshot.TOKEN, snapshot.REPO = "me", "test-token", "me/site"
         snapshot.API, snapshot.MODELS_URL = base, base + "/models"
         snapshot.OUT_DIR, snapshot.TIMEOUT = self.dir, 2
         snapshot.sleep = self.waits.append          # record instead of sleeping
+        # The run's clock. Later than every date in the fixtures, so a label in a fixture only
+        # counts as "put on again since the note was read" where a test moves the clock itself.
+        self.clock = "2027-01-01T00:00:00Z"
+        snapshot.now_iso = lambda: self.clock
         self.real_stderr, sys.stderr = sys.stderr, open(os.devnull, "w")
         self.real_stdout, sys.stdout = sys.stdout, open(os.devnull, "w")
 
@@ -851,7 +901,8 @@ class SnapshotRunTest(unittest.TestCase):
         self.assertEqual(len(book), snapshot.GUESTBOOK_MAX_ENTRIES)
         self.assertEqual([e["number"] for e in book], list(range(130, 80, -1)))
         self.assertEqual(self.gh.hits.count("/repos/me/site/issues"), 3)
-        self.assertEqual(len([h for h in self.gh.hits if h.endswith("/events")]), 50 * 2)   # only for what is shown
+        self.assertEqual(len([h for h in self.gh.hits if h.endswith("/events")]), 50)       # one call each, only for what is shown
+        self.assertEqual([e["number"] for e in self.load("guestbook-record")], list(range(130, 0, -1)))   # all are remembered
 
     def test_guestbook_note_is_frozen_once_published(self):
         self.small()
@@ -889,9 +940,11 @@ class SnapshotRunTest(unittest.TestCase):
         self.small()
         # Off and on again before any run saw it gone: the new approval still counts.
         a = self.gh.sign(1, "### Your note\n\nhelo wrold", created="2026-11-01T10:00:00Z")
+        self.clock = "2026-11-05T00:00:00Z"
         self.assertEqual(snapshot.main(), 0)
         a["body"] = "### Your note\n\nhello world"
         self.gh.label(1, "guestbook-approved", "2026-11-06T09:00:00Z")
+        self.clock = "2026-11-06T09:02:00Z"
         self.assertEqual(snapshot.main(), 0)
         self.assertEqual(self.load("guestbook")[0]["text"], "hello world")
         a["body"] = "### Your note\n\nedited once more"                                    # and frozen again from here
@@ -902,20 +955,186 @@ class SnapshotRunTest(unittest.TestCase):
         self.small()
         a = self.gh.sign(1, "### Your note\n\noriginal", created="2026-11-01T10:00:00Z")
         self.gh.always["/repos/me/site/issues/1/events"] = ("status", 404)
+        self.clock = "2026-11-02T00:00:00Z"
         self.assertEqual(snapshot.main(), 0)
         self.assertEqual((self.load("guestbook")[0]["text"], self.load("guestbook")[0]["approved_at"]), ("original", None))
+        self.assertIn("event log of #1", self.load("meta")["datasets"]["guestbook"]["note"])
         a["body"] = "### Your note\n\nswapped"
+        self.clock = "2026-11-03T00:00:00Z"
         self.assertEqual(snapshot.main(), 0)
         self.assertEqual(self.load("guestbook")[0]["text"], "original")
         del self.gh.always["/repos/me/site/issues/1/events"]       # the log is back: the date is filled in,
+        self.clock = "2026-11-04T00:00:00Z"
         self.assertEqual(snapshot.main(), 0)                       # the text is not read again
         self.assertEqual((self.load("guestbook")[0]["text"], self.load("guestbook")[0]["approved_at"]),
                          ("original", "2026-11-01T10:00:00Z"))
+        self.assertNotIn("note", self.load("meta")["datasets"]["guestbook"])
         self.gh.always["/repos/me/site/issues/1/events"] = ("status", 500)
         snapshot.WAIT_BUDGET = 40
         self.gh.label(1, "guestbook-approved", "2026-11-09T09:00:00Z")
+        self.clock = "2026-11-09T09:02:00Z"
         self.assertEqual(snapshot.main(), 0)                       # re-approved but the log cannot be read: frozen
         self.assertEqual(self.load("guestbook")[0]["text"], "original")
+        del self.gh.always["/repos/me/site/issues/1/events"]       # ...and picked up as soon as it can be
+        self.clock = "2026-11-10T00:00:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "swapped")
+
+    def test_guestbook_first_reapproval_counts_even_if_the_log_was_down_at_first(self):
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\noriginal", created="2026-11-01T10:00:00Z")
+        self.gh.always["/repos/me/site/issues/1/events"] = ("status", 404)
+        self.clock = "2026-11-02T00:00:00Z"
+        self.assertEqual(snapshot.main(), 0)                       # published without knowing when it was approved
+        del self.gh.always["/repos/me/site/issues/1/events"]
+        a["body"] = "### Your note\n\nfixed typo"
+        self.gh.label(1, "guestbook-approved", "2026-11-09T09:00:00Z")
+        self.clock = "2026-11-09T09:02:00Z"
+        self.assertEqual(snapshot.main(), 0)                       # the very next re-approval is honoured
+        self.assertEqual((self.load("guestbook")[0]["text"], self.load("guestbook")[0]["approved_at"]),
+                         ("fixed typo", "2026-11-09T09:00:00Z"))
+
+    def test_guestbook_note_left_out_for_having_no_text_is_frozen_too(self):
+        # Approved while it was only an image; the author then edits words in. No new approval, no publishing.
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\n![](https://x.example/cat.png)\n<img src='https://x.example/cat2.png'>",
+                         created="2026-11-01T10:00:00Z")
+        self.clock = "2026-11-02T00:00:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook"), [])
+        self.assertIn("#1", self.load("meta")["datasets"]["guestbook"]["note"])
+        self.assertEqual([(e["number"], e["text"]) for e in self.load("guestbook-record")], [(1, "")])
+        for day, body in ((3, "BUY CHEAP WATCHES at spam.example"), (4, "second swap")):
+            a["body"] = "### Your note\n\n" + body
+            self.clock = "2026-11-%02dT00:00:00Z" % day
+            self.assertEqual(snapshot.main(), 0)
+            self.assertEqual(self.load("guestbook"), [])
+        self.gh.label(1, "guestbook-approved", "2026-11-05T09:00:00Z")     # the owner looks again and approves
+        self.clock = "2026-11-05T09:02:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual([e["text"] for e in self.load("guestbook")], ["second swap"])
+
+    def test_guestbook_note_beyond_the_newest_fifty_is_frozen_too(self):
+        self.small()
+        issues = [self.gh.sign(n, f"### Your note\n\nnote {n}", created="2026-10-01T10:%02d:00Z" % n) for n in range(1, 52)]
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("guestbook")), 50)
+        self.assertNotIn(1, [e["number"] for e in self.load("guestbook")])       # the oldest is not shown...
+        self.assertEqual(self.load("guestbook-record")[-1]["text"], "note 1")    # ...but on record
+        issues[0]["body"] = "### Your note\n\nSWAPPED TEXT"
+        issues[50]["labels"] = []                                                # a newer one is taken down
+        self.assertEqual(snapshot.main(), 0)
+        book = {e["number"]: e["text"] for e in self.load("guestbook")}
+        self.assertEqual(len(book), 50)
+        self.assertEqual(book[1], "note 1")                                      # it comes back as approved
+
+    def test_guestbook_login_is_frozen_with_the_text(self):
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\nhello", login="nice-person", created="2026-11-01T10:00:00Z")
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["profile_url"], "https://github.com/nice-person")
+        a["user"]["login"] = "h0tp-ftw-sucks"                      # the account is renamed afterwards
+        a["user"]["avatar_url"] = "https://avatars.githubusercontent.com/u/999?v=5"
+        self.assertEqual(snapshot.main(), 0)
+        e = self.load("guestbook")[0]
+        self.assertEqual((e["login"], e["profile_url"], e["avatar_url"]),
+                         ("nice-person", "", "https://avatars.githubusercontent.com/u/999?v=5"))   # old name, no link
+        self.assertNotIn("sucks", json.dumps(self.load("guestbook")) + json.dumps(self.load("guestbook-record")))
+        a["user"] = None                                           # ...or deleted
+        self.assertEqual(snapshot.main(), 0)
+        e = self.load("guestbook")[0]
+        self.assertEqual((e["login"], e["profile_url"], e["avatar_url"]), ("nice-person", "", "https://github.com/ghost.png"))
+        a["user"] = {"login": "NICE-person", "avatar_url": "https://avatars.githubusercontent.com/u/1?v=4"}
+        self.assertEqual(snapshot.main(), 0)                       # same account (GitHub ignores case): linked again
+        self.assertEqual(self.load("guestbook")[0]["profile_url"], "https://github.com/nice-person")
+
+    def test_guestbook_long_event_log_is_read_from_its_end(self):
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\noriginal", created="2026-11-01T10:00:00Z")
+        self.clock = "2026-11-02T00:00:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.gh.events[1] += [{"event": "renamed", "created_at": "2026-11-03T10:00:00Z"} for _ in range(1005)]
+        a["body"] = "### Your note\n\nfixed"
+        self.gh.label(1, "guestbook-approved", "2026-11-09T09:00:00Z")
+        self.clock = "2026-11-09T09:02:00Z"
+        self.gh.hits.clear()
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "fixed")
+        self.assertEqual(len([h for h in self.gh.hits if h.endswith("/events")]), 2)      # page 1 and the last page
+        # The approval far back, nothing newer: found by walking back, within the limit...
+        self.gh.events[1] = self.gh.events[1][:1] + [{"event": "renamed", "created_at": "2026-11-03T10:00:00Z"} for _ in range(450)]
+        self.gh.hits.clear()
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len([h for h in self.gh.hits if h.endswith("/events")]), 5)
+        self.assertNotIn("note", self.load("meta")["datasets"]["guestbook"])
+        # ...and beyond the limit it is left as it is, with a note.
+        self.gh.events[1] = self.gh.events[1][:1] + [{"event": "renamed", "created_at": "2026-11-03T10:00:00Z"} for _ in range(1500)]
+        a["body"] = "### Your note\n\nanother edit"
+        self.gh.hits.clear()
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "fixed")
+        self.assertLessEqual(len([h for h in self.gh.hits if h.endswith("/events")]), snapshot.GUESTBOOK_EVENT_PAGES + 1)
+        self.assertIn("event log of #1", self.load("meta")["datasets"]["guestbook"]["note"])
+
+    def test_guestbook_event_log_without_link_headers(self):
+        self.small()
+        self.gh.no_link = True
+        a = self.gh.sign(1, "### Your note\n\noriginal", created="2026-11-01T10:00:00Z")
+        self.clock = "2026-11-02T00:00:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.gh.events[1] += [{"event": "renamed", "created_at": "2026-11-03T10:00:00Z"} for _ in range(250)]
+        a["body"] = "### Your note\n\nfixed"
+        self.gh.label(1, "guestbook-approved", "2026-11-09T09:00:00Z")
+        self.clock = "2026-11-09T09:02:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "fixed")
+
+    def test_guestbook_label_times_are_compared_as_times(self):
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\nv1", created="2026-11-01T10:00:00Z")
+        self.clock = "2026-11-01T11:00:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        a["body"] = "### Your note\n\nv2"
+        self.gh.label(1, "Guestbook-Approved", "2026-11-01T12:30:00.000+02:00")   # = 10:30Z: before the note was read
+        self.gh.label(1, "guestbook-approved", "not a time")
+        self.clock = "2026-11-01T13:00:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "v1")
+        self.gh.label(1, "GUESTBOOK-approved", "2026-11-01T15:30:00+02:00")       # = 13:30Z: after
+        self.clock = "2026-11-01T14:00:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "v2")
+
+    def test_guestbook_record_lost_still_freezes_what_is_published(self):
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\noriginal", created="2026-11-01T10:00:00Z")
+        self.assertEqual(snapshot.main(), 0)
+        a["body"] = "### Your note\n\nswapped"
+        for junk in (None, "true", "[1, 2", '[{"number": [1], "text": "x"}, {"number": 1}, 7]'):
+            path = os.path.join(self.dir, "guestbook-record.json")
+            if junk is None:
+                os.remove(path)
+            else:
+                with open(path, "w") as f:
+                    f.write(junk)
+            self.assertEqual(snapshot.main(), 0)
+            self.assertEqual(self.load("guestbook")[0]["text"], "original")
+            self.assertEqual(self.load("guestbook-record")[0]["text"], "original")
+
+    def test_guestbook_record_is_not_in_the_bundle_and_the_bundle_has_no_angle_bracket(self):
+        self.small()
+        self.gh.sign(1, "### Your note\n\nx </script><script>alert(1)</script> List<String> <!-- y", login="z")
+        self.gh.starred[0]["description"] = "</script><script>alert(2)</script> <!-- & \u2028"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "x List<String>")
+        with open(os.path.join(self.dir, "snapshot.js"), encoding="utf-8") as f:
+            js = f.read().split("\n", 1)[1]                        # after the comment line
+        self.assertNotIn("<", js)
+        self.assertTrue(js.isascii())
+        b = self.bundle()
+        self.assertEqual(b["guestbook"], self.load("guestbook"))   # and it still reads back the same
+        self.assertEqual(b["starred"][0]["description"], self.gh.starred[0]["description"])
+        self.assertNotIn("guestbook-record", b)
 
     def test_guestbook_empty_answer_empties_the_file(self):
         self.small()
@@ -988,7 +1207,9 @@ class SnapshotRunTest(unittest.TestCase):
     def test_guestbook_survives_a_mangled_old_file(self):
         self.small()
         self.gh.sign(1, "### Your note\n\nfresh")
-        for junk in ('{"not": "a list"}', '[null, 5, "x", {"number": 1}, {"number": 1, "text": 7}, {"text": "no number"}]', "[1, 2"):
+        for junk in ('{"not": "a list"}', '[null, 5, "x", {"number": 1}, {"number": 1, "text": 7}, {"text": "no number"}]', "[1, 2",
+                     "true", "5", '"str"', '[{"number": [1], "text": "x"}]', '[{"number": {"a": 1}, "text": "x"}]',
+                     '[{"number": true, "text": "x"}]'):
             with open(os.path.join(self.dir, "guestbook.json"), "w") as f:
                 f.write(junk)
             self.assertEqual(snapshot.main(), 0)
