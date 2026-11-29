@@ -84,7 +84,7 @@
   <link rel="stylesheet" href="assets/styles.css?v=20261127a" />
   <!-- Language-icon font for the classic card fallback only: loaded without blocking first paint. -->
   <link rel="stylesheet" href="assets/fonts/devicon-subset.css?v=20261127a" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="assets/foundation.css?v=20261127a" />
+  <link rel="stylesheet" href="assets/foundation.css?v=20261128b" />
   <noscript>
     <link rel="stylesheet" href="assets/fonts/devicon-subset.css?v=20261127a" />
     <style>
@@ -103,7 +103,7 @@
   </noscript>
   <link rel="stylesheet" href="assets/command-palette.css?v=20261127a" />
   <link rel="stylesheet" href="assets/motion.css?v=20261127a" />
-  <script src="assets/motion.js?v=20261127a"></script>
+  <script src="assets/motion.js?v=20261128b"></script>
   <link rel="stylesheet" href="assets/showcase.css?v=20261127a" />
   <link rel="stylesheet" href="assets/terminal-plus.css?v=20261127a" />
   <link rel="stylesheet" href="assets/living-bg.css?v=20261128a" />
@@ -245,13 +245,14 @@
   </header>
 
   <main id="main" tabindex="-1">
-  <!-- My Setup Section - FIXED LAYOUT! -->
+  <!-- My Setup. Model names marked data-model="<family>" are kept current by the daily
+       snapshot job (assets/data/models.json); the text written here is the fallback. -->
   <section class="my-setup" id="my-setup">
     <div class="section-header fade-in-up">
       <p class="section-eyebrow"><span class="section-index">01</span><span class="section-path">~/setup</span></p>
-      <h2 class="section-title">My Development <span class="gradient-text">Setup</span></h2>
+      <h2 class="section-title">My <span class="gradient-text">Setup</span></h2>
       <p class="section-subtitle">
-        The tools and tech that power my workflow
+        Two OSes, one editor, and probably too much AI.
       </p>
     </div>
 
@@ -259,32 +260,34 @@
 
       <!-- OS & Editor -->
       <div class="setup-panel fade-in-left">
-        <span class="setup-panel-label">
-          <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M20,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V6C22,4.89 21.1,4 20,4M20,18H4V6H20V18M7.5,15L9,16.5L12.5,13L9,9.5L7.5,11L9.5,13L7.5,15M14,15H19V17H14V15Z"/></svg>
+        <h3 class="setup-panel-label">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M20,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V6C22,4.89 21.1,4 20,4M20,18H4V6H20V18M7.5,15L9,16.5L12.5,13L9,9.5L7.5,11L9.5,13L7.5,15M14,15H19V17H14V15Z"/></svg>
           OS &amp; Editor
-        </span>
+        </h3>
+        <p class="setup-panel-caption">where the code happens</p>
         <div class="setup-chips">
           <a href="https://www.microsoft.com/windows" target="_blank" rel="noopener" class="setup-chip">
             <span class="chip-icon chip-icon--windows" aria-hidden="true"></span>
-            <span>Windows</span>
+            <span class="chip-text"><span class="chip-name">Windows</span><span class="chip-desc">Windows 11, the host</span></span>
           </a>
           <a href="https://ubuntu.com/" target="_blank" rel="noopener" class="setup-chip">
             <span class="chip-icon chip-icon--ubuntu" aria-hidden="true"></span>
-            <span>Ubuntu</span>
+            <span class="chip-text"><span class="chip-name">Ubuntu</span><span class="chip-desc">Linux, inside WSL2</span></span>
           </a>
           <a href="https://antigravity.google" target="_blank" rel="noopener" class="setup-chip">
             <span class="chip-icon chip-icon--antigravity" aria-hidden="true"></span>
-            <span>Antigravity</span>
+            <span class="chip-text"><span class="chip-name">Antigravity</span><span class="chip-desc">Google’s agent-first IDE</span></span>
           </a>
         </div>
       </div>
 
       <!-- Core Skills -->
       <div class="setup-panel fade-in-left delay-1">
-        <span class="setup-panel-label">
-          <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        <h3 class="setup-panel-label">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
           Core Skills
-        </span>
+        </h3>
+        <p class="setup-panel-caption">what I like working on</p>
         <div class="setup-chips">
           <span class="setup-chip no-link"><span class="chip-icon chip-icon--agent" aria-hidden="true"></span><span>Agentic AI &amp; ML/RL</span></span>
           <span class="setup-chip no-link"><span class="chip-icon chip-icon--stack" aria-hidden="true"></span><span>Full-Stack Dev</span></span>
@@ -295,47 +298,54 @@
 
       <!-- AI Tools -->
       <div class="setup-panel fade-in-right delay-2">
-        <span class="setup-panel-label">
-          <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg>
+        <h3 class="setup-panel-label">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg>
           AI Tools
-        </span>
+        </h3>
+        <p class="setup-panel-caption">agents that code with me</p>
         <div class="setup-chips">
           <a href="https://docs.anthropic.com/en/docs/agents-and-tools/claude-code/overview" target="_blank" rel="noopener" class="setup-chip">
             <span class="chip-icon chip-icon--claudecode" aria-hidden="true"></span>
-            <span>Claude Code</span>
+            <span class="chip-text"><span class="chip-name">Claude Code</span><span class="chip-desc">Anthropic’s coding agent</span></span>
           </a>
           <a href="https://openai.com/" target="_blank" rel="noopener" class="setup-chip">
             <span class="chip-icon chip-icon--openai" aria-hidden="true"></span>
-            <span>Codex</span>
+            <span class="chip-text"><span class="chip-name">Codex</span><span class="chip-desc">OpenAI’s coding agent</span></span>
           </a>
           <a href="https://jules.google.com/" target="_blank" rel="noopener" class="setup-chip">
             <span class="chip-icon chip-icon--jules" aria-hidden="true"></span>
-            <span>Jules</span>
+            <span class="chip-text"><span class="chip-name">Jules</span><span class="chip-desc">Google’s async coding agent</span></span>
           </a>
         </div>
       </div>
 
       <!-- Powered By -->
       <div class="setup-panel fade-in-right delay-3">
-        <span class="setup-panel-label">
-          <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
+        <h3 class="setup-panel-label">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
           Powered By
-        </span>
+        </h3>
+        <p class="setup-panel-caption">the models I lean on</p>
         <div class="setup-chips">
-          <a href="https://claude.ai/" target="_blank" rel="noopener" class="setup-chip">
+          <a href="https://claude.ai/" target="_blank" rel="noopener" class="setup-chip setup-chip--auto">
             <span class="chip-icon chip-icon--claude" aria-hidden="true"></span>
-            <span>Claude Opus 4.6</span>
+            <span class="chip-text"><span class="chip-name" data-model="claude-opus">Claude Opus 4.6</span><span class="chip-desc"><span class="chip-auto">auto</span> Anthropic’s Opus line</span></span>
           </a>
-          <a href="https://gemini.google.com/" target="_blank" rel="noopener" class="setup-chip">
+          <a href="https://gemini.google.com/" target="_blank" rel="noopener" class="setup-chip setup-chip--auto">
             <span class="chip-icon chip-icon--gemini" aria-hidden="true"></span>
-            <span id="gemini-model-name">Gemini Flash</span>
+            <span class="chip-text"><span class="chip-name" data-model="gemini-flash">Gemini Flash</span><span class="chip-desc"><span class="chip-auto">auto</span> Google’s Flash line</span></span>
           </a>
           <a href="https://www.perplexity.ai/" target="_blank" rel="noopener" class="setup-chip">
             <span class="chip-icon chip-icon--perplexity" aria-hidden="true"></span>
-            <span>Perplexity</span>
+            <span class="chip-text"><span class="chip-name">Perplexity</span><span class="chip-desc">answer engine</span></span>
           </a>
         </div>
       </div>
+
+      <p class="setup-note">
+        <span class="chip-auto">auto</span>
+        <span>refreshed daily from OpenRouter’s public model list<span class="setup-note-when" data-models-checked hidden> · last checked <time></time></span></span>
+      </p>
 
     </div>
   </section>
@@ -479,7 +489,7 @@
 
   <script src="assets/site-config.js?v=20261127a"></script>
   <script src="assets/vanilla-tilt.js?v=20261127a"></script>
-  <script src="assets/port-logic.js?v=20261128a"></script>
+  <script src="assets/port-logic.js?v=20261128b"></script>
   <script src="assets/oneko.js?v=20261127a"></script>
   <script src="assets/foundation.js?v=20261127a" defer></script>
   <script src="assets/command-palette.js?v=20261127a"></script>

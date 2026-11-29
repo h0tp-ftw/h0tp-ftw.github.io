@@ -499,7 +499,7 @@
       anim(el, [{ opacity: 0, translate: '0 24px' }, { opacity: 1, translate: '0 0' }], 620 * f, delay);
       // then each column fills in: its label, then its chips, left to right
       $all(':scope > *', el).slice(0, 12).forEach(function (panel, col) {
-        var parts = $all('.setup-panel-label, .setup-chip', panel);
+        var parts = $all('.setup-panel-label, .setup-panel-caption, .setup-chip', panel);
         if (!parts.length) parts = $all(':scope > *', panel);
         parts.slice(0, 14).forEach(function (part, i) {
           anim(part, [{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }],

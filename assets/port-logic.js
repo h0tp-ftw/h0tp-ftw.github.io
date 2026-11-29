@@ -1142,48 +1142,65 @@ async function loadCoolPeople() {
     }
 }
 // ============================================
-// LATEST MODELS DYNAMIC RESOLUTION
+// MODEL NAMES (setup section + terminal)
 // ============================================
+// An element marked data-model="<family>" shows a model name; the text written in the
+// HTML is its fallback. The daily snapshot job looks the current names up (OpenRouter's
+// public model list) and writes them to assets/data/models.json as families.<key>.name;
+// this only copies them in. The page itself never asks a third party.
+
+let modelNames = null;   // { family: name } once models.json (or snapshot.js) has loaded
+
+function modelNamesFrom(data) {
+    const names = {};
+    if (!data || typeof data !== 'object') return names;
+    const clean = (v) => (typeof v === 'string' && v.trim().length <= 40 ? v.trim() : '');
+    const families = data.families && typeof data.families === 'object' ? data.families : {};
+    for (const key of Object.keys(families)) {
+        const name = clean(families[key] && families[key].name);
+        if (name) names[key] = name;
+    }
+    // A models.json written before families existed carried just this one name.
+    if (!names['gemini-flash'] && clean(data.gemini_flash)) names['gemini-flash'] = clean(data.gemini_flash);
+    return names;
+}
+
+function applyModelNames(root) {
+    if (!modelNames) return;
+    (root || document).querySelectorAll('[data-model]').forEach((el) => {
+        const name = modelNames[el.getAttribute('data-model')];
+        if (name && el.textContent !== name) el.textContent = name;
+    });
+}
+
+// For text built in JS (the terminal): the current name, else the setup chip's own text.
+function modelLabel(family, fallback) {
+    let name = modelNames && modelNames[family];
+    if (!name) {
+        const chip = document.querySelector('#my-setup [data-model="' + family + '"]');
+        name = (chip && chip.textContent.trim()) || fallback;
+    }
+    return `<span data-model="${escapeHtml(family)}">${escapeHtml(name)}</span>`;
+}
 
 async function updateLatestModels() {
-    const geminiLabel = document.getElementById('gemini-model-name');
-    if (!geminiLabel) return;
+    let data = null;
+    try { data = await loadSnapshot('models'); } catch (_) { /* keep the built-in names */ }
+    if (!data) return;
+    modelNames = modelNamesFrom(data);
+    applyModelNames(document);
 
-    try {
-        const modelsData = await loadSnapshot('models');
-        if (modelsData && modelsData.gemini_flash) {
-            geminiLabel.textContent = modelsData.gemini_flash;
-            return;
+    // "last checked <date>" under the setup sheet, only when the job has recorded one.
+    const checked = document.querySelector('[data-models-checked]');
+    const when = typeof data.updated === 'string' ? new Date(data.updated) : null;
+    if (checked && when && !isNaN(when)) {
+        const time = checked.querySelector('time');
+        if (time) {
+            time.dateTime = when.toISOString();
+            time.textContent = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+            checked.hidden = false;
         }
-    } catch (_) {}
-
-    try {
-        const res = await fetch('https://openrouter.ai/api/v1/models');
-        if (!res.ok) return;
-        const json = await res.json();
-        const candidates = [];
-        for (const m of json.data || []) {
-            const mid = (m.id || '').toLowerCase();
-            if (!mid.startsWith('google/gemini') || !mid.includes('flash')) continue;
-            if (['lite', 'image', 'preview', 'batch', 'thinking'].some(k => mid.includes(k))) continue;
-            const match = mid.match(/gemini[ -]?(\d+(?:\.\d+)*)[ -]?flash/);
-            if (match) {
-                const parts = match[1].split('.').map(Number);
-                const name = (m.name || '').replace(/^Google:\s*/i, '').trim();
-                candidates.push({ parts, name });
-            }
-        }
-        if (candidates.length > 0) {
-            candidates.sort((a, b) => {
-                for (let i = 0; i < Math.max(a.parts.length, b.parts.length); i++) {
-                    const diff = (b.parts[i] || 0) - (a.parts[i] || 0);
-                    if (diff !== 0) return diff;
-                }
-                return 0;
-            });
-            geminiLabel.textContent = candidates[0].name;
-        }
-    } catch (_) {}
+    }
 }
 
 // ============================================
@@ -1458,7 +1475,7 @@ function executeTerminalCommand(raw) {
                         <div><span class="neofetch-key">Uptime:</span> <span class="neofetch-val">${uptimeStr}</span></div>
                         <div><span class="neofetch-key">Shell:</span> <span class="neofetch-val">zsh 5.9 / Antigravity CLI</span></div>
                         <div><span class="neofetch-key">Theme:</span> <span class="neofetch-val">Catppuccin ${escapeHtml(currentTheme)}</span></div>
-                        <div><span class="neofetch-key">AI Stack:</span> <span class="neofetch-val">Antigravity, Claude Code, Codex, Gemini</span></div>
+                        <div><span class="neofetch-key">AI Stack:</span> <span class="neofetch-val">Antigravity, Claude Code, Codex, ${modelLabel('gemini-flash', 'Gemini')}</span></div>
                         <div><span class="neofetch-key">Flagship:</span> <span class="neofetch-val">Ankimon (66★)</span></div>
                         <div class="neofetch-palette">${dotsHtml}</div>
                     </div>
@@ -1519,7 +1536,7 @@ function executeTerminalCommand(raw) {
                 <div style="line-height: 1.6;">
                     <div>💻 <strong>OS:</strong> Windows 11 Pro & Ubuntu (WSL2)</div>
                     <div>⚡ <strong>Editors:</strong> Antigravity, Claude Code, Codex, VS Code</div>
-                    <div>🧠 <strong>AI Engines:</strong> Claude Opus 4.6, Gemini Flash, Perplexity</div>
+                    <div>🧠 <strong>AI Engines:</strong> ${modelLabel('claude-opus', 'Claude Opus')}, ${modelLabel('gemini-flash', 'Gemini Flash')}, Perplexity</div>
                 </div>
             `);
             break;
