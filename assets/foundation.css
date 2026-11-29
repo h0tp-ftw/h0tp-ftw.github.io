@@ -977,6 +977,25 @@ a:focus-visible,
   }
 }
 
+/* A wide but very short window: the rail (six items, ~17rem) would run into the top-right
+   cluster, so it lies down as the dock there too. */
+@media (min-width: 1024px) and (max-height: 27.5rem) {
+  .floating-nav {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: max(0.85rem, env(safe-area-inset-bottom));
+    flex-direction: row;
+    gap: 0.125rem;
+    padding: 0.3125rem;
+    transform: translateX(-50%);
+  }
+
+  .nav-item::before {
+    display: none;
+  }
+}
+
 /* ---------- 6. Theme switcher ---------- */
 
 .top-nav-container {

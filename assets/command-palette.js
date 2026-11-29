@@ -501,7 +501,7 @@
         // (absent when that feature is switched off).
         const guestbook = window.Guestbook;
         if (guestbook && guestbook.signUrl && doc.getElementById('guestbook')) {
-            add({ id: 'act:guestbook-sign', group: 'actions', title: 'Sign the guestbook', sub: 'opens a GitHub issue. shows up once approved', icon: ICON.pen,
+            add({ id: 'act:guestbook-sign', group: 'actions', title: 'Sign the guestbook', sub: 'a short form on GitHub. needs an account', icon: ICON.pen,
                 keywords: 'guestbook sign note write leave message hello visitor', hint: 'Open in new tab', external: true, boost: 2, run: () => openUrl(guestbook.signUrl) });
         }
         if (plus && hasTerminal) {

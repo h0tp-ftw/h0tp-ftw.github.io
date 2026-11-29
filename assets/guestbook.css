@@ -217,7 +217,7 @@ a.gb-btn::after {
 }
 
 .gb-how {
-  max-width: 34ch;
+  max-width: 36ch;
   margin: 0.1rem 0 0;
   font-size: var(--fs-base);
   line-height: 1.55;
@@ -298,8 +298,10 @@ a.gb-btn::after {
   color: var(--ctp-base);
 }
 
+/* --sec-text, not --sec: it is the section colour already adjusted to carry small text
+   (in Latte the raw green is too light under the cream label). */
 .gb-btn--primary:hover {
-  background: var(--sec);
+  background: var(--sec-text);
 }
 
 .gb-btn--primary svg {

@@ -62,8 +62,11 @@ function loadSnapshot(name) {
         } catch (error) {
             const embedded = await loadEmbeddedSnapshot();
             snapshotCache[name] = usableSnapshot(embedded && embedded[name]);
-            if (!snapshotCache[name]) {
-                console.warn(`[snapshot] ${name} unavailable, falling back to live API:`, error.message);
+            // A list that is simply empty (the guestbook before anyone has signed) is not a problem,
+            // and not every section has a live fallback, so the message does not promise one.
+            const validButEmpty = embedded && Array.isArray(embedded[name]);
+            if (!snapshotCache[name] && !validButEmpty) {
+                console.warn(`[snapshot] ${name} is not available from ${DATA_BASE}/ (a section with a live fallback will use it):`, error.message);
             }
         }
         delete snapshotInFlight[name];

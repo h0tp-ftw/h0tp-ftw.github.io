@@ -163,10 +163,12 @@
         // (renderNode) and searched as plain text (plain), never as HTML.
         if (hasGuestbook()) {
             home['guestbook.txt'] = file(() => '', {
-                renderNode: () => guestbookNode(),
-                plain: () => guestbookNotes().map((e) => '@' + e.login + ': ' + e.text).join('\n'),
-                get size() { return guestbookNotes().reduce((sum, e) => sum + e.login.length + e.text.length + 4, 0); }
+                renderNode: (limit) => guestbookNode(limit),
+                plain: () => guestbookNotes().slice().reverse().map((e) => '@' + e.login + ': ' + e.text).join('\n')
             });
+            // The notes may arrive after this is built: the size is worked out when it is asked for.
+            Object.defineProperty(home['guestbook.txt'], 'size', { enumerable: true,
+                get: () => guestbookNotes().reduce((sum, e) => sum + e.login.length + e.text.length + 4, 0) });
         }
 
         const projects = {};
@@ -393,6 +395,29 @@
         });
     }, { examples: ['cat about.md', 'cat projects/ankimon/README.md', 'cat todo.md'] });
 
+    def('tail', 'explore', 'the last lines of a file', 'tail [-n count] <file>', (args) => {
+        let count = 0;
+        const rest = [];
+        for (let i = 0; i < args.length; i++) {
+            const m = /^-n?(\d+)$/.exec(args[i]);
+            if (m) count = parseInt(m[1], 10);
+            else if (args[i] === '-n' && /^\d+$/.test(args[i + 1] || '')) count = parseInt(args[++i], 10);
+            else rest.push(args[i]);
+        }
+        if (!rest.length) return print(err('usage: tail [-n count] &lt;file&gt;') + '<div class="tp-dim">try ' + runBtn(hasGuestbook() ? 'tail guestbook.txt' : 'tail todo.md') + '</div>');
+        rest.forEach((target) => {
+            const hit = resolve(target);
+            if (!hit) return print(err('tail: ' + esc(target) + ': No such file or directory'));
+            if (hit.node.type === 'dir') return print(err('tail: ' + esc(target) + ': Is a directory'));
+            if (hit.node.renderNode) return print(hit.node.renderNode(count));          // the guestbook: its newest notes
+            if (hit.node.secret) return print(err('tail: ' + esc(target) + ': Permission denied'));
+            const holder = document.createElement('div');
+            holder.innerHTML = hit.node.render().replace(/<\/div>/g, '</div>\n');
+            const lines = (holder.textContent || '').replace(/\n+$/, '').split('\n');
+            print('<div class="tp-pre">' + esc(lines.slice(-(count || 10)).join('\n')) + '</div>');
+        });
+    }, { examples: hasGuestbook() ? ['tail guestbook.txt', 'tail -n 3 guestbook.txt', 'tail todo.md'] : ['tail todo.md', 'tail -n 3 todo.md'] });
+
     def('grep', 'explore', 'search projects, stars and people', 'grep <pattern> [path]', (args) => {
         const { rest } = parseArgs(args);
         if (!rest.length) return print(err('usage: grep &lt;pattern&gt; [path]') + '<div class="tp-dim">try ' + runBtn('grep anki') + '</div>');
@@ -557,7 +582,7 @@
         b.setAttribute('data-run', command);
         return b;
     };
-    function guestbookNode() {
+    function guestbookNode(limit) {
         const gb = window.Guestbook;
         const notes = guestbookNotes();
         const wrap = mk('div', 'tp-gb');
@@ -572,7 +597,7 @@
             return wrap;
         }
         // like tail: the last few, newest at the bottom, right above the prompt
-        const tail = notes.slice(0, GUESTBOOK_TAIL).reverse();
+        const tail = notes.slice(0, limit > 0 ? limit : GUESTBOOK_TAIL).reverse();
         const more = notes.length - tail.length;
         wrap.appendChild(mk('div', 'tp-dim', more > 0
             ? '… ' + more + ' older ' + (more === 1 ? 'note' : 'notes') + ' above these — the guestbook section has them all.'
@@ -599,13 +624,15 @@
             const url = safeUrl(window.Guestbook.signUrl);
             window.Guestbook.sign();
             return print('<div>' + c('green', 'opening') + ' the guestbook form ' + c('dim', '→') + ' ' + link(url, url.replace(/^https?:\/\//, '')) + '</div>' +
-                '<div class="tp-dim">it is a GitHub issue. your note appears here once it has been approved.</div>');
+                '<div class="tp-dim">a short form on GitHub (needs an account). your note shows up here, next to your username, once approved.</div>');
         }
         if (sub) return print(err('guestbook: unknown option ' + esc("'" + args[0] + "'")) + '<div class="tp-dim">try ' + runBtn('guestbook') + ' or ' + runBtn('guestbook sign') + '</div>');
         print(guestbookNode());
     }, { when: hasGuestbook, examples: ['guestbook', 'guestbook sign', 'cat guestbook.txt'],
-        details: 'Prints the newest notes visitors left. <b>guestbook sign</b> opens the form (a GitHub issue); a note shows up once it has been approved.' });
-    def('sign', null, null, null, () => commands.guestbook(['sign']));
+        details: 'Prints the newest notes visitors left (the same as <b>tail guestbook.txt</b>). <b>guestbook sign</b> opens a short form on GitHub (needs an account); a note shows up, next to your username, once it has been approved.' });
+    // listed nowhere in help (group null), but it completes and has a manual page
+    def('sign', null, 'sign the guestbook', 'sign', () => commands.guestbook(['sign']),
+        { when: hasGuestbook, details: 'Short for <b>guestbook sign</b>.', examples: ['sign', 'guestbook'] });
 
     // ---- play ---------------------------------------------------------
     const FORTUNES = [
@@ -781,7 +808,7 @@
     def('man', 'shell', 'the manual for a command', 'man <command>', (args) => {
         const name = (args[0] || '').toLowerCase();
         if (!name) return print(c('dim', 'What manual page do you want? try ') + runBtn('man snake'));
-        const page = MAN[name];
+        const page = available(name) ? MAN[name] : null;
         if (!page) return print(err('No manual entry for ' + esc(name)) + c('dim', 'RTFM is hard when there is no FM.'));
         const section = (title, bodyHtml) => '<div class="tp-man-h">' + title + '</div><div class="tp-man-b">' + bodyHtml + '</div>';
         print('<div class="tp-man">' +
@@ -795,7 +822,7 @@
         if (args[0]) return commands.man(args);
         const lead = { snake: -2, matrix: -1 };     // the headliners go first
         const rows = GROUPS.map(([label, names]) => '<div class="tp-help-label">' + label + '</div><div class="tp-help-cmds">' +
-            names.filter(available).sort((a, b) => (lead[a] || 0) - (lead[b] || 0)).map((n) => '<button type="button" class="tp-run tp-help-cmd" data-run="' + esc(/^(cat|grep|open|man|cd)$/.test(n) ? (MAN[n].examples || [n])[0] : n) + '" title="' + esc(MAN[n].summary) + '">' + esc(n) + '</button>').join('') + '</div>').join('');
+            names.filter(available).sort((a, b) => (lead[a] || 0) - (lead[b] || 0)).map((n) => '<button type="button" class="tp-run tp-help-cmd" data-run="' + esc(/^(cat|grep|open|man|cd|tail)$/.test(n) ? (MAN[n].examples || [n])[0] : n) + '" title="' + esc(MAN[n].summary) + '">' + esc(n) + '</button>').join('') + '</div>').join('');
         print('<div class="tp-help">' + rows + '</div><div class="tp-help-foot">' +
             '<span><kbd>tab</kbd> completes</span><span><kbd>↑</kbd><kbd>↓</kbd> history</span><span><kbd>ctrl</kbd><kbd>l</kbd> clears</span><span><kbd>esc</kbd> clears the line, then lets go</span><span>' + runBtn('man snake', 'man <cmd>') + ' explains</span></div>');
     });
@@ -1492,6 +1519,7 @@
             if (cmd === 'theme' || cmd === 'coffee') items = fixed(THEMES.map((t) => t.id));
             else if (cmd === 'man' || cmd === 'help' || (first === 'sudo' && words.length === 2)) items = fixed(allCommandNames().filter((n) => MAN[n]));
             else if (cmd === 'history') items = fixed(['-c']);
+            else if (cmd === 'guestbook' && words.length === 2 && hasGuestbook()) items = fixed(['sign']);
             else {
                 const slash = word.lastIndexOf('/');
                 const dirPart = slash >= 0 ? word.slice(0, slash + 1) : '';

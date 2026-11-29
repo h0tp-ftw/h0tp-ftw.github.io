@@ -35,10 +35,16 @@
     // ---- reading the data defensively ------------------------------------
     const isLogin = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?$/.test(v);
     const githubUrl = (v) => (typeof v === 'string' && /^https:\/\/github\.com\/[^\s]*$/.test(v) ? v : '');
-    const imageUrl = (v) => (typeof v === 'string' && /^(https:\/\/|data:image\/svg\+xml[;,])/.test(v) ? v : '');
+    // Avatars come from GitHub's two avatar addresses and nowhere else: a data file that was
+    // tampered with must not be able to make visitors' browsers call some other host.
+    const imageUrl = (v) => (typeof v === 'string' &&
+        /^https:\/\/(avatars\.githubusercontent\.com\/[^\s]*|github\.com\/[A-Za-z0-9-]+(\[bot\])?\.png)$/.test(v) ? v : '');
+    // Direction overrides / isolates, zero-width and control characters. The data job removes
+    // them already; the page does not rely on that. (U+200D stays: it joins emoji.)
+    const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/g;
 
     function clamp(text) {
-        text = String(text).replace(/\s+/g, ' ').trim();
+        text = String(text).replace(INVISIBLE, '').replace(/\s+/g, ' ').trim();
         const chars = Array.from(text);
         if (chars.length <= MAX_CHARS) return text;
         let cut = chars.slice(0, MAX_CHARS - 1).join('');
@@ -47,7 +53,7 @@
         return cut.replace(/[\s.,;:!?\u200d-]+$/, '') + '…';
     }
 
-    function normalise(raw) {
+    function normalise(raw, trusted) {
         if (!Array.isArray(raw)) return [];
         const out = [];
         raw.forEach((e) => {
@@ -56,9 +62,9 @@
             if (!text) return;
             const login = isLogin(e.login) ? e.login : 'ghost';
             out.push({
-                number: Number.isInteger(e.number) ? e.number : null,
+                number: Number.isSafeInteger(e.number) && e.number > 0 ? e.number : null,
                 login,
-                avatar: imageUrl(e.avatar_url),
+                avatar: trusted ? e.avatar_url : imageUrl(e.avatar_url),      // trusted = the built-in demo notes
                 url: githubUrl(e.html_url),
                 profile: githubUrl(e.profile_url),
                 date: typeof e.date === 'string' && !Number.isNaN(Date.parse(e.date)) ? e.date : null,
@@ -79,8 +85,8 @@
         if (days < 2) return 'yesterday';
         if (days < 14) return n(days, 'day');
         if (days < 60) return n(Math.floor(days / 7), 'week');
-        if (days < 365) return n(Math.floor(days / 30.44), 'month');
-        return n(Math.floor(days / 365.25), 'year');
+        if (days < 365) return n(Math.min(11, Math.max(2, Math.round(days / 30.44))), 'month');
+        return n(Math.floor(days / 365), 'year');
     }
 
     const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -192,7 +198,7 @@
         const left = entries.length - shown;
         if (moreBtn) {
             moreBtn.hidden = left <= 0;
-            const badge = moreBtn.querySelector('.gb-btn-count');
+            const badge = moreBtn.querySelector('.gb-btn-count');      // read out as "Show more notes, 3 left"
             if (badge) badge.textContent = String(left);
         }
         if (moveFocus && items[from]) {
@@ -233,7 +239,7 @@
 
     let loaded = false;
     const ready = load().then((raw) => {
-        entries = normalise(raw);
+        entries = normalise(raw, demo);
     }).catch(() => {
         entries = [];
     }).then(() => {
