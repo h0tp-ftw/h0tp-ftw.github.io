@@ -116,7 +116,10 @@ NOT_PLAIN_NOTES = [
     "$x % BUY CHEAP WATCHES$", "$$\nx % BUY CHEAP WATCHES\n$$", "$`x % BUY`$", "\\(x % BUY\\)", "\\[x\\]", "a $$ b",
     # tables: cells beyond the header's column count are dropped
     "| hi |\n|---|\n| nice | BUY CHEAP WATCHES |", "hi|there\n-|-\nnice|site|BUY CHEAP WATCHES", "a | b\n:-: | --:\nc | d | BUY", "x\n  |-\ny|BUY",
-    "a|b\r\n-|-\r\nc|d|BUY",
+    "a|b\r\n-|-\r\nc|d|BUY", "> | hi |\n> |---|\n> | nice | BUY CHEAP WATCHES |", "> hi\n>|:-:|\n> x | BUY", "> > a|b\n> > -|-\n> > c|d|BUY",
+    "$5 % BUY CHEAP WATCHES$", "it is $5 % BUY$.", "$x$",
+    # direction marks: what the owner read is not the order that would be published
+    "abc\u202edcba\u202c", "\u2066x\u2069 y", "a\u200fb", "a\u200eb", "\u061cz", "user\u202etxt.exe", "\u202a\u202b\u202d",
     # far too long to be a note (and long enough to push a closing bracket out of any window)
     "Nice <x BUY CHEAP WATCHES y='" + "a" * 4100 + "'>", "Nice ![BUY CHEAP WATCHES](https://real.example/" + "a" * 4100 + ".png)",
     "Nice\n\n[BUY CHEAP WATCHES " + "a" * 4100 + "]: x", "word " * 500,
@@ -129,7 +132,7 @@ PLAIN_NOTES = [
     "# not a heading to me > quote - item 1. one | a | b |", "[x] done, [ ] todo, [sic], (parens) and [brackets] apart", "smile :) :tada: @someone #12 50% a/b c\\d",
     "2 * 3 * 4 and snake_case_name and C:\\dir", "&lt;b&gt; &amp; &#60; stay as typed", "Love it 🎉🔥", "family 👨‍👩‍👧‍👦 ok", "thumbs 👍🏽 flag 🇨🇦 heart ❤️",
     "こんにちは 世界", "Привет!", "مرحبا", "café naïve", "first", "e = mc^2; f(x) = y; a[0] = 1; b[i] += 2",
-    "costs $5 or $10, maybe $ 3, US$ and $x or y", "a | b - c |-| d", "- item -- dash | pipe ---", "¯\\_(ツ)_/¯",
+    "costs $5 or $10, maybe $ 3, US$ and $x or y", "US$ and CA$ and $5", "> quoted - with dash | and pipe", "a | b - c |-| d", "- item -- dash | pipe ---", "¯\\_(ツ)_/¯",
 ]
 
 
@@ -194,8 +197,6 @@ class GuestbookTextTest(unittest.TestCase):
         self.assertEqual(self.note("a\x00b\x07c \x1b[31mred\x7f"), "abc [31mred")
         self.assertEqual(self.note("tab\there\nnew\u2028line\u2029para"), "tab here new line para")
         self.assertEqual(self.note("ze\u200bro\u200c wi\u2060dth\ufeff so\u00adft"), "zero width soft")
-        # direction overrides and isolates: the classic way to make text read as something else
-        self.assertEqual(self.note("abc\u202edcba\u202c \u2066x\u2069 \u200fy\u200e \u061cz"), "abcdcba x y z")
         self.assertEqual(self.note("tag\U000e0041\U000e0042 chars \ue000 private"), "tag chars private")
         self.assertEqual(self.note("\u200b\u200d\u2060"), "")
         self.assertEqual(self.note("a\u200db"), "ab")                                    # a joiner between letters is filler
@@ -1302,7 +1303,7 @@ class SnapshotRunTest(unittest.TestCase):
 
     def test_guestbook_text_is_cut_on_the_way_in(self):
         self.small()
-        self.gh.sign(1, "### Your note\n\nHi there \u202eevil\u202c " + "long " * 100)
+        self.gh.sign(1, "### Your note\n\nHi there\u200b \u00adevil " + "long " * 100)
         self.assertEqual(snapshot.main(), 0)
         text = self.load("guestbook")[0]["text"]
         self.assertTrue(text.startswith("Hi there evil long long"))

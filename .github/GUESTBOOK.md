@@ -12,7 +12,7 @@ The note shows up on the site a couple of minutes later: adding the label starts
 
 What gets shown: the person's GitHub username and avatar, the date they wrote it, and their text exactly as typed, on one line, cut at 280 characters. Nothing in a note is clickable; a typed-out address is just text. The newest 50 approved notes are shown.
 
-**Plain notes only.** You approve what GitHub shows you, but the job reads the issue's source, and markdown or HTML can carry words in the source that GitHub never displays (comments, image descriptions, link titles and more). So a note that contains a `[bracket](link)`, an image, anything written like an HTML tag (`<like this>`), a table, a code block or maths, or that is far too long, is **not shown at all**, even with the label on. `meta.json` then lists it as "not shown". What to do: nothing, or ask the person to edit the note down to plain text and then remove and re-add the label. Its raw text is under **⋯ → Edit** on the issue, if you want to see what tripped it.
+**Plain notes only.** You approve what GitHub shows you, but the job reads the issue's source, and markdown or HTML can carry words in the source that GitHub never displays (comments, image descriptions, link titles and more). So a note that contains a `[bracket](link)`, an image, anything written like an HTML tag (`<like this>`), a table, a code block, maths or hidden text-direction characters, or that is far too long, is **not shown at all**, even with the label on. `meta.json` then lists it as "not shown". What to do: nothing, or ask the person to edit the note down to plain text and then remove and re-add the label. Its raw text is under **⋯ → Edit** on the issue, if you want to see what tripped it.
 
 ## Take a note down
 

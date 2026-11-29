@@ -470,10 +470,15 @@ NOT_PLAIN = (
     (re.compile(r"!\["), "an image"),                   # alt text is not shown
     (re.compile(r"\]\s*[(\[:]"), "a link"),             # [text](address "title"), [text][ref], "[ref]: address" / "[^1]: …" lines
     (re.compile("`{3}|~{3}"), "a code block"),       # a fence's first line is not shown
-    (re.compile(r"^(?=[^\n]*-)[ \t|:-]*\|[ \t|:-]*$", re.M), "a table"),   # |---|: cells beyond the header's count are dropped
-    # maths can draw nothing ($\phantom{…}$, "%" starts a comment): any $$, any $…$ pair whose
-    # opening "$" is not a price ("costs $5 or $10" is fine), and the \( \[ openers
-    (re.compile(r"\$\$|\$(?![\d\s])[^$]*(?<!\s)\$|\\[(\[]"), "maths"),
+    # |---| (also inside a "> " quote): cells beyond the header's column count are dropped
+    (re.compile(r"^(?=[^\n]*-)[ \t>]*[ \t|:-]*\|[ \t|:-]*$", re.M), "a table"),
+    # maths can draw nothing ($\phantom{…}$, "%" starts a comment): any $$, any $…$ pair that
+    # hugs its content and is not followed by a letter or digit ("costs $5 or $10" and
+    # "US$ and CA$" are fine), and the \( \[ openers
+    (re.compile(r"\$\$|\$(?!\s)[^$]*(?<!\s)\$(?![0-9A-Za-z])|\\[(\[]"), "maths"),
+    # direction marks and overrides: the owner read the note in another order than it
+    # would be published in once they are gone
+    (re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"), "text direction marks"),
 )
 
 
