@@ -86,8 +86,50 @@ class TrimRepoTest(unittest.TestCase):
 
 
 
+# Source text that GitHub renders with words missing (or may). Every one of these must be left
+# out whole: the owner approved what he saw, and "BUY" / "hidden" was not in it. Collected from
+# three review rounds; the job does not try to tell which of them really hide something.
+NOT_PLAIN_NOTES = [
+    # tags, real and made up; comments; declarations; HTML blocks that never close
+    "Lovely site <h0tp is an idiot>", "hi <x-y> </zzz> <spam visit='evil.example'/>", "<b>bold</b> and <a href=\"https://evil.example\">a link</a>",
+    "hi<!-- hidden\ncomment -->there", "fine <!-- never closed", "a<script>alert(1)</script>b", "x <img src=x onerror=alert(1)> y",
+    "x <img src=x onerror=alert(1) y", "<<b>script>alert(1)<<b>/script>", "<scr<script>ipt>boo", "List<String> x", "if a<b then c>d",
+    "Nice!\n\n<div BUY CHEAP WATCHES", "Nice!\n\n<p BUY CHEAP WATCHES\n", "Nice!\n\n<!X BUY CHEAP WATCHES", "Nice!\n\n<?BUY CHEAP WATCHES",
+    "Nice!\n\n<![CDATA[BUY CHEAP WATCHES", "Nice <a href=\"BUY CHEAP WATCHES", "Nice <b title='BUY CHEAP\nWATCHES'\n>", "Nice <x a='1'b='BUY'>",
+    "<details><summary>hi</summary>BUY CHEAP WATCHES</details>", "<p hidden>BUY</p> <span hidden>X</span>", "<template>BUY</template><title>T</title>",
+    "<svg/onload=alert(1)>x<?php echo 1 ?><!DOCTYPE html><![CDATA[y]]>z", "<!--> shown on github -->", "a <!-- x\n-- > y --> z", "<b\n\n>x",
+    "<https://example.org/page> is nice", "Name <me@example.org> said hi", "</textarea><b>x", "<\x00script>alert(1)</script>",
+    "<\u200bscript>alert(1)<\u200b/script>", "<\u2060b>x", "\u202e<b>x</b>",
+    # images
+    "Nice ![BUY WATCHES](https://real.example/img.png)", "![BUY [CHEAP] WATCHES](https://real.example/img.png)", "![BUY WATCHES](<https://real.example/a b.png>)",
+    "![BUY WATCHES]( https://real.example/i.png )", "![BUY WATCHES][]\n\n[BUY WATCHES]: https://real.example/i.png", "![BUY WATCHES]\n\nx",
+    "[![BUY WATCHES](i.png)](x)", "![BUY *CHEAP* WATCHES](i.png)", "![](https://x.example/tracker.gif)", "!\u200b[BUY](x)",
+    # links: titles and addresses
+    "see [my site](https://spam.example/buy?x=1) now", "[nice](<BUY CHEAP WATCHES>)", "[nice](x (BUY CHEAP WATCHES))", "[nice]( x \"BUY CHEAP WATCHES\" )",
+    "[nice](x\n\"BUY CHEAP WATCHES\")", "[nice [really] nice](x \"BUY CHEAP WATCHES\")", "[x](javascript:alert(1))", "[ref][1] style", "[a] (b)", "[a]\n(b)",
+    # reference and footnote definitions, in every position
+    "Nice!\n\n[BUY CHEAP WATCHES at spam.example]: x", "ok\n[//]: # (hidden from the owner)\nend", "Nice!\n\n[BUY CHEAP WATCHES]:\nx",
+    "Nice!\n\n[a]: x\n\"BUY CHEAP WATCHES\"", "Nice!\n\n[BUY CHEAP\nWATCHES]: x", "Nice!\n\n> [BUY CHEAP WATCHES]: x", "Nice!\n\n- [BUY CHEAP WATCHES]: x",
+    "Nice!\n\n[a\\]BUY WATCHES]: x", "text[^1]\n\n[^1]: footnote BUY", "   [a b] : y",
+    # code fences (the first line is not shown), invisible maths
+    "```text BUY CHEAP WATCHES\ncode\n```", "~~~ BUY CHEAP WATCHES\ncode\n~~~", "x ````y", "$\\phantom{BUY CHEAP WATCHES}$", "$$\n\\color{white}{BUY}\n$$",
+    # far too long to be a note (and long enough to push a closing bracket out of any window)
+    "Nice <x BUY CHEAP WATCHES y='" + "a" * 4100 + "'>", "Nice ![BUY CHEAP WATCHES](https://real.example/" + "a" * 4100 + ".png)",
+    "Nice\n\n[BUY CHEAP WATCHES " + "a" * 4100 + "]: x", "word " * 500,
+]
+
+# Honest notes: published exactly as typed (whitespace joined to one line).
+PLAIN_NOTES = [
+    "Hello from the other side!", "I <3 this & 1 < 2 > 0", "a < b, b > c, 5 <= 6, <- arrow, << and <>, x<3", "cost $5, then $10 \\o/",
+    "see https://example.org/wiki/Cat_(animal)?a=1&b=2#top or www.example.org", "*stars* **bold** _under_ __score__ ~tilde~ ~~gone~~ `code`",
+    "# not a heading to me > quote - item 1. one | a | b |", "[x] done, [ ] todo, [sic], (parens) and [brackets] apart", "smile :) :tada: @someone #12 50% a/b c\\d",
+    "2 * 3 * 4 and snake_case_name and C:\\dir", "&lt;b&gt; &amp; &#60; stay as typed", "Love it 🎉🔥", "family 👨‍👩‍👧‍👦 ok", "thumbs 👍🏽 flag 🇨🇦 heart ❤️",
+    "こんにちは 世界", "Привет!", "مرحبا", "café naïve", "first", "e = mc^2; f(x) = y; a[0] = 1; b[i] += 2",
+]
+
+
 class GuestbookTextTest(unittest.TestCase):
-    """Reading and cleaning a visitor's note, without a server."""
+    """Reading a visitor's note: plain notes come out as typed, anything else not at all."""
 
     def note(self, body):
         return snapshot.clean_note(snapshot.guestbook_note(body))
@@ -101,52 +143,11 @@ class GuestbookTextTest(unittest.TestCase):
         # what the visitor wrote under the heading is all theirs, headings included
         self.assertEqual(self.note("### Your note\n\nnice site\n### Also\n\ncool cat"), "nice site ### Also cool cat")
 
-    def test_text_github_shows_as_text_stays(self):
-        # A lone "<", comparisons, hearts, an address in angle brackets, a tag that never closes:
-        # GitHub shows all of these as they are, so they are the visitor's words.
-        for text in ("x <y means less; the rest stays", "a<b and c <d", "Name <me@example.org> said hi",
-                     "x <img src=x onerror=alert(1) y", "1 <2 and </3", "<- arrow <= <> <<", "<3 <3 <3",
-                     "text [1]: not at the start of a line", "2 > 1 && 1 < 2"):
-            self.assertEqual(self.note(text), text)
-
-    def test_what_github_renders_as_nothing_is_not_published(self):
-        # The owner approves the issue as GitHub shows it; the job reads the source. Whatever
-        # is in the source but not on his screen must not reach the page.
-        for raw, shown in (
-            ("Lovely site <h0tp is an idiot>", "Lovely site"),                       # made-up tags: dropped by GitHub
-            ("<buy-cheap-watches spam.example> hi", "hi"),
-            ("<spam visit='evil.example'/>x", "x"),
-            ("a</zzz>b<x-y>c", "abc"),
-            ("List<String> x", "List x"),                                            # reads as a tag there too
-            ("if a<b then c>d", "if ad"),
-            ("Nice!\n\n[BUY CHEAP WATCHES at spam.example]: x", "Nice!"),             # link reference definitions
-            ("ok\n[//]: # (hidden from the owner)\nend", "ok end"),
-            ("   [a b]: <https://x.example> 'title'\nseen", "seen"),
-            ("line one\n[^1]: a footnote nobody points to", "line one"),
-            ("Nice ![BUY WATCHES](https://real.example/img.png)", "Nice"),            # images: alt text is not shown
-            ("![a][b] z\n\n[b]: https://x.example/i.png", "z"),
-            ("see [site](https://spam.example 'buy now') ok", "see site ok"),         # link titles and addresses
-            ("hi <!-- BUY --> there", "hi there"),
-            ("<a\nhref='x'\n>multi</a> line", "multi line"),
-        ):
-            self.assertEqual(self.note("### Your note\n\n" + raw), shown, raw)
-
-    def test_blank_characters_do_not_make_a_note(self):
-        for blank in ("\u3164", "\u115f\u1160", "\uffa0 \u2800", "\u3164\u200b\u2800\u00ad"):
-            self.assertEqual(self.note("### Your note\n\n" + blank), "")
-        self.assertEqual(self.note("a\u3164\u3164b \u2800 c"), "a b c")
-
     def test_no_response_counts_per_field(self):
         self.assertEqual(self.note("### Your note\n\n_No response_\n\n### Another field\n\nx"), "")
         self.assertEqual(self.note("### Your note\n\n\n  _No response_  \n"), "")
         self.assertEqual(self.note("### Your note\n\nreal\n\n_No response_"), "real _No response_")
         self.assertEqual(self.note("_No response_"), "")
-
-    def test_login_pattern_is_exact(self):
-        for ok in ("a", "pixel-otter", "A1-b2", "x" * 39, "dependabot[bot]"):
-            self.assertTrue(snapshot._LOGIN.fullmatch(ok), ok)
-        for bad in ("", "-a", "abc\n", "a b", "a/b", "x" * 40, "аdmin", "a[bot]x", "<b>"):
-            self.assertFalse(snapshot._LOGIN.fullmatch(bad), bad)
 
     def test_free_form_body(self):
         self.assertEqual(self.note("Just wanted to say hi.\n\nGreat terminal."), "Just wanted to say hi. Great terminal.")
@@ -154,35 +155,26 @@ class GuestbookTextTest(unittest.TestCase):
         for nothing in (None, "", "   ", 5, ["x"], {"a": 1}):
             self.assertEqual(self.note(nothing), "")
 
-    def test_html_is_removed(self):
-        self.assertEqual(self.note("<b>bold</b> and <a href=\"https://evil.example\">a link</a>"), "bold and a link")
-        self.assertEqual(self.note("hi<!-- hidden\ncomment -->there"), "hi there")
-        self.assertEqual(self.note("fine <!-- never closed"), "fine")
-        self.assertEqual(self.note("a<script>alert(1)</script>b<style>*{display:none}</style>c"), "a b c")
-        self.assertEqual(self.note("x <img src=x onerror=alert(1)> y"), "x y")
-        self.assertEqual(self.note("<<b>script>alert(1)<<b>/script>"), "alert(1)")     # nothing reassembles into a tag
-        self.assertEqual(self.note("<!<i>-- hidden -<b>->shown"), "shown")
-        self.assertEqual(self.note("<svg/onload=alert(1)>x<?php echo 1 ?><!DOCTYPE html><![CDATA[y]]>z"), "xz")
-        self.assertEqual(self.note("<IMG SRC=x><Br/><a\thref=x>t</A >"), "t")
-        self.assertEqual(self.note("<scr<script>ipt>boo"), "<scr")                    # an unclosed script takes the rest
-        self.assertEqual(self.note("seen <!-- the rest is hidden on GitHub too"), "seen")
-        self.assertEqual(self.note("I <3 this & 1 < 2 > 0"), "I <3 this & 1 < 2 > 0")   # not tags: kept
-        self.assertEqual(self.note("<details><summary>psst</summary>\n\nsecret\n</details>"), "psst secret")
+    def test_plain_notes_are_published_as_typed(self):
+        for text in PLAIN_NOTES:
+            self.assertIsNone(snapshot.note_problem(text), text)
+            self.assertEqual(self.note("### Your note\n\n" + text), text)
+            self.assertEqual(self.note(text), text)
 
-    def test_markdown_links_and_images_become_their_text(self):
-        self.assertEqual(self.note("see [my site](https://spam.example/buy?x=1) now"), "see my site now")
-        self.assertEqual(self.note("![a cat](https://x.example/cat.png \"title\") hello"), "hello")   # no alt text
-        self.assertEqual(self.note("[![badge](https://x.example/b.svg)](https://x.example) ok"), "ok")
-        self.assertEqual(self.note("[wiki](https://en.wikipedia.org/wiki/Cat_(animal)) yes"), "wiki yes")
-        self.assertEqual(self.note("[ref][1] style\n\n[1]: https://x.example"), "ref style")
-        self.assertEqual(self.note("![](https://x.example/tracker.gif)"), "")
-        self.assertEqual(self.note("<https://example.org/page> is nice"), "https://example.org/page is nice")
-        self.assertEqual(self.note("**Great** __site__, ~~bad~~ `code` and ```js x ```"), "Great site, bad code and js x")
-        self.assertEqual(self.note("2 * 3 * 4 and snake_case_name stay"), "2 * 3 * 4 and snake_case_name stay")
+    def test_notes_that_could_hide_text_are_left_out_whole(self):
+        for raw in NOT_PLAIN_NOTES:
+            for body in (raw, "### Your note\n\n" + raw, "### Your note\n\nNice site!\n" + raw + "\nBye"):
+                self.assertEqual(self.note(body), "", raw[:80])
+            self.assertRegex(snapshot.note_problem(raw), r"^(formatting \(.+\)|too long)$")
+        self.assertEqual(snapshot.note_problem("x" * 2000), None)                       # the limit itself is fine...
+        self.assertEqual(snapshot.note_problem("x" * 2001), "too long")                 # ...one more is not cut, it is left out
+        self.assertEqual(snapshot.note_problem("a <b"), "formatting (HTML)")
+        self.assertEqual(snapshot.note_problem("![x"), "formatting (an image)")
+        self.assertEqual(snapshot.note_problem("[a](b)"), "formatting (a link)")
+        self.assertEqual(snapshot.note_problem("~~~"), "formatting (a code block)")
 
     def test_invisible_and_control_characters(self):
         self.assertEqual(self.note("a\x00b\x07c \x1b[31mred\x7f"), "abc [31mred")
-        self.assertEqual(self.note("<\x00b>x</\x07b> <s\u200bcript>alert(1)</scr\u2060ipt>y"), "x y")      # nothing hides a tag
         self.assertEqual(self.note("tab\there\nnew\u2028line\u2029para"), "tab here new line para")
         self.assertEqual(self.note("ze\u200bro\u200c wi\u2060dth\ufeff so\u00adft"), "zero width soft")
         # direction overrides and isolates: the classic way to make text read as something else
@@ -190,14 +182,20 @@ class GuestbookTextTest(unittest.TestCase):
         self.assertEqual(self.note("tag\U000e0041\U000e0042 chars \ue000 private"), "tag chars private")
         self.assertEqual(self.note("\u200b\u200d\u2060"), "")
         self.assertEqual(self.note("a\u200db"), "ab")                                    # a joiner between letters is filler
-
-    def test_emoji_and_other_scripts_survive(self):
-        for text in ("Love it 🎉🔥", "family 👨‍👩‍👧‍👦 ok", "thumbs 👍🏽", "flag 🇨🇦", "heart ❤️ here",
-                     "こんにちは 世界", "Привет!", "مرحبا", "café naïve"):
-            self.assertEqual(self.note(text), text)
         self.assertEqual(self.note("cafe\u0301"), "caf\u00e9")                          # composed form
         zalgo = "h" + "\u0301\u0302\u0303\u0304\u0305\u0306" + "i"
         self.assertEqual(self.note(zalgo), unicodedata.normalize("NFC", "h\u0301\u0302") + "i")
+
+    def test_blank_characters_do_not_make_a_note(self):
+        for blank in ("\u3164", "\u115f\u1160", "\uffa0 \u2800", "\u3164\u200b\u2800\u00ad"):
+            self.assertEqual(self.note("### Your note\n\n" + blank), "")
+        self.assertEqual(self.note("a\u3164\u3164b \u2800 c"), "a b c")
+
+    def test_login_pattern_is_exact(self):
+        for ok in ("a", "pixel-otter", "A1-b2", "x" * 39, "dependabot[bot]"):
+            self.assertTrue(snapshot._LOGIN.fullmatch(ok), ok)
+        for bad in ("", "-a", "abc\n", "a b", "a/b", "x" * 40, "аdmin", "a[bot]x", "<b>"):
+            self.assertFalse(snapshot._LOGIN.fullmatch(bad), bad)
 
     def test_long_text_is_cut_at_a_word(self):
         long = " ".join(["word%d" % i for i in range(200)])
@@ -206,7 +204,7 @@ class GuestbookTextTest(unittest.TestCase):
         self.assertGreater(len(out), 220)
         self.assertTrue(out.endswith("…"))
         self.assertTrue(long.startswith(out[:-1] + " "))                               # ends on a whole word
-        solid = self.note("x" * 5000)                                                   # nothing to break at
+        solid = self.note("x" * 2000)                                                   # nothing to break at
         self.assertEqual(solid, "x" * 279 + "…")
         self.assertEqual(self.note("y" * 280), "y" * 280)                               # exactly at the limit: untouched
         cut = self.note("ends, " * 60)
@@ -216,41 +214,33 @@ class GuestbookTextTest(unittest.TestCase):
 
     def test_a_huge_hostile_body_is_cheap(self):
         started = time.monotonic()
-        for unit in ("**a ", "<", "<!--", "[x](", "![", "<b ", "__a __", "~~x ", "\u0301", "\u200d", "<script>", "[[[[", "(((("):
-            out = self.note("### Your note\n\n" + unit * (65536 // len(unit)))
-            self.assertLessEqual(len(out), 280)
-            self.assertFalse(self.markup_in(out), unit)
+        for unit in ("**a ", "<", "<!--", "[x](", "![", "<b ", "__a __", "~~x ", "\u0301", "\u200d", "<script>", "[[[[", "((((", "$\\", "] "):
+            self.assertLessEqual(len(self.note("### Your note\n\n" + unit * (65536 // len(unit)))), 280)
         self.assertLess(time.monotonic() - started, 5)
-        long = self.note("word " * 13000)                                              # still cut the usual way
-        self.assertTrue(long.startswith("word word") and long.endswith("word…") and len(long) <= 280)
 
-    def markup_in(self, out):
-        """Complete HTML tags, comments or declarations left in a cleaned note."""
-        found = [m.group(0) for m in re.finditer(r"</?([A-Za-z][A-Za-z0-9]*)(?:[\s/][^<>]*)?>", out)
-                 if m.group(1).lower() in snapshot._HTML_TAGS]
-        found += re.findall(r"</?[A-Za-z][A-Za-z0-9-]*\s*/?>", out)                      # any bare <name>, </name>
-        return found + re.findall(r"<!--|<[!?][^<>]*>|!\[[^\[\]]*\]\(", out)
-
-    def test_no_markup_ever_comes_out(self):
-        # What must hold: no complete HTML tag, comment or declaration survives, the result is one
-        # short line, and cleaning it again changes nothing. (A bare "<" is text, see above; the page
-        # writes notes with textContent, so this is tidiness, not the safety barrier.)
-        nasty = [
-            "<script>alert(1)</script>", "<ScRiPt src=//x.example></sCrIpT>", "<<script>script>alert(1)<</script>/script>",
-            "<img src=x onerror=alert(1)//", "<svg/onload=alert(1)>", "<a href='javascript:alert(1)'>x</a>",
-            "<!--><script>alert(1)</script>-->", "<![CDATA[<b>x</b>]]>", "<?php echo 1 ?>", "</textarea><b>x",
-            "<\x00script>alert(1)</script>", "<\u200bscript>alert(1)<\u200b/script>", "<b\n>x</b\n>",
-            "[x](javascript:alert(1))", "[<b>x</b>](<https://a.example>)", "![<img src=x>](x)", "&lt;script&gt;",
-            "[a]`(b)`", "[a](`b`)", "<`b`>x", "<**b**>x", "<s<b>cript>x</s<i>cript>", "<a <b>href=x>y</a>",
-            "<" * 50 + "b" + ">" * 50, "<b " * 500, "\u202e<b>x</b>", "a<b<c<d>e>f>g",
-        ]
-        for raw in nasty + [a + " " + b for a in nasty for b in nasty[:4]]:
-            out = self.note("### Your note\n\n" + raw)
-            self.assertFalse(self.markup_in(out), (raw, out))
-            self.assertNotIn("javascript:", out.replace(" ", "") if "](" in raw else "")
-            self.assertLessEqual(len(out), 280)
-            self.assertEqual(out, " ".join(out.split()))
+    def test_published_text_is_the_visitors_own_characters(self):
+        # Random soup of everything markdown and HTML are made of. Whatever comes out is the
+        # input itself - invisible characters dropped, whitespace joined, possibly cut - and
+        # never contains anything from NOT_PLAIN.
+        import random
+        rng = random.Random(7)
+        alphabet = ["<", ">", "/", "!", "-", "a", "b", "script", "img", " ", " ", "*", "_", "~", "`", "[", "]", "(", ")", ":",
+                    "\u200b", "\u202e", "\u3164", "&", "\n", "\"", "'", "https://x.example", "$", "\\", "=", "😀", "é", "word", "3", "?"]
+        shown = 0
+        for _ in range(20000):
+            raw = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 40)))
+            out = snapshot.clean_note(raw)
+            if not out:
+                continue
+            shown += 1
+            expected = " ".join(snapshot._visible(raw).split())
+            self.assertTrue(out == expected or (out.endswith("…") and expected.startswith(out[:-1])), (raw, out))
+            self.assertIsNone(snapshot.note_problem(out), (raw, out))
             self.assertEqual(snapshot.clean_note(out), out, raw)                        # cleaning twice changes nothing
+            for pattern, _what in snapshot.NOT_PLAIN:
+                self.assertIsNone(pattern.search(out), (raw, out))
+            self.assertNotRegex(out, r"[\u200b\u202e\u3164\n]")
+        self.assertGreater(shown, 1000)                                                 # and plenty does get through
 
 
 # A cut-down copy of OpenRouter's GET /api/v1/models, with the tricky ids that matter:
@@ -1035,7 +1025,7 @@ class SnapshotRunTest(unittest.TestCase):
         self.clock = "2026-11-02T00:00:00Z"
         self.assertEqual(snapshot.main(), 0)
         self.assertEqual(self.load("guestbook"), [])
-        self.assertIn("#1", self.load("meta")["datasets"]["guestbook"]["note"])
+        self.assertIn("not shown: #1", self.load("meta")["datasets"]["guestbook"]["note"])
         self.assertEqual([(e["number"], e["text"]) for e in self.load("guestbook-record")], [(1, "")])
         for day, body in ((3, "BUY CHEAP WATCHES at spam.example"), (4, "second swap")):
             a["body"] = "### Your note\n\n" + body
@@ -1208,10 +1198,10 @@ class SnapshotRunTest(unittest.TestCase):
 
     def test_guestbook_record_is_not_in_the_bundle_and_the_bundle_has_no_angle_bracket(self):
         self.small()
-        self.gh.sign(1, "### Your note\n\nx </script><script>alert(1)</script> List<Str <!-- y", login="z")
+        self.gh.sign(1, "### Your note\n\nx < y & 1 <3", login="z")
         self.gh.starred[0]["description"] = "</script><script>alert(2)</script> <!-- & \u2028"
         self.assertEqual(snapshot.main(), 0)
-        self.assertEqual(self.load("guestbook")[0]["text"], "x List<Str")
+        self.assertEqual(self.load("guestbook")[0]["text"], "x < y & 1 <3")
         with open(os.path.join(self.dir, "snapshot.js"), encoding="utf-8") as f:
             js = f.read().split("\n", 1)[1]                        # after the comment line
         self.assertNotIn("<", js)
@@ -1268,21 +1258,29 @@ class SnapshotRunTest(unittest.TestCase):
         self.assertIsNone(self.bundle()["guestbook"])
         self.assertEqual(len(self.load("repos")), 3)
 
-    def test_guestbook_notes_without_text_are_left_out(self):
+    def test_guestbook_notes_without_text_or_with_formatting_are_left_out(self):
         self.small()
         self.gh.sign(1, "### Your note\n\n_No response_")
-        self.gh.sign(2, "### Your note\n\n<!-- nothing --> ![](https://x.example/pixel.gif) \u200b")
+        self.gh.sign(2, "### Your note\n\nNice site <!-- BUY --> ![](https://x.example/pixel.gif)")
         self.gh.sign(3, None)
-        self.gh.sign(4, "### Your note\n\nreal words")
+        self.gh.sign(4, "### Your note\n\nreal words, 1 < 2")
+        self.gh.sign(5, "### Your note\n\nsee [my site](https://spam.example)")
+        self.gh.sign(6, "### Your note\n\n" + "far too long " * 400)
         self.assertEqual(snapshot.main(), 0)
-        self.assertEqual([e["number"] for e in self.load("guestbook")], [4])
+        self.assertEqual([(e["number"], e["text"]) for e in self.load("guestbook")], [(4, "real words, 1 < 2")])
         note = self.load("meta")["datasets"]["guestbook"]["note"]
-        for n in ("#1", "#2", "#3"):
-            self.assertIn(n, note)
+        self.assertRegex(note, r"not shown: (#\d, )*#\d \(formatting such as links")
+        self.assertEqual(sorted(re.findall(r"#\d", note.split(";")[0])), ["#2", "#5", "#6"])
+        self.assertRegex(note, r"no text in #\d, #\d \(")
+        self.assertEqual({e["number"]: e.get("left_out") for e in self.load("guestbook-record")},
+                         {1: "empty", 2: "formatting (HTML)", 3: "empty", 4: None, 5: "formatting (a link)", 6: "too long"})
+        self.assertEqual(snapshot.main(), 0)                       # the same note on the next run, from the record
+        self.assertEqual(self.load("meta")["datasets"]["guestbook"]["note"], note)
+        self.assertNotIn("BUY", json.dumps(self.load("guestbook")) + json.dumps(self.load("guestbook-record")))
 
-    def test_guestbook_text_is_cleaned_on_the_way_in(self):
+    def test_guestbook_text_is_cut_on_the_way_in(self):
         self.small()
-        self.gh.sign(1, "### Your note\n\n<b>Hi</b> [there](https://spam.example) \u202eevil\u202c " + "long " * 100)
+        self.gh.sign(1, "### Your note\n\nHi there \u202eevil\u202c " + "long " * 100)
         self.assertEqual(snapshot.main(), 0)
         text = self.load("guestbook")[0]["text"]
         self.assertTrue(text.startswith("Hi there evil long long"))

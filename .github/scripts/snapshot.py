@@ -423,18 +423,21 @@ def fetch_models(previous=None):
 #
 # This is other people's text on his page, so:
 #   * only the approved label publishes - nothing else about an issue does;
-#   * the owner approves what GitHub SHOWED him, and this job reads the source. So
-#     whatever GitHub renders as nothing must go: HTML comments, anything that
-#     parses as a tag (real or made up: "<h0tp is a fool>" shows as nothing),
-#     images with their alt text, link addresses and titles, link reference
-#     definitions ("[x]: y" lines). What GitHub shows as text stays as text: a
-#     lone "<", "a<b", "<3", "<me@example.org>", a typed-out address;
-#   * a note becomes one line of plain text, without control / invisible /
-#     direction-changing characters, cut at GUESTBOOK_MAX_CHARS. It may still
-#     contain "<": safety does not rest on this step. The page inserts notes with
-#     textContent only, and snapshot.js carries "<" as \u003c;
+#   * plain notes only. The owner approves what GitHub SHOWED him, and this job
+#     reads the source, where markdown and HTML can carry words that are never
+#     shown (comments, tags, image descriptions, link titles and addresses, link
+#     and footnote definitions, the first line of a code fence, collapsed
+#     <details>, invisible maths). Telling those apart reliably would mean
+#     rebuilding GitHub's renderer, so this does not try: a note whose source
+#     COULD hide text (see NOT_PLAIN) is left out whole, with a line in meta.json.
+#     Everything else is published as typed: "a < b", "I <3 this", typed-out
+#     addresses, emoji, *stars*;
+#   * what is published is the visitor's own characters on one line, minus control
+#     / invisible / direction-changing ones, cut at GUESTBOOK_MAX_CHARS. It may
+#     contain "<" or "&": the page inserts notes with textContent only, and
+#     snapshot.js carries "<" as \u003c;
 #   * an approved note is frozen - text and login - from the first run that sees
-#     it, whether or not it is shown (a note with no usable text, or one beyond
+#     it, whether or not it is shown (a note that was left out, or one beyond
 #     the newest GUESTBOOK_MAX_ENTRIES, is remembered too). Editing the issue
 #     afterwards changes nothing. It is read again only when the approved label
 #     was put on again after the run that read it ("read_at"). The memory is
@@ -446,7 +449,7 @@ GUESTBOOK_LABEL = "guestbook"                 # put on new notes by the issue fo
 GUESTBOOK_APPROVED = "guestbook-approved"     # the only thing that publishes a note
 GUESTBOOK_HEADING = "your note"               # the form field's label ("### Your note")
 GUESTBOOK_MAX_CHARS = 280
-GUESTBOOK_MAX_RAW = 4000                      # how much of an issue body is looked at, at most
+GUESTBOOK_MAX_RAW = 2000                      # a note field longer than this is left out, not cut
 GUESTBOOK_MAX_ENTRIES = 50                    # newest notes kept in the file
 GUESTBOOK_EVENT_PAGES = 10                    # newest pages (100 each) of an issue's event log that are searched
 GUESTBOOK_RECORD = "guestbook-record"         # every approved note as first read (not used by the page)
@@ -457,27 +460,18 @@ GUESTBOOK_LABELS = (
 
 _LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?")
 _HEADING = re.compile(r"^#{1,6}[ \t]+(.*?)[ \t#]*$")
-# Real HTML (and the SVG / MathML roots): only these are treated as tags. "<String>",
-# "<me@example.org>" or "a <b" are somebody's text and stay.
-_HTML_TAGS = frozenset("""
-a abbr acronym address applet area article aside audio b base basefont bdi bdo bgsound big blink blockquote body br
-button canvas caption center cite code col colgroup data datalist dd del details dfn dialog dir div dl dt em embed
-fieldset figcaption figure font footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe
-image img input ins isindex kbd keygen label legend li link listing main map mark marquee math menu menuitem meta
-meter nav nobr noembed noframes noscript object ol optgroup option output p param picture plaintext pre progress q
-rb rp rt rtc ruby s samp script search section select slot small source spacer span strike strong style sub summary
-sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr xmp
-""".split())
-_TAG = re.compile(r"</?([A-Za-z][A-Za-z0-9]*)(?:[\s/][^<>]*)?>")      # real HTML, however sloppily written
-# Anything CommonMark takes for an inline tag, whatever its name: GitHub's sanitiser drops
-# the tags it does not allow, so "<made up words>" is shown as nothing.
-_ATTRIBUTE = r"""\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?"""
-_ANY_TAG = re.compile(rf"<[A-Za-z][A-Za-z0-9-]*(?:{_ATTRIBUTE})*\s*/?>|</[A-Za-z][A-Za-z0-9-]*\s*>")
-_DECLARATION = re.compile(r"<[!?][^<>]*>")            # <!DOCTYPE …>, <![CDATA[…]]>, <?php … ?>
-_DEFINITION = re.compile(r"^ {0,3}\[[^\]\n]+\]:[ \t]*\S.*$", re.M)   # "[label]: address", "[//]: # (hidden)", "[^1]: …"
-_PAREN = r"\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)"
-_MARKERS = re.compile(r"(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1")
 _BLANKS = "\u3164\u115f\u1160\uffa0\u2800"             # "letters" and braille that draw nothing
+
+# What makes a note "not plain": every way GitHub's markdown can keep source words off
+# the rendered page starts with one of these. Nothing else can hide a word, so a note
+# without them reads on the site exactly as it read to the owner.
+NOT_PLAIN = (
+    (re.compile(r"<[A-Za-z/!?]"), "HTML"),             # tags (real or made up), comments, <details>, <!…>, <?…>, <https://…>
+    (re.compile(r"!\["), "an image"),                   # alt text is not shown
+    (re.compile(r"\]\s*[(\[:]"), "a link"),             # [text](address "title"), [text][ref], "[ref]: address" / "[^1]: …" lines
+    (re.compile("`{3}|~{3}"), "a code block"),       # a fence's first line is not shown
+    (re.compile(r"\$[^$]*\\[^$]*\$"), "maths"),         # $\phantom{…}$ draws nothing
+)
 
 
 def guestbook_note(body):
@@ -503,10 +497,8 @@ def guestbook_note(body):
 def _keep_char(text, i):
     ch = text[i]
     cat = unicodedata.category(ch)
-    if ch in "\n\r\x0b\x0c\x85" or cat in ("Zl", "Zp"):
-        return "\n"                     # every kind of line break (lines still matter to markdown; joined at the end)
-    if ch == "\t" or ch in _BLANKS:
-        return " "                      # tabs and blank fillers: just a gap
+    if ch in "\t\n\r\x0b\x0c\x85" or cat in ("Zl", "Zp") or ch in _BLANKS:
+        return " "                      # tabs, every kind of line break, blank fillers: just a gap
     if cat == "Cc":
         return ""                       # other control characters
     if ch == "\u200d":
@@ -520,43 +512,38 @@ def _keep_char(text, i):
     return ch
 
 
-def _strip_markup(text):
-    text = re.sub(r"<!--.*?(?:-->|\Z)", " ", text, flags=re.S)                              # comments; an unclosed one
-    text = re.sub(r"<(script|style)\b.*?(?:</\1\s*>|\Z)", " ", text, flags=re.S | re.I)     # hides the rest on GitHub too
-    text = re.sub(r"<((?:https?://|mailto:)[^<>\s]+)>", r"\1", text)                        # <https://…> is text
-    text = _DEFINITION.sub("", text)                                                        # reference definitions
-    text = re.sub(r"!\[[^\[\]]*\](?:" + _PAREN + r"|\[[^\[\]]*\])", "", text)              # images, alt text included
-    text = re.sub(r"\[([^\[\]]*)\]" + _PAREN, r"\1", text)                                 # links keep their words
-    text = re.sub(r"\[([^\[\]]*)\]\[[^\[\]]*\]", r"\1", text)
-    text = _ANY_TAG.sub("", text)
-    text = _TAG.sub(lambda m: "" if m.group(1).lower() in _HTML_TAGS else m.group(0), text)
-    text = _DECLARATION.sub("", text)
-    # **bold**, __bold__, ~~gone~~ and code marks: keep the words
-    return _MARKERS.sub(r"\2", text).replace("`", "")
-
-
-def clean_note(text, limit=GUESTBOOK_MAX_CHARS):
-    """Reduce a visitor's text to one line of plain text, at most limit characters."""
-    if not isinstance(text, str):
-        return ""
-    # A note is short. Looking at a bounded piece keeps a huge or hostile body
-    # (GitHub allows 65,536 characters) from costing the job any real time.
-    text = unicodedata.normalize("NFC", text[:GUESTBOOK_MAX_RAW])
-    # Invisible characters go first, so none can sit inside "<script>" and hide it from the steps below.
+def _visible(text):
+    """text without control / invisible / direction characters, blank fillers and accent towers."""
+    text = unicodedata.normalize("NFC", text)
     text = "".join(_keep_char(text, i) for i in range(len(text)))
-    for _ in range(50):                 # until stable: removing one thing must not assemble another
-        stripped = _strip_markup(text)
-        if stripped == text:
-            break
-        text = stripped
-    else:
-        return ""                       # never settled: not a note worth showing
     out, marks = [], 0
     for ch in text:                     # at most two stacked accents per letter (no "zalgo" towers)
         marks = marks + 1 if unicodedata.category(ch) in ("Mn", "Me") and ch != "\ufe0f" else 0
         if marks <= 2:
             out.append(ch)
-    text = " ".join("".join(out).split())
+    return "".join(out)
+
+
+def note_problem(text):
+    """Why a note cannot be shown as it is ("formatting: …", "too long"), or None for a plain one."""
+    if not isinstance(text, str):
+        return None
+    if len(text.strip()) > GUESTBOOK_MAX_RAW:
+        return "too long"
+    # Looked for in the text as written and again once invisible characters are gone, so
+    # the published line can never contain one of these either.
+    for candidate in (text, _visible(text)):
+        for pattern, what in NOT_PLAIN:
+            if pattern.search(candidate):
+                return f"formatting ({what})"
+    return None
+
+
+def clean_note(text, limit=GUESTBOOK_MAX_CHARS):
+    """A plain note as one line, at most limit characters; "" for anything else."""
+    if not isinstance(text, str) or note_problem(text):
+        return ""
+    text = " ".join(_visible(text).split())
     if len(text) > limit:
         cut = text[:limit - 1]
         space = cut.rfind(" ")
@@ -697,7 +684,7 @@ def fetch_guestbook(previous=None):
         issues.append(it)
     issues.sort(key=lambda it: (str(it.get("created_at") or ""), it["number"]), reverse=True)
 
-    entries, record, skipped, unread = [], [], [], []
+    entries, record, skipped, unread = [], [], {}, []
     for it in issues:
         number, old = it["number"], known.get(it["number"])
         in_window = len(entries) < GUESTBOOK_MAX_ENTRIES
@@ -721,13 +708,19 @@ def fetch_guestbook(previous=None):
             text, approved = old["text"], old.get("approved_at") or approved
             read_at = old["read_at"] if _when(old.get("read_at")) is not None else stamp
         else:
-            login, text, read_at = now_login or "ghost", clean_note(guestbook_note(it.get("body"))), stamp
+            note = guestbook_note(it.get("body"))
+            login, text, read_at = now_login or "ghost", clean_note(note), stamp
+            why = None if text else (note_problem(note) or "empty")
+        if old and not again:
+            why = None if text else (old.get("left_out") if isinstance(old.get("left_out"), str) else "empty")
         date = it.get("created_at") if isinstance(it.get("created_at"), str) else None
         record.append({"number": number, "login": login, "date": date, "approved_at": approved, "read_at": read_at, "text": text})
+        if why:
+            record[-1]["left_out"] = why
         if not in_window:
             continue
         if not text:
-            skipped.append(f"#{number}")
+            skipped.setdefault(why.split(" ")[0], []).append(f"#{number}")
             continue
         same_account = (now_login or "ghost").lower() == login.lower()
         avatar = user.get("avatar_url")
@@ -745,9 +738,13 @@ def fetch_guestbook(previous=None):
             "text": text,
         })
     write_json(GUESTBOOK_RECORD, record)
-    if skipped:
-        problems.append("no usable text in " + ", ".join(skipped[:20]) + " (left out, and kept that way until the "
-                        "label is taken off and put on again)")
+    if skipped.get("formatting") or skipped.get("too"):
+        problems.append("not shown: " + ", ".join((skipped.get("formatting", []) + skipped.get("too", []))[:20])
+                        + " (formatting such as links, images, HTML or code blocks, or far too long; ask for "
+                        "plain text, then take the label off and put it on again)")
+    if skipped.get("empty"):
+        problems.append("no text in " + ", ".join(skipped["empty"][:20]) + " (left out until the label is taken "
+                        "off and put on again)")
     if unread:
         problems.append("could not read the event log of " + ", ".join(unread[:20]) + " (left as they were; a "
                         "re-approval of these is not seen until it can be read)")

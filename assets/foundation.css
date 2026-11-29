@@ -994,6 +994,25 @@ a:focus-visible,
   .nav-item::before {
     display: none;
   }
+
+  /* The same manners as the phone dock: out of the way on the first screen, at the
+     footer and while someone types in the terminal (never while it holds focus). */
+  .is-top .floating-nav:not(:focus-within),
+  .is-footer .floating-nav:not(:focus-within),
+  body:has(.terminal-cli-input:focus, .search-input:focus) .floating-nav {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 150%);
+  }
+
+  /* …and room for it under the footer when there is no script to hide it. */
+  .footer-bottom {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  .dock-yields .footer-bottom {
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* ---------- 6. Theme switcher ---------- */

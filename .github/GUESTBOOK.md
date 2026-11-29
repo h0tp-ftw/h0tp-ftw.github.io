@@ -10,9 +10,9 @@ Visitors sign the guestbook on the site by opening a GitHub issue in this reposi
 
 The note shows up on the site a couple of minutes later: adding the label starts the "Snapshot GitHub data" job, which commits the note and waits for GitHub Pages to publish it. If that run is missed for any reason, the daily run picks it up.
 
-What gets shown: the person's GitHub username and avatar, the date they wrote it, and their text as plain text, on one line, cut at 280 characters. Nothing in a note is clickable: a markdown link keeps its words and loses its address, an address typed out (`https://…`) stays as plain text, bold and code marks are dropped. The newest 50 approved notes are shown.
+What gets shown: the person's GitHub username and avatar, the date they wrote it, and their text exactly as typed, on one line, cut at 280 characters. Nothing in a note is clickable; a typed-out address is just text. The newest 50 approved notes are shown.
 
-The rule behind the cleaning: the site shows what GitHub showed you, and nothing that was hidden in the issue's source. Images go completely (their description too), and so do HTML comments, anything written like a tag (`<like this>`, which GitHub displays as nothing) and link definitions. If a note ever looks odd, its raw text is under **⋯ → Edit** on the issue.
+**Plain notes only.** You approve what GitHub shows you, but the job reads the issue's source, and markdown or HTML can carry words in the source that GitHub never displays (comments, image descriptions, link titles and more). So a note that contains a `[bracket](link)`, an image, anything written like an HTML tag (`<like this>`), a code block, or that is far too long, is **not shown at all**, even with the label on. `meta.json` then lists it as "not shown". What to do: nothing, or ask the person to edit the note down to plain text and then remove and re-add the label. Its raw text is under **⋯ → Edit** on the issue, if you want to see what tripped it.
 
 ## Take a note down
 
@@ -28,7 +28,7 @@ A note is frozen the first time the job sees it approved: if its author (or you)
 
 What is frozen: the text and the username as they were. What is not: the avatar, which follows the account. If the person later renames or deletes their account, the note keeps the old username and simply loses its profile link.
 
-This also holds for notes that are not on the page: one that was left out because nothing readable remained (only an image, say), and ones older than the newest 50. The job remembers every approved note in `assets/data/guestbook-record.json`; leave that file alone.
+This also holds for notes that are not on the page: one that was left out (empty, or not plain text), and ones older than the newest 50. The job remembers every approved note in `assets/data/guestbook-record.json`; leave that file alone.
 
 To publish the edited text: **remove the `guestbook-approved` label and add it again.** Adding it again counts as a fresh approval of whatever the issue says now, so read it first.
 
@@ -43,7 +43,7 @@ One gap to know about: the text is read when the job runs, a minute or two after
 ## If a note does not show up
 
 1. Actions tab → "Snapshot GitHub data": is there a run from when you added the label, and did it finish? Its summary page shows what it did. (A run that says "skipped" belongs to some other label change, and a "cancelled" one was waiting in line and got replaced by a newer run that does the same work. Both are normal.)
-2. Open `assets/data/meta.json` on the site and look at `datasets.guestbook`: `count` is the number of published notes, and a `note` explains anything unusual, for example that the guestbook could not be read this time (the published notes are kept as they were) or that an issue was left out because no text remained after cleaning. A left-out note stays left out even if its author adds text later; if you want it shown then, remove the label and add it again (or just leave it, or take the label off).
+2. Open `assets/data/meta.json` on the site and look at `datasets.guestbook`: `count` is the number of published notes, and a `note` explains anything unusual, for example that the guestbook could not be read this time (the published notes are kept as they were) or that a note is "not shown" because it is not plain text (see above) or has no text. Such a note stays out even if its author fixes it later; to show it then, remove the label and add it again.
 3. Check the label's spelling: only `guestbook-approved` publishes.
 4. If the run failed at committing, or `meta.json` says a label could not be created: the workflow asks for the permissions it needs itself, but a repository or organisation setting can still refuse them. Check Settings → Actions → General → Workflow permissions ("Read and write permissions"), and that no branch protection blocks the Actions bot on `main`.
 5. Still nothing after the next daily run: Actions tab → "Snapshot GitHub data" → "Run workflow".

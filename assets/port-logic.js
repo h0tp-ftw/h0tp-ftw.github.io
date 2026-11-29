@@ -55,9 +55,11 @@ function loadSnapshot(name) {
     // palette): they all share one request instead of each starting their own.
     if (snapshotInFlight[name]) return snapshotInFlight[name];
     snapshotInFlight[name] = (async () => {
+        let reached = false;      // the file answered; if we still end up in catch, it is damaged
         try {
             const res = await fetch(`${DATA_BASE}/${name}.json`, { cache: 'no-cache' });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            reached = true;
             snapshotCache[name] = usableSnapshot(await res.json());
         } catch (error) {
             const embedded = await loadEmbeddedSnapshot();
@@ -65,7 +67,9 @@ function loadSnapshot(name) {
             // A list that is simply empty (the guestbook before anyone has signed) is not a problem,
             // and not every section has a live fallback, so the message does not promise one.
             const validButEmpty = embedded && Array.isArray(embedded[name]);
-            if (!snapshotCache[name] && !validButEmpty) {
+            if (reached) {
+                console.warn(`[snapshot] ${DATA_BASE}/${name}.json could not be read (damaged file?):`, error.message);
+            } else if (!snapshotCache[name] && !validButEmpty) {
                 console.warn(`[snapshot] ${name} is not available from ${DATA_BASE}/ (a section with a live fallback will use it):`, error.message);
             }
         }

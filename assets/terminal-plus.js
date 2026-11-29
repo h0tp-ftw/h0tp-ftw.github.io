@@ -398,13 +398,17 @@
     def('tail', 'explore', 'the last lines of a file', 'tail [-n count] <file>', (args) => {
         let count = 0;
         const rest = [];
+        let asked = false, follow = false, bad = false;
         for (let i = 0; i < args.length; i++) {
             const m = /^-n?(\d+)$/.exec(args[i]);
-            if (m) count = parseInt(m[1], 10);
-            else if (args[i] === '-n' && /^\d+$/.test(args[i + 1] || '')) count = parseInt(args[++i], 10);
+            if (m) { count = parseInt(m[1], 10); asked = true; }
+            else if (args[i] === '-n' && /^\d+$/.test(args[i + 1] || '')) { count = parseInt(args[++i], 10); asked = true; }
+            else if (args[i] === '-n') bad = true;                      // -n without a number
+            else if (/^-[fF]$/.test(args[i]) || args[i] === '--follow') follow = true;
             else rest.push(args[i]);
         }
-        if (!rest.length) return print(err('usage: tail [-n count] &lt;file&gt;') + '<div class="tp-dim">try ' + runBtn(hasGuestbook() ? 'tail guestbook.txt' : 'tail todo.md') + '</div>');
+        if (asked && count === 0 && rest.length && !bad) return;        // tail -n 0: nothing, like the real one
+        if (bad || !rest.length) return print(err('usage: tail [-n count] &lt;file&gt;') + '<div class="tp-dim">try ' + runBtn(hasGuestbook() ? 'tail guestbook.txt' : 'tail todo.md') + '</div>');
         rest.forEach((target) => {
             const hit = resolve(target);
             if (!hit) return print(err('tail: ' + esc(target) + ': No such file or directory'));
@@ -416,6 +420,7 @@
             const lines = (holder.textContent || '').replace(/\n+$/, '').split('\n');
             print('<div class="tp-pre">' + esc(lines.slice(-(count || 10)).join('\n')) + '</div>');
         });
+        if (follow) print(c('dim', 'tail: -f: nothing here changes while you watch. that was all of it.'));
     }, { examples: hasGuestbook() ? ['tail guestbook.txt', 'tail -n 3 guestbook.txt', 'tail todo.md'] : ['tail todo.md', 'tail -n 3 todo.md'] });
 
     def('grep', 'explore', 'search projects, stars and people', 'grep <pattern> [path]', (args) => {
