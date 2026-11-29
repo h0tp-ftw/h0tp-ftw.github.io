@@ -162,6 +162,16 @@ class GuestbookTextTest(unittest.TestCase):
         self.assertLessEqual(len(self.note("👨‍👩‍👧‍👦" * 200)), 280)
         self.assertFalse(self.note("👨‍👩‍👧‍👦" * 200)[:-1].endswith("\u200d"))
 
+    def test_a_huge_hostile_body_is_cheap(self):
+        started = time.monotonic()
+        for unit in ("**a ", "<", "<!--", "[x](", "![", "<b ", "__a __", "~~x ", "\u0301", "\u200d", "<script>", "[[[[", "(((("):
+            out = self.note("### Your note\n\n" + unit * (65536 // len(unit)))
+            self.assertLessEqual(len(out), 280)
+            self.assertIsNone(re.search(r"<[A-Za-z/!?]", out), unit)
+        self.assertLess(time.monotonic() - started, 5)
+        long = self.note("word " * 13000)                                              # still cut the usual way
+        self.assertTrue(long.startswith("word word") and long.endswith("word…") and len(long) <= 280)
+
     def test_nothing_tag_like_ever_comes_out(self):
         nasty = [
             "<script>alert(1)</script>", "<ScRiPt src=//x.example></sCrIpT>", "<<script>script>alert(1)<</script>/script>",

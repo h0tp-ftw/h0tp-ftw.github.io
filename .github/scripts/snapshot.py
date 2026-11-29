@@ -424,6 +424,7 @@ GUESTBOOK_LABEL = "guestbook"                 # put on new notes by the issue fo
 GUESTBOOK_APPROVED = "guestbook-approved"     # the only thing that publishes a note
 GUESTBOOK_HEADING = "your note"               # the form field's label ("### Your note")
 GUESTBOOK_MAX_CHARS = 280
+GUESTBOOK_MAX_RAW = 4000                      # how much of an issue body is looked at, at most
 GUESTBOOK_MAX_ENTRIES = 50                    # newest notes kept in the file
 GUESTBOOK_LABELS = (
     (GUESTBOOK_LABEL, "8caaee", "A note for the guestbook, waiting for a look"),
@@ -476,7 +477,9 @@ def clean_note(text, limit=GUESTBOOK_MAX_CHARS):
     """Reduce a visitor's text to one line of plain text, at most limit characters."""
     if not isinstance(text, str):
         return ""
-    text = unicodedata.normalize("NFC", text)
+    # A note is short. Looking at a bounded piece keeps a huge or hostile body
+    # (GitHub allows 65,536 characters) from costing the job any real time.
+    text = unicodedata.normalize("NFC", text[:GUESTBOOK_MAX_RAW])
     # Invisible characters go first, so none can sit inside "<script>" and hide it from the steps below.
     text = "".join(_keep_char(text, i) for i in range(len(text)))
     text = re.sub(r"<!--.*?(?:-->|\Z)", " ", text, flags=re.S)                              # HTML comments
