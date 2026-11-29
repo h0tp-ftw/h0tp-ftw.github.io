@@ -466,6 +466,13 @@
 .tp-theme-row.tp-on .tp-theme-id { color: var(--tp-accent); font-weight: 700; }
 
 /* projects */
+/* guestbook: notes from visitors, newest at the bottom */
+.tp-gb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+.tp-gb-note { min-width: 0; }
+.tp-gb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.8rem; overflow-wrap: anywhere; }
+.tp-gb-head .tp-dim { font-size: 0.92em; }
+.tp-gb-text { overflow-wrap: anywhere; color: var(--ctp-text); }
+
 .tp-projs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
 .tp-proj { min-width: 0; }
 .tp-proj-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; }

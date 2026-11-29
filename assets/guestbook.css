@@ -1,0 +1,377 @@
+/* ============================================
+   GUESTBOOK  (assets/guestbook.js, section #guestbook)
+   Notes from visitors, drawn as a quiet log: avatar, @login, when, the note.
+   Colours come from foundation's tokens and the section accent (--sec = green),
+   so all four flavours follow. Everything is namespaced .gb-*.
+   ============================================ */
+
+/* Section rhythm: same column and spacing as the sections above (foundation.css §3). */
+.guestbook {
+  position: relative;
+  width: min(var(--content), 100% - 2 * var(--gutter));
+  max-width: none;
+  margin-inline: auto;
+  padding: var(--section-space) 0;
+}
+
+/* The section above used to be the last one and carried the space before the footer. */
+.cool-people:has(+ .guestbook) {
+  padding-bottom: 0;
+}
+
+.gb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.25rem, 0.9rem + 1.6vw, 2.5rem);
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .gb {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
+  }
+
+  .gb-sign {
+    order: 2;
+    position: sticky;
+    top: 5.5rem;   /* clear of the top-right cluster */
+  }
+}
+
+/* ---------- the log ---------- */
+
+.gb-log {
+  min-width: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+}
+
+.gb-log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0.95rem 1.25rem;
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--caption);
+}
+
+.gb-ps1 {
+  margin-right: 0.35em;
+  color: var(--sec-text);
+}
+
+.gb-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.gb-count:empty {
+  display: none;
+}
+
+.gb-empty {
+  margin: 0;
+  padding: 1.5rem 1.25rem 1.65rem;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--ctp-text);
+}
+
+/* a resting cursor after the line: it is a terminal file, after all */
+.gb-empty::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 1.05em;
+  margin-left: 0.45em;
+  vertical-align: text-bottom;
+  background: color-mix(in srgb, var(--sec) 70%, transparent);
+}
+
+.gb-list {
+  margin: 0;
+  padding: 0.5rem 0;
+  list-style: none;
+}
+
+.gb-note {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: 0.8rem 1.25rem;
+}
+
+.gb-note[hidden] {
+  display: none;
+}
+
+/* the line of the log, running from one avatar to the next */
+.gb-note::before {
+  content: "";
+  position: absolute;
+  top: calc(0.8rem + 2.5rem + 0.3rem);
+  bottom: -0.5rem;
+  left: calc(1.25rem + 1.25rem - 0.5px);
+  width: 1px;
+  background: var(--hairline-strong);
+}
+
+.gb-note:last-child::before {
+  content: none;
+}
+
+.gb-avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--tint);
+  box-shadow: 0 0 0 1px var(--hairline-strong);
+  object-fit: cover;
+}
+
+.gb-body {
+  min-width: 0;
+}
+
+.gb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.65rem;
+  margin: 0 0 0.2rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--caption);
+}
+
+.gb-login {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  color: var(--sec-text);
+  text-decoration: none;
+}
+
+.gb-ref {
+  margin-left: auto;
+  color: var(--caption);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+
+a.gb-login:hover,
+a.gb-ref:hover {
+  color: var(--ctp-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* No animated underline from the global link rule (its selector outweighs a class). */
+a.gb-login::after,
+a.gb-ref::after,
+a.gb-btn::after {
+  content: none !important;
+}
+
+.gb-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-base);
+  line-height: 1.55;
+  color: var(--ctp-text);
+}
+
+.gb-note:focus-visible {
+  outline: 2px solid var(--sec);
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+
+#guestbook-more {
+  margin: 0.25rem 1.25rem 1.25rem;
+}
+
+/* Without JavaScript the log holds one plain line (the card is already there). */
+.gb-log .noscript-note {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* ---------- sign ---------- */
+
+.gb-sign {
+  display: grid;
+  justify-items: start;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.gb-how {
+  max-width: 34ch;
+  margin: 0.1rem 0 0;
+  font-size: var(--fs-base);
+  line-height: 1.55;
+  color: var(--ctp-subtext1);
+}
+
+.gb-hint {
+  max-width: 38ch;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--ctp-subtext1);
+}
+
+.gb-hint code {
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--tint);
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  color: color-mix(in srgb, var(--sec-text) 65%, var(--ctp-text));
+  white-space: nowrap;
+}
+
+/* Buttons: the site's one button language (foundation's hero pills) — the primary is
+   solid, the secondary a hairline ghost; mono only for the count badge. */
+.gb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  height: 3.25rem;
+  padding: 0 1.35rem 0 1.2rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ctp-mantle) 55%, transparent);
+  color: var(--ctp-text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 200ms var(--ease-out),
+    background-color var(--t-fast) ease,
+    border-color var(--t-fast) ease,
+    color var(--t-fast) ease;
+}
+
+.gb-btn[hidden] {
+  display: none;
+}
+
+.gb-btn:hover {
+  border-color: color-mix(in srgb, var(--sec) 60%, transparent);
+  background: color-mix(in srgb, var(--sec) 14%, transparent);
+  color: var(--ctp-text);
+  transform: translateY(-2px);
+}
+
+.gb-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.gb-btn:focus-visible {
+  outline: 2px solid var(--sec);
+  outline-offset: 3px;
+}
+
+.gb-btn--primary,
+.gb-btn--primary:hover {
+  border-color: transparent;
+  background: var(--ctp-text);
+  color: var(--ctp-base);
+}
+
+.gb-btn--primary:hover {
+  background: var(--sec);
+}
+
+.gb-btn--primary svg {
+  flex-shrink: 0;
+}
+
+.gb-btn--small {
+  height: 2.6rem;
+  padding: 0 1.05rem 0 1.1rem;
+  font-size: 0.9rem;
+}
+
+.gb-btn-count {
+  padding: 0.08rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sec) 13%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--sec-text) 65%, var(--ctp-text));
+}
+
+/* ---------- small screens ---------- */
+
+@media (max-width: 480px) {
+  .gb-log-head,
+  .gb-empty {
+    padding-inline: 1rem;
+  }
+
+  .gb-note {
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding-inline: 1rem;
+  }
+
+  .gb-avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .gb-note::before {
+    top: calc(0.8rem + 2.25rem + 0.3rem);
+    left: calc(1rem + 1.125rem - 0.5px);
+  }
+
+  #guestbook-more {
+    margin-inline: 1rem;
+  }
+}
+
+/* ---------- motion ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .gb-note--new {
+    animation: gb-in 360ms var(--ease-out) both;
+  }
+
+  @keyframes gb-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-btn,
+  .gb-btn:hover {
+    transition: none;
+    transform: none;
+  }
+}

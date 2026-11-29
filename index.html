@@ -84,7 +84,7 @@
   <link rel="stylesheet" href="assets/styles.css?v=20261127a" />
   <!-- Language-icon font for the classic card fallback only: loaded without blocking first paint. -->
   <link rel="stylesheet" href="assets/fonts/devicon-subset.css?v=20261127a" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="assets/foundation.css?v=20261128c" />
+  <link rel="stylesheet" href="assets/foundation.css?v=20261128g" />
   <noscript>
     <link rel="stylesheet" href="assets/fonts/devicon-subset.css?v=20261127a" />
     <style>
@@ -97,17 +97,19 @@
       .loading-state { grid-column: 1 / -1; padding: 0; text-align: left; }
       .loading-state noscript { display: block; }
       /* Controls that only work with JS: the flavour switcher, the section rail/dock (its targets
-         are reachable through the footer links) and the terminal's input line. */
-      .top-nav-container, .floating-nav, .terminal-interactive-line { display: none !important; }
+         are reachable through the footer links), the terminal's input line and the guestbook's
+         hint about a terminal command. */
+      .top-nav-container, .floating-nav, .terminal-interactive-line, .gb-hint { display: none !important; }
     </style>
   </noscript>
   <link rel="stylesheet" href="assets/command-palette.css?v=20261127a" />
   <link rel="stylesheet" href="assets/motion.css?v=20261127a" />
   <script src="assets/motion.js?v=20261128b"></script>
   <link rel="stylesheet" href="assets/showcase.css?v=20261127a" />
-  <link rel="stylesheet" href="assets/terminal-plus.css?v=20261127a" />
+  <link rel="stylesheet" href="assets/terminal-plus.css?v=20261128g" />
   <link rel="stylesheet" href="assets/living-bg.css?v=20261128a" />
   <link rel="stylesheet" href="assets/pets.css?v=20261127a" />
+  <link rel="stylesheet" href="assets/guestbook.css?v=20261128g" />
 </head>
 
 <body data-theme="frappe">
@@ -131,6 +133,9 @@
     </button>
     <button type="button" class="nav-item" data-section="cool-people" data-label="~/people" aria-label="Go to people I follow">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.25" /><path d="M3 19.500c.6-3 3-4.75 6-4.750s5.4 1.75 6 4.75" /><path d="M15.5 5.600a3.25 3.25 0 0 1 0 5.800M18 14.900c1.6.7 2.7 2.2 3 4.6" /></svg>
+    </button>
+    <button type="button" class="nav-item" data-section="guestbook" data-label="~/guestbook" aria-label="Go to the guestbook">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5 4 4L9 19l-5 1 1-5Z" /><path d="M13 20h7" /></svg>
     </button>
   </nav>
 
@@ -435,6 +440,35 @@
     </div>
   </section>
 
+  <!-- Guestbook Section: notes from visitors (assets/guestbook.js fills the list from assets/data/guestbook.json) -->
+  <section class="guestbook" id="guestbook">
+    <div class="section-header fade-in-up">
+      <p class="section-eyebrow"><span class="section-index">05</span><span class="section-path">~/guestbook</span></p>
+      <h2 class="section-title">Leave a <span class="gradient-text">Note</span></h2>
+      <p class="section-subtitle">Proof that someone other than me has been here.</p>
+    </div>
+
+    <div class="gb fade-in-up">
+      <div class="gb-sign">
+        <!-- The one place the form's address lives: the terminal and the palette read it from this link. -->
+        <a class="gb-btn gb-btn--primary" id="guestbook-sign" href="https://github.com/h0tp-ftw/h0tp-ftw.github.io/issues/new?template=guestbook.yml" target="_blank" rel="noopener">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5 4 4L9 19l-5 1 1-5Z" /><path d="M13 20h7" /></svg>
+          <span>Sign the guestbook</span>
+        </a>
+        <p class="gb-how">Opens a GitHub issue — your note appears here once I've approved it.</p>
+        <p class="gb-hint">Or stay in character: type <code>guestbook sign</code> in the terminal up top.</p>
+      </div>
+
+      <div class="gb-log">
+        <p class="gb-log-head"><span class="gb-prompt"><span class="gb-ps1" aria-hidden="true">$</span> tail ~/guestbook.txt</span><span class="gb-count" id="guestbook-count"></span></p>
+        <p class="gb-empty" id="guestbook-empty" hidden>Nobody has signed yet. Be the first.</p>
+        <ol class="gb-list" id="guestbook-list" aria-label="Guestbook notes, newest first" hidden></ol>
+        <button type="button" class="gb-btn gb-btn--small" id="guestbook-more" hidden><span>Show more</span> <span class="gb-btn-count"></span></button>
+        <noscript><p class="noscript-note">The notes are filled in with JavaScript. You can read them <a href="https://github.com/h0tp-ftw/h0tp-ftw.github.io/issues?q=label%3Aguestbook-approved">on GitHub</a> instead.</p></noscript>
+      </div>
+    </div>
+  </section>
+
   </main>
 
   <!-- Footer -->
@@ -461,6 +495,7 @@
             <li><a class="footer-link" href="#featured-projects">Projects</a></li>
             <li><a class="footer-link" href="#surprise-section">Stars</a></li>
             <li><a class="footer-link" href="#cool-people">People</a></li>
+            <li><a class="footer-link" href="#guestbook">Guestbook</a></li>
           </ul>
         </div>
         <div class="footer-col">
@@ -489,12 +524,13 @@
 
   <script src="assets/site-config.js?v=20261127a"></script>
   <script src="assets/vanilla-tilt.js?v=20261127a"></script>
-  <script src="assets/port-logic.js?v=20261128c"></script>
+  <script src="assets/port-logic.js?v=20261128g"></script>
   <script src="assets/oneko.js?v=20261127a"></script>
   <script src="assets/foundation.js?v=20261127a" defer></script>
-  <script src="assets/command-palette.js?v=20261127a"></script>
+  <script src="assets/command-palette.js?v=20261128g"></script>
   <script src="assets/showcase.js?v=20261127a"></script>
-  <script src="assets/terminal-plus.js?v=20261127a"></script>
+  <script src="assets/guestbook.js?v=20261128g"></script>
+  <script src="assets/terminal-plus.js?v=20261128g"></script>
   <script src="assets/living-bg.js?v=20261128a" defer></script>
   <script src="assets/pets.js?v=20261127a"></script>
 </body>

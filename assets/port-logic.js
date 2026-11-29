@@ -317,7 +317,7 @@ navItems.forEach(item => {
 });
 
 function updateActiveNav() {
-    const sections = ['hero', 'my-setup', 'featured-projects', 'surprise-section', 'cool-people'];
+    const sections = ['hero', 'my-setup', 'featured-projects', 'surprise-section', 'cool-people', 'guestbook'];
 
     // The lit section is the one under a line 45% down the viewport (not 100px from
     // the top, which kept the previous section lit while the next one filled the screen).

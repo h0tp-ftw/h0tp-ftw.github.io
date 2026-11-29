@@ -55,6 +55,8 @@
         set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* private mode */ } }
     };
     const currentTheme = () => root.getAttribute('data-theme') || 'frappe';
+    const hasGuestbook = () => !!(window.Guestbook && typeof window.Guestbook.entries === 'function');
+    const guestbookNotes = () => { try { return window.Guestbook.entries(); } catch (_) { return []; } };
     const fmtDuration = (ms) => {
         const s = Math.floor(ms / 1000);
         const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
@@ -98,7 +100,10 @@
     function print(html, extraClass) {
         const el = document.createElement('div');
         el.className = 'terminal-cmd-result tp-out' + (extraClass ? ' ' + extraClass : '') + (failed ? ' tp-error' : '');
-        el.innerHTML = html;
+        // A DOM node is appended as it is: output built from other people's text (the
+        // guestbook) is assembled with textContent and never passes through innerHTML.
+        if (html && typeof html === 'object' && html.nodeType) el.appendChild(html);
+        else el.innerHTML = html;
         out.appendChild(el);
         while (out.childElementCount > 400) out.firstElementChild.remove();     // a long session should not grow without bound
         live.textContent = el.textContent.replace(/\s+/g, ' ').trim().slice(0, 400);
@@ -154,6 +159,15 @@
                 : staticFile(name, String(files[name]));
         });
         home['.env'] = file(() => err('cat: .env: Permission denied ' + c('dim', '(nice try)')), { size: 42, secret: true });
+        // The guestbook as a file. Its text comes from visitors, so it is drawn as DOM nodes
+        // (renderNode) and searched as plain text (plain), never as HTML.
+        if (hasGuestbook()) {
+            home['guestbook.txt'] = file(() => '', {
+                renderNode: () => guestbookNode(),
+                plain: () => guestbookNotes().map((e) => '@' + e.login + ': ' + e.text).join('\n'),
+                get size() { return guestbookNotes().reduce((sum, e) => sum + e.login.length + e.text.length + 4, 0); }
+            });
+        }
 
         const projects = {};
         data.repos.forEach((r) => {
@@ -375,7 +389,7 @@
                 print(c('dim', 'cat: ' + esc(target) + ' is a directory — here is its README.md'), 'tp-tight');
                 return print(readme.render());
             }
-            print(hit.node.render());
+            print(hit.node.renderNode ? hit.node.renderNode() : hit.node.render());
         });
     }, { examples: ['cat about.md', 'cat projects/ankimon/README.md', 'cat todo.md'] });
 
@@ -391,7 +405,8 @@
             if (node.type === 'dir') return listNames(node, false).forEach((name) => visit(node.children[name], abs + '/' + name));
             if (node.secret) return;
             const holder = document.createElement('div');
-            holder.innerHTML = node.render().replace(/<\/div>/g, '</div>\n');
+            if (node.plain) holder.textContent = node.plain();
+            else holder.innerHTML = node.render().replace(/<\/div>/g, '</div>\n');
             // one line per file: the first real match, headings only as a last resort
             let pickLine = null;
             (holder.textContent || '').split('\n').forEach((line) => {
@@ -525,6 +540,72 @@
     }, { examples: ['stars', 'ls stars', 'grep anki stars'] });
     [['status', 'live presence'], ['discord', 'live Discord status'], ['spotify', 'what is playing right now']
     ].forEach(([name, summary]) => { MAN[name] = { summary, synopsis: name }; GROUPS[1][1].push(name); });
+
+    // ---- guestbook ------------------------------------------------------
+    // Notes from visitors (assets/guestbook.js owns the data and the section). Everything
+    // here is built with createElement + textContent: the notes are other people's text.
+    const GUESTBOOK_TAIL = 8;
+    const mk = (tag, cls, text) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+    };
+    const runNode = (command, label) => {
+        const b = mk('button', 'tp-run', label || command);
+        b.type = 'button';
+        b.setAttribute('data-run', command);
+        return b;
+    };
+    function guestbookNode() {
+        const gb = window.Guestbook;
+        const notes = guestbookNotes();
+        const wrap = mk('div', 'tp-gb');
+        if (!gb.loaded) {
+            wrap.appendChild(mk('div', 'tp-dim', 'guestbook: still loading — try again in a second.'));
+            return wrap;
+        }
+        if (!notes.length) {
+            const line = mk('div', null, 'Nobody has signed yet. Be the first: ');
+            line.appendChild(runNode('guestbook sign'));
+            wrap.appendChild(line);
+            return wrap;
+        }
+        // like tail: the last few, newest at the bottom, right above the prompt
+        const tail = notes.slice(0, GUESTBOOK_TAIL).reverse();
+        const more = notes.length - tail.length;
+        wrap.appendChild(mk('div', 'tp-dim', more > 0
+            ? '… ' + more + ' older ' + (more === 1 ? 'note' : 'notes') + ' above these — the guestbook section has them all.'
+            : notes.length + (notes.length === 1 ? ' note' : ' notes') + ', newest last.'));
+        tail.forEach((e) => {
+            const row = mk('div', 'tp-gb-note');
+            const head = mk('div', 'tp-gb-head');
+            head.appendChild(mk('span', 'tp-green tp-b', '@' + e.login));
+            if (e.date) head.appendChild(mk('span', 'tp-dim', gb.ago(e.date)));
+            row.appendChild(head);
+            row.appendChild(mk('div', 'tp-gb-text', e.text));
+            wrap.appendChild(row);
+        });
+        const foot = mk('div', 'tp-dim tp-gap', 'add yours: ');
+        foot.appendChild(runNode('guestbook sign'));
+        foot.appendChild(document.createTextNode(' — it shows up once approved.'));
+        wrap.appendChild(foot);
+        return wrap;
+    }
+    def('guestbook', 'about', 'notes visitors left. leave one.', 'guestbook [sign]', (args) => {
+        if (!hasGuestbook()) return print(err('guestbook: not available on this page.'));
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'sign') {
+            const url = safeUrl(window.Guestbook.signUrl);
+            window.Guestbook.sign();
+            return print('<div>' + c('green', 'opening') + ' the guestbook form ' + c('dim', '→') + ' ' + link(url, url.replace(/^https?:\/\//, '')) + '</div>' +
+                '<div class="tp-dim">it is a GitHub issue. your note appears here once it has been approved.</div>');
+        }
+        if (sub) return print(err('guestbook: unknown option ' + esc("'" + args[0] + "'")) + '<div class="tp-dim">try ' + runBtn('guestbook') + ' or ' + runBtn('guestbook sign') + '</div>');
+        print(guestbookNode());
+    }, { when: hasGuestbook, examples: ['guestbook', 'guestbook sign', 'cat guestbook.txt'],
+        details: 'Prints the newest notes visitors left. <b>guestbook sign</b> opens the form (a GitHub issue); a note shows up once it has been approved.' });
+    def('sign', null, null, null, () => commands.guestbook(['sign']));
 
     // ---- play ---------------------------------------------------------
     const FORTUNES = [
