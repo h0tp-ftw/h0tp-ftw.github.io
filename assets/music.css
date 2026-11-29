@@ -27,12 +27,16 @@
 .np-line {
   --np-l: 0.8;
   --np-cmax: 0.13;
+  --np-tint: 16%;          /* how much of the accent spills onto the card from the cover's side */
   --np-accent: var(--accent);
 }
 
+/* (latte: the accent is a deep colour there, and the card's small text is dark on light — a
+   lighter spill keeps that text at 4.9:1 or better whatever the cover) */
 :root[data-theme="latte"] :is(.np, .np-line) {
   --np-l: 0.56;
   --np-cmax: 0.19;
+  --np-tint: 6%;
 }
 
 @supports (color: oklch(0.7 0.1 200)) {
@@ -132,9 +136,13 @@ html.music-paused .np-eq i {
   display: none;
 }
 
-/* The status line and the now-playing line share one grid cell of the identity block, so
-   swapping them moves nothing. (Placed explicitly: an auto-placed status line would be pushed
-   to a third row by the explicitly placed newcomer.) */
+/* The now-playing line lives in the status line's row of the identity block, so nothing moves
+   when it comes. (Everything is placed explicitly: an auto-placed status line would be pushed
+   to a third row by the explicitly placed newcomer.)
+   While a track plays, the status line keeps to the status word — the track is on the line
+   (or the card) — and the two sit side by side: "● online  [cover] title · artist". On narrow
+   screens there is no room for both: there the status word stays for screen readers only
+   (the dot on the avatar still shows it). */
 .hero-eyebrow > .hero-handle {
   grid-area: 1 / 1;
 }
@@ -144,8 +152,41 @@ html.music-paused .np-eq i {
   grid-area: 2 / 1;
 }
 
-.hero-role {
-  transition: opacity 0.35s ease, visibility 0s;
+html.music-on .hero-role .presence-doing[data-kind="music"] {
+  display: none;
+}
+
+html.music-on .hero-eyebrow {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.8em;
+}
+
+html.music-on .hero-eyebrow > .hero-handle {
+  grid-column: 1 / -1;
+}
+
+html.music-on .hero-eyebrow > .np-line {
+  grid-area: 2 / 2;
+}
+
+@media (max-width: 599.98px) {
+  html.music-on .hero-eyebrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html.music-on .hero-eyebrow > .np-line {
+    grid-area: 2 / 1;
+  }
+
+  html.music-on .hero-eyebrow > .hero-role {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .np-line {
@@ -170,12 +211,6 @@ html.music-on .np-line {
   visibility: visible;
   translate: 0 0;
   transition: opacity 0.45s ease 0.15s, translate 0.6s var(--ease-out) 0.15s, visibility 0s;
-}
-
-html.music-on .hero-eyebrow > .hero-role {
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.3s ease, visibility 0s linear 0.3s;
 }
 
 /* The site's generic link underline (styles.css "Smooth link underlines", refined in motion.css)
@@ -261,14 +296,9 @@ html.music-paused .np-line-art {
     display: none;
   }
 
-  /* the card says what is playing: the status line keeps to the status */
-  html:not(.music-tight).music-on .hero-eyebrow > .hero-role {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  html:not(.music-tight).music-on .hero-role .presence-doing[data-kind="music"] {
-    display: none;
+  /* (no line here: the identity block keeps its single column) */
+  html:not(.music-tight).music-on .hero-eyebrow {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   html:not(.music-tight) .np {
@@ -304,7 +334,7 @@ html.music-paused .np-line-art {
   border-radius: 16px;
   /* the cover's colour spills onto the card from the cover's side */
   background:
-    radial-gradient(130% 150% at 0% 50%, color-mix(in srgb, var(--np-accent) 16%, transparent), transparent 62%),
+    radial-gradient(130% 150% at 0% 50%, color-mix(in srgb, var(--np-accent) var(--np-tint), transparent), transparent 62%),
     color-mix(in srgb, var(--ctp-mantle) 86%, transparent);
   box-shadow: var(--shadow-float);
   color: var(--ctp-text);

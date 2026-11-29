@@ -60,6 +60,7 @@
   const PALETTE = ['mauve', 'pink', 'blue', 'lavender', 'teal'];
   // Guest palettes (setPalette): how far the veils go toward them, and how the change travels.
   const GUEST_MIX = 0.86;         // 1 would replace the flavour's colours outright
+  const GUEST_NEUTRAL = 0.45;     // …and a grey / cream / black / white guest goes only this share of that way: it calms the flavour, it does not replace it with grey
   const GUEST_FADE_MS = 3600;     // a new palette arriving
   const GUEST_LEAVE_MS = 4000;    // drifting back to the flavour
   const GUEST_BLOOM = 0.55;       // how much more light the fabric catches as the new colours pass
@@ -909,7 +910,8 @@ void main() {
   // the five palette slots and takes that slot's lightness from the flavour, so a dark flavour
   // keeps soft light veils and latte keeps thin washes; its luminance is then held at or below
   // (dark) / at or above (latte) the flavour colour it stands in for, after blending it with
-  // that colour (GUEST_MIX: not a replacement). Whatever the guest, each slot is therefore no brighter
+  // that colour (GUEST_MIX: not a replacement; a near-neutral guest colour, or one the caller
+  // gave a low weight, moves its slot less still). Whatever the guest, each slot is therefore no brighter
   // (dark) / no darker (latte) than without it — and the shader's own limiter does not look at
   // the palette at all.
   // Two layers: A is what the screen shows; B is what arrives behind a wave front (a new
@@ -970,8 +972,12 @@ void main() {
       fit();
       // latte's pigments are deep; a hue that turns to mud that deep (yellow, lime, cyan) may sit lighter — lighter is always safe there
       for (let n = 0; light && n < 6 && got < 0.8 * C; n++) { L += 0.04; fit(); }
-      // a blend, not a replacement — in OKLab, where mixing two hues keeps more of both than mixing light does
-      c = fromOklab(F.L + (L - F.L) * GUEST_MIX, F.a + (ca * got - F.a) * GUEST_MIX, F.b + (cb * got - F.b) * GUEST_MIX)
+      // A blend, not a replacement — in OKLab, where mixing two hues keeps more of both than mixing
+      // light does. How far: GUEST_MIX; less for a colour the caller marked as minor (its weight:
+      // an accent that covers little of the cover only tints its slot); less for a near-neutral
+      // colour (the slot stays the flavour's, calmed).
+      const k = GUEST_MIX * (g.length > 3 ? g[3] : 1) * (GUEST_NEUTRAL + (1 - GUEST_NEUTRAL) * smooth(0.012, 0.06, Cg));
+      c = fromOklab(F.L + (L - F.L) * k, F.a + (ca * got - F.a) * k, F.b + (cb * got - F.b) * k)
         .map((v) => Math.min(1, Math.max(0, v)));
       // never brighter (dark) / darker (latte) than the flavour colour it stands in for
       const Y = luma(c);
@@ -1104,6 +1110,7 @@ void main() {
     if (!c || typeof c.length !== 'number' || c.length < 3) return null;
     const out = [+c[0], +c[1], +c[2]];
     for (let i = 0; i < 3; i++) { if (!isFinite(out[i])) return null; out[i] = Math.min(255, Math.max(0, out[i])); }
+    if (c.length > 3 && isFinite(+c[3])) out.push(Math.min(1, Math.max(0, +c[3])));   // optional weight
     return out;
   }
   // where a wave starts: an element's centre or { x, y } in viewport px -> field space, plus how far the screen reaches from there
@@ -1119,7 +1126,8 @@ void main() {
   }
   /**
    * Lend the veils a palette, or take it back.
-   *   colours  up to five [r, g, b] (0-255) or '#rrggbb', most prominent first; null / [] = the flavour's own colours
+   *   colours  up to five [r, g, b] (0-255) or '#rrggbb', most prominent first; null / [] = the flavour's own colours.
+   *            A colour may carry a weight, [r, g, b, w] with w 0..1: how far its slot goes toward it (1 if absent).
    *   opts     { fade: ms, origin: Element | { x, y } (viewport px; the colours spread from there), bloom: false to skip the extra light }
    * Returns true when a guest palette is (now) up. Never throws; calling it again with the same colours does nothing.
    */

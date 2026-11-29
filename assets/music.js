@@ -22,7 +22,7 @@
 
   let sw = '';
   try {
-    sw = new URLSearchParams(location.search).get('music-bg') || localStorage.getItem('music-bg') || '';
+    sw = (new URLSearchParams(location.search).get('music-bg') || localStorage.getItem('music-bg') || '').trim().toLowerCase();
   } catch (_) { /* storage can be unavailable */ }
   if (sw === 'off') return;
 
@@ -36,8 +36,8 @@
   const FADE_OUT_MS = 4000;       // drifting back to the flavour when the music stops
   const COVER_TIMEOUT_MS = 7000;  // per attempt at loading the cover
   const COVER_PATIENCE_MS = 1200; // the card waits this long for its cover before showing without it
-  const END_GRACE_MS = 30000;     // a track that ended this long ago with no news: the presence went stale
-  const CACHE_KEY = 'music-bg:covers:v2';
+  const END_GRACE_MS = 90000;     // a track that ended this long ago (by this device's clock) with no word from Discord since: the presence went stale
+  const CACHE_KEY = 'music-bg:covers:v3';
   const CACHE_MAX = 24;
   const HOSTS_KEY = 'music-bg:hosts:v1';
   const FLAG_MS = 10 * 60e3;      // how long a failed cover, or what was learnt about a host, is believed before it is tried afresh
@@ -101,6 +101,7 @@
   // presence -> { key, title, artist, album, source, cover, link, start, end, paused } or null
   function readTrack(data) {
     if (!data || typeof data !== 'object') return null;
+    if (data.discord_status === 'offline') return null;       // both status lines say "offline": no card contradicting them
     const sp = data.spotify;
     if (data.listening_to_spotify && sp && typeof sp === 'object' && str(sp.song)) {
       const ts = sp.timestamps && typeof sp.timestamps === 'object' ? sp.timestamps : {};
@@ -142,7 +143,8 @@
     t.source = t.source.slice(0, 40);
     t.key = t.id || t.source + '\u0001' + t.title + '\u0001' + t.artist;
     if (t.album === t.title) t.album = '';
-    // Timestamps are only trusted when they make sense against this device's clock right now.
+    // Timestamps are only trusted when they make sense against this device's clock right now
+    // (a visitor's clock can be minutes off): otherwise the card has no bar, no clock and no expiry.
     const now = Date.now();
     t.timed = !t.paused && t.start > 0 && t.start <= now + 5000 && (!t.end || (t.end > t.start && t.end >= now - 5000));
     return t;
@@ -219,8 +221,13 @@
     if (colourShare < 0.015) pool = plain;                       // a monochrome cover: its greys are its palette
     else {
       pool = coloured;
-      // mostly plain with an accent (a mark on white, type on black): the plain ground belongs to the look too
-      if (colourShare < 0.4 && coloured.length < 3 && plain.length) pool = coloured.concat(plain[0]);
+      // Mostly plain (a mark on white, type on black, a small picture on cream): the plain ground,
+      // all of it taken as one, is the cover's main colour, and what colour there is will be its accent.
+      if (colourShare < 0.25 && plain.length) {
+        const ground = plain[0];
+        for (let i = 1; i < plain.length; i++) ground.share += plain[i].share;
+        pool = coloured.concat(ground);
+      }
     }
     for (let i = 0; i < pool.length; i++) pool[i].score = Math.pow(pool[i].share, 0.6) * (0.3 + Math.min(pool[i].C, 0.2) / 0.2);
     // how different two colours look as veils: hue and chroma count in full, lightness for half
@@ -248,28 +255,41 @@
       for (let j = 0; j < out.length; j++) { const q = apart(pool[i].lab, out[j].lab); if (q < bd) { bd = q; bj = j; } }
       if (bj >= 0) out[bj].mass += pool[i].share;
     }
-    // Five places in the background: each colour gets places by its area (square root, so an
-    // accent is seen but does not take over), at least one each, and like colours are kept apart.
+    // Big colours and small ones. A colour that covers little of the cover next to the largest
+    // (under a quarter of its area) is an accent: at most one accent is kept, it gets one place
+    // of the five, and it carries a weight (0.25 … 0.5, by its area) that tells the background
+    // to only lean toward it there — a red dot on a cream cover must not turn the silk red.
+    // The big colours share the other places by area (square root, at least one each), and
+    // like colours are kept apart.
+    let top = out[0];
+    for (let i = 1; i < out.length; i++) if (out[i].mass > top.mass) top = out[i];
+    const big = out.filter((c) => c.mass >= 0.25 * top.mass);
+    let accent = null;
+    for (let i = 0; i < out.length; i++) if (big.indexOf(out[i]) === -1 && (!accent || out[i].score > accent.score)) accent = out[i];
+    if (big.length >= 5) accent = null;
     let total = 0;
-    for (let i = 0; i < out.length; i++) { out[i].w = Math.sqrt(out[i].mass); total += out[i].w; }
-    let left = 5 - out.length;
-    for (let i = 0; i < out.length; i++) { out[i].want = 5 * out[i].w / total; out[i].n = 1; }
+    for (let i = 0; i < big.length; i++) { big[i].w = Math.sqrt(big[i].mass); total += big[i].w; }
+    const places = 5 - (accent ? 1 : 0);
+    let left = places - big.length;
+    for (let i = 0; i < big.length; i++) { big[i].want = places * big[i].w / total; big[i].n = 1; }
     while (left-- > 0) {
       let bi = 0;
-      for (let i = 1; i < out.length; i++) if (out[i].want - out[i].n > out[bi].want - out[bi].n) bi = i;
-      out[bi].n++;
+      for (let i = 1; i < big.length; i++) if (big[i].want - big[i].n > big[bi].want - big[bi].n) bi = i;
+      big[bi].n++;
     }
+    const all5 = big.slice();
+    if (accent) { accent.n = 1; accent.weight = Math.max(0.25, Math.min(1, accent.mass / (0.5 * top.mass))); all5.push(accent); }
     const seq = [];
     let prev = null;
     for (let k = 0; k < 5; k++) {
       let pickc = null;
-      for (let i = 0; i < out.length; i++) if (out[i].n > 0 && out[i] !== prev && (!pickc || out[i].n > pickc.n)) pickc = out[i];
+      for (let i = 0; i < all5.length; i++) if (all5[i].n > 0 && all5[i] !== prev && (!pickc || all5[i].n > pickc.n)) pickc = all5[i];
       if (!pickc) pickc = prev;
       pickc.n--;
       seq.push(pickc);
       prev = pickc;
     }
-    return seq.map((c) => fromLab(c.lab[0], c.lab[1], c.lab[2]));
+    return seq.map((c) => { const rgb = fromLab(c.lab[0], c.lab[1], c.lab[2]); if (c.weight) rgb.push(+c.weight.toFixed(2)); return rgb; });
   }
 
   // No readable picture: a palette from the track itself. Same title + artist, same colours, always.
@@ -293,9 +313,14 @@
   }
   // Kept for the tab session: palettes that were really read from a picture, and — for a while
   // (FLAG_MS) — covers that could not be had at all, so that neither is asked for again.
+  function keep(url, entry) {              // newest last; the oldest (and its <img>) goes when there are too many
+    covers.delete(url);
+    covers.set(url, entry);
+    while (covers.size > CACHE_MAX) covers.delete(covers.keys().next().value);
+  }
   function remember(url, entry) {
     entry.at = Date.now();
-    covers.set(url, entry);
+    keep(url, entry);
     if (entry.derived && !entry.failed) return;
     try {
       const o = stored(), keys = Object.keys(o);
@@ -308,7 +333,7 @@
   const noCover = (seed) => ({ src: '', cors: false, palette: derivedPalette(seed), derived: true, failed: true });
   function recall(url, seed) {
     const had = covers.get(url);
-    if (had && !(had.failed && Date.now() - had.at > FLAG_MS)) return had;
+    if (had && !(had.failed && Date.now() - had.at > FLAG_MS)) { keep(url, had); return had; }
     covers.delete(url);
     const e = stored()[url];
     if (!e || typeof e !== 'object') return null;
@@ -319,11 +344,11 @@
       entry.at = e.f;
     } else {
       if (!cleanUrl(e.s, okHost, COVER_URL_MAX) || !Array.isArray(e.p)) return null;
-      const pal = e.p.filter((c) => Array.isArray(c) && c.length === 3 && c.every((v) => typeof v === 'number' && v >= 0 && v <= 255)).slice(0, 5);
+      const pal = e.p.filter((c) => Array.isArray(c) && (c.length === 3 || c.length === 4) && c.every((v, i) => typeof v === 'number' && v >= 0 && v <= (i < 3 ? 255 : 1))).slice(0, 5);
       if (!pal.length) return null;
       entry = { src: e.s, cors: true, palette: pal, derived: false, at: Date.now() };
     }
-    covers.set(url, entry);
+    keep(url, entry);
     return entry;
   }
 
@@ -537,18 +562,21 @@
       a.setAttribute('role', 'group');
       a.setAttribute('aria-label', (t.paused ? 'Paused: ' : 'Now playing: ') + what + ', on ' + t.source);
     }
-    a.title = what + (t.album ? ' — ' + t.album : '') + ' (' + t.source + ')';
+    a.removeAttribute('title');            // (the label above already says it: a title as well is read out twice)
   }
   function renderText(t) {
     ui.state.textContent = t.paused ? 'paused' : 'now playing';
     ui.source.textContent = t.source;
     ui.title.textContent = t.title;
+    ui.title.title = t.title + (t.album ? ' — ' + t.album : '');        // full text for a clipped line, on the text itself
     ui.artist.textContent = t.artist || t.album || t.source;
+    ui.artist.title = ui.artist.textContent;
     setLink(ui.card, t);
     if (ui.line) {
       ui.lineTitle.textContent = t.title;
       ui.lineArtist.textContent = t.artist;
       ui.lineSep.hidden = !t.artist;
+      ui.lineTitle.parentNode.title = t.title + (t.artist ? ' · ' + t.artist : '') + ' (' + t.source + ')';
       setLink(ui.line, t);
     }
     root.classList.toggle('music-paused', !!t.paused);
@@ -643,7 +671,7 @@
     let second = lead;
     for (let i = 0; i < entry.palette.length && second === lead; i++) if (entry.palette[i].join() !== lead.join()) second = entry.palette[i];
     // the card's accent: the lead colour's hue and chroma; music.css picks the lightness per flavour
-    tint({ '--np-h': ((Math.atan2(lab[2], lab[1]) * 180 / Math.PI + 360) % 360).toFixed(1), '--np-ch': C.toFixed(3), '--np-raw': 'rgb(' + lead.join(' ') + ')', '--np-raw2': 'rgb(' + second.join(' ') + ')' });
+    tint({ '--np-h': ((Math.atan2(lab[2], lab[1]) * 180 / Math.PI + 360) % 360).toFixed(1), '--np-ch': C.toFixed(3), '--np-raw': 'rgb(' + lead.slice(0, 3).join(' ') + ')', '--np-raw2': 'rgb(' + second.slice(0, 3).join(' ') + ')' });
     if (entry.src && !entry.img) {
       // a palette remembered from earlier in this tab session: the picture itself is fetched to be shown (the browser has it cached)
       const img = entry.img = coverElement(entry.cors);
@@ -703,7 +731,7 @@
       } catch (_) { /* storage can be unavailable */ }
     }
   }
-  let pendingPaint = null, showSince = 0, gone = '', slowKey = '';
+  let pendingPaint = null, showSince = 0, slowKey = '';
 
   function start(t, fresh) {
     const mine = ++seq;
@@ -712,9 +740,11 @@
     renderText(t);
     tick();
     clearTimeout(staleTimer);
-    // with believable timestamps, a track that ended long ago without any news is not playing any more
-    // (…and the same presence coming round again later does not bring it back: see onPresence)
-    if (t.timed && t.end && t.end - Date.now() < 6 * 3600e3) staleTimer = setTimeout(() => { if (seq === mine) { gone = t.key + '|' + t.end; stop(); } }, Math.max(0, t.end - Date.now()) + END_GRACE_MS);
+    // With believable timestamps, a track that ended well over a minute ago with no word from
+    // Discord since is taken to be over (a connection that died quietly). Every presence update
+    // that still lists the track starts this afresh — Discord's word counts for more than this
+    // device's clock.
+    expire();
     const seed = t.title + '\u0001' + t.artist;
     // A slow cover host must not hold the card back: after a moment it shows without the
     // picture, in the flavour's own accent, and takes its colours when (if) they arrive.
@@ -738,6 +768,11 @@
     else if (t.cover) loadCover(t.cover, seed, ready);
     else ready({ src: '', cors: false, palette: derivedPalette(seed), derived: true });
     syncClock();
+  }
+  function expire() {
+    clearTimeout(staleTimer);
+    const t = cur, mine = seq;
+    if (t && t.timed && t.end && t.end - Date.now() < 6 * 3600e3) staleTimer = setTimeout(() => { if (seq === mine) stop(); }, Math.max(0, t.end - Date.now()) + END_GRACE_MS);
   }
   function stop() {
     ++seq;
@@ -764,12 +799,12 @@
     let t = null;
     try { t = hasStyles() ? readTrack(data) : null; } catch (_) { t = null; }
     try {
-      if (!t) { gone = ''; return stop(); }
-      if (gone) { if (gone === t.key + '|' + t.end) return; gone = ''; }   // that track was over; nothing new has been said
+      if (!t) return stop();
       if (!cur || cur.key !== t.key) return start(t, !!cur);
       // the same track: a seek, a pause, a resume, or a cover that arrived late
       const changed = cur.cover !== t.cover || cur.paused !== t.paused;
       if (changed || cur.start !== t.start || cur.end !== t.end || cur.link !== t.link) start(t, false);
+      else expire();                       // said again, unchanged: still playing as far as Discord knows
     } catch (err) {
       if (window.console) console.warn('music:', err);
     }
@@ -802,6 +837,7 @@
     let n = 0;
     const next = () => {
       if (!hasStyles()) return;
+      if (document.hidden) { document.addEventListener('visibilitychange', next, { once: true }); return; }   // nobody is watching: wait
       const i = n++ % (SETS.length + 1);
       if (i === SETS.length) { stop(); setTimeout(next, 7000); return; }
       const now = Date.now();
@@ -827,7 +863,7 @@
       const c = cur ? cur.art || (cur.cover ? covers.get(cur.cover) : null) : null;
       const t = cur ? Object.assign({}, cur) : null;
       if (t) delete t.art;
-      return { track: t, shown: shown, cover: c ? { src: c.src.slice(0, 200), cors: c.cors, palette: c.palette, derived: c.derived } : null, tight: root.classList.contains('music-tight') };
+      return { track: t, shown: shown, cover: c ? { src: c.src.slice(0, 200), cors: c.cors, palette: c.palette, derived: c.derived } : null, tight: root.classList.contains('music-tight'), remembered: covers.size };
     },
     /** Feed a presence payload by hand (same shape as Lanyard's data); null stops the music. */
     demo(data) { onPresence(data || null); },
