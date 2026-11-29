@@ -18,7 +18,7 @@ body:
     id: note
     attributes:
       label: Your note
-      description: Plain text only, up to 280 characters (longer notes are cut). Emoji are welcome. A note with [bracket](links), images, HTML or code blocks can't be shown. To share an address, just type it.
+      description: Plain text only, up to 280 characters (longer notes are cut). Emoji are welcome. A note with links written in brackets, images, HTML, tables or code blocks can't be shown. To share an address, just type it.
       placeholder: "Nice terminal. 10/10, would type sudo again."
     validations:
       required: true

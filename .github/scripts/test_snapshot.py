@@ -113,6 +113,10 @@ NOT_PLAIN_NOTES = [
     "Nice!\n\n[a\\]BUY WATCHES]: x", "text[^1]\n\n[^1]: footnote BUY", "   [a b] : y",
     # code fences (the first line is not shown), invisible maths
     "```text BUY CHEAP WATCHES\ncode\n```", "~~~ BUY CHEAP WATCHES\ncode\n~~~", "x ````y", "$\\phantom{BUY CHEAP WATCHES}$", "$$\n\\color{white}{BUY}\n$$",
+    "$x % BUY CHEAP WATCHES$", "$$\nx % BUY CHEAP WATCHES\n$$", "$`x % BUY`$", "\\(x % BUY\\)", "\\[x\\]", "a $$ b",
+    # tables: cells beyond the header's column count are dropped
+    "| hi |\n|---|\n| nice | BUY CHEAP WATCHES |", "hi|there\n-|-\nnice|site|BUY CHEAP WATCHES", "a | b\n:-: | --:\nc | d | BUY", "x\n  |-\ny|BUY",
+    "a|b\r\n-|-\r\nc|d|BUY",
     # far too long to be a note (and long enough to push a closing bracket out of any window)
     "Nice <x BUY CHEAP WATCHES y='" + "a" * 4100 + "'>", "Nice ![BUY CHEAP WATCHES](https://real.example/" + "a" * 4100 + ".png)",
     "Nice\n\n[BUY CHEAP WATCHES " + "a" * 4100 + "]: x", "word " * 500,
@@ -125,6 +129,7 @@ PLAIN_NOTES = [
     "# not a heading to me > quote - item 1. one | a | b |", "[x] done, [ ] todo, [sic], (parens) and [brackets] apart", "smile :) :tada: @someone #12 50% a/b c\\d",
     "2 * 3 * 4 and snake_case_name and C:\\dir", "&lt;b&gt; &amp; &#60; stay as typed", "Love it 🎉🔥", "family 👨‍👩‍👧‍👦 ok", "thumbs 👍🏽 flag 🇨🇦 heart ❤️",
     "こんにちは 世界", "Привет!", "مرحبا", "café naïve", "first", "e = mc^2; f(x) = y; a[0] = 1; b[i] += 2",
+    "costs $5 or $10, maybe $ 3, US$ and $x or y", "a | b - c |-| d", "- item -- dash | pipe ---", "¯\\_(ツ)_/¯",
 ]
 
 
@@ -142,6 +147,18 @@ class GuestbookTextTest(unittest.TestCase):
         self.assertEqual(self.note("### Your note\n\n   \n"), "")
         # what the visitor wrote under the heading is all theirs, headings included
         self.assertEqual(self.note("### Your note\n\nnice site\n### Also\n\ncool cat"), "nice site ### Also cool cat")
+
+    def test_the_form_heading_only_counts_at_the_very_top(self):
+        # Anything above the heading can change what GitHub shows below it, so such a body is
+        # judged, and published, as a whole.
+        self.assertEqual(self.note("\n\n  ### Your note\n\nhi"), "hi")
+        self.assertEqual(self.note("intro the owner sees\n\n### Your note\n\nthe rest"), "intro the owner sees ### Your note the rest")
+        self.assertEqual(self.note("    ### Your note\n    code"), "### Your note code")               # indented: not a heading
+        for hidden in ("<!--\n### Your note\n\nBUY CHEAP WATCHES", "Hi!\n<!--\n\n### Your note\n\nBUY CHEAP WATCHES",
+                       "<details><summary>hi</summary>\n\n### Your note\n\nBUY CHEAP WATCHES\n</details>",
+                       "<div hidden>\n\n### Your note\nBUY CHEAP WATCHES", "![x](y)\n### Your note\n\nBUY", "$$\n### Your note\n\nBUY"):
+            self.assertEqual(self.note(hidden), "", hidden)
+            self.assertIsNotNone(snapshot.note_problem(hidden))
 
     def test_no_response_counts_per_field(self):
         self.assertEqual(self.note("### Your note\n\n_No response_\n\n### Another field\n\nx"), "")
@@ -182,6 +199,7 @@ class GuestbookTextTest(unittest.TestCase):
         self.assertEqual(self.note("tag\U000e0041\U000e0042 chars \ue000 private"), "tag chars private")
         self.assertEqual(self.note("\u200b\u200d\u2060"), "")
         self.assertEqual(self.note("a\u200db"), "ab")                                    # a joiner between letters is filler
+        self.assertEqual(self.note("x\u3164\u200d\u3164y \u200d\u200d 👨\u200d\u200d👩"), "x y 👨👩")      # ...and between blanks, or doubled
         self.assertEqual(self.note("cafe\u0301"), "caf\u00e9")                          # composed form
         zalgo = "h" + "\u0301\u0302\u0303\u0304\u0305\u0306" + "i"
         self.assertEqual(self.note(zalgo), unicodedata.normalize("NFC", "h\u0301\u0302") + "i")
@@ -225,7 +243,7 @@ class GuestbookTextTest(unittest.TestCase):
         import random
         rng = random.Random(7)
         alphabet = ["<", ">", "/", "!", "-", "a", "b", "script", "img", " ", " ", "*", "_", "~", "`", "[", "]", "(", ")", ":",
-                    "\u200b", "\u202e", "\u3164", "&", "\n", "\"", "'", "https://x.example", "$", "\\", "=", "😀", "é", "word", "3", "?"]
+                    "\u200b", "\u202e", "\u3164", "&", "\n", "\"", "'", "https://x.example", "$", "\\", "=", "😀", "é", "word", "3", "?", "|", "-", "\u200d", "%"]
         shown = 0
         for _ in range(20000):
             raw = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 40)))
@@ -240,6 +258,7 @@ class GuestbookTextTest(unittest.TestCase):
             for pattern, _what in snapshot.NOT_PLAIN:
                 self.assertIsNone(pattern.search(out), (raw, out))
             self.assertNotRegex(out, r"[\u200b\u202e\u3164\n]")
+            self.assertNotRegex(out, r"(^|[^\u2190-\U0010ffff])\u200d|\u200d($|[^\u2190-\U0010ffff])")    # no stray joiner
         self.assertGreater(shown, 1000)                                                 # and plenty does get through
 
 
@@ -1266,14 +1285,17 @@ class SnapshotRunTest(unittest.TestCase):
         self.gh.sign(4, "### Your note\n\nreal words, 1 < 2")
         self.gh.sign(5, "### Your note\n\nsee [my site](https://spam.example)")
         self.gh.sign(6, "### Your note\n\n" + "far too long " * 400)
+        self.gh.sign(7, "<!--\n### Your note\n\nBUY CHEAP WATCHES")
+        self.gh.sign(8, "### Your note\n\n| hi |\n|---|\n| nice | BUY CHEAP WATCHES |")
         self.assertEqual(snapshot.main(), 0)
         self.assertEqual([(e["number"], e["text"]) for e in self.load("guestbook")], [(4, "real words, 1 < 2")])
         note = self.load("meta")["datasets"]["guestbook"]["note"]
         self.assertRegex(note, r"not shown: (#\d, )*#\d \(formatting such as links")
-        self.assertEqual(sorted(re.findall(r"#\d", note.split(";")[0])), ["#2", "#5", "#6"])
+        self.assertEqual(sorted(re.findall(r"#\d", note.split(";")[0])), ["#2", "#5", "#6", "#7", "#8"])
         self.assertRegex(note, r"no text in #\d, #\d \(")
         self.assertEqual({e["number"]: e.get("left_out") for e in self.load("guestbook-record")},
-                         {1: "empty", 2: "formatting (HTML)", 3: "empty", 4: None, 5: "formatting (a link)", 6: "too long"})
+                         {1: "empty", 2: "formatting (HTML)", 3: "empty", 4: None, 5: "formatting (a link)", 6: "too long",
+                          7: "formatting (HTML)", 8: "formatting (a table)"})
         self.assertEqual(snapshot.main(), 0)                       # the same note on the next run, from the record
         self.assertEqual(self.load("meta")["datasets"]["guestbook"]["note"], note)
         self.assertNotIn("BUY", json.dumps(self.load("guestbook")) + json.dumps(self.load("guestbook-record")))

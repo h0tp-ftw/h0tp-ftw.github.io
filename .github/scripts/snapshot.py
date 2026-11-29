@@ -470,7 +470,10 @@ NOT_PLAIN = (
     (re.compile(r"!\["), "an image"),                   # alt text is not shown
     (re.compile(r"\]\s*[(\[:]"), "a link"),             # [text](address "title"), [text][ref], "[ref]: address" / "[^1]: …" lines
     (re.compile("`{3}|~{3}"), "a code block"),       # a fence's first line is not shown
-    (re.compile(r"\$[^$]*\\[^$]*\$"), "maths"),         # $\phantom{…}$ draws nothing
+    (re.compile(r"^(?=[^\n]*-)[ \t|:-]*\|[ \t|:-]*$", re.M), "a table"),   # |---|: cells beyond the header's count are dropped
+    # maths can draw nothing ($\phantom{…}$, "%" starts a comment): any $$, any $…$ pair whose
+    # opening "$" is not a price ("costs $5 or $10" is fine), and the \( \[ openers
+    (re.compile(r"\$\$|\$(?![\d\s])[^$]*(?<!\s)\$|\\[(\[]"), "maths"),
 )
 
 
@@ -484,8 +487,12 @@ def guestbook_note(body):
     if not isinstance(body, str):
         return ""
     lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    for i, line in enumerate(lines):
-        m = _HEADING.match(line.strip())
+    # The heading only counts as the form's when nothing stands above it: whatever is
+    # above could change how GitHub shows the rest (an unclosed comment hides it all),
+    # so a body that starts any other way is judged and published as a whole.
+    i = next((n for n, line in enumerate(lines) if line.strip()), None)
+    if i is not None and len(lines[i]) - len(lines[i].lstrip(" ")) <= 3:
+        m = _HEADING.match(lines[i].strip())
         if m and m.group(1).strip().lower() == GUESTBOOK_HEADING:
             rest = lines[i + 1:]
             first = next((ln.strip() for ln in rest if ln.strip()), "")
@@ -502,11 +509,7 @@ def _keep_char(text, i):
     if cat == "Cc":
         return ""                       # other control characters
     if ch == "\u200d":
-        # The joiner inside emoji such as a family or a flag stays; anywhere else
-        # it is invisible filler.
-        before = text[i - 1] if i else ""
-        after = text[i + 1] if i + 1 < len(text) else ""
-        return ch if before and after and ord(before) >= 0x2190 and ord(after) >= 0x2190 else ""
+        return ch                       # decided in _visible, once its neighbours are settled
     if cat in ("Cf", "Co", "Cs", "Cn"):
         return ""                       # zero-width, direction overrides, tags, private use, broken
     return ch
@@ -516,6 +519,9 @@ def _visible(text):
     """text without control / invisible / direction characters, blank fillers and accent towers."""
     text = unicodedata.normalize("NFC", text)
     text = "".join(_keep_char(text, i) for i in range(len(text)))
+    # The joiner inside emoji such as a family stays; anywhere else it is invisible filler.
+    text = "".join(ch for i, ch in enumerate(text) if ch != "\u200d" or (
+        0 < i < len(text) - 1 and ord(text[i - 1]) >= 0x2190 and ord(text[i + 1]) >= 0x2190 and text[i + 1] != "\u200d"))
     out, marks = [], 0
     for ch in text:                     # at most two stacked accents per letter (no "zalgo" towers)
         marks = marks + 1 if unicodedata.category(ch) in ("Mn", "Me") and ch != "\ufe0f" else 0
@@ -528,6 +534,7 @@ def note_problem(text):
     """Why a note cannot be shown as it is ("formatting: …", "too long"), or None for a plain one."""
     if not isinstance(text, str):
         return None
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     if len(text.strip()) > GUESTBOOK_MAX_RAW:
         return "too long"
     # Looked for in the text as written and again once invisible characters are gone, so
@@ -711,6 +718,9 @@ def fetch_guestbook(previous=None):
             note = guestbook_note(it.get("body"))
             login, text, read_at = now_login or "ghost", clean_note(note), stamp
             why = None if text else (note_problem(note) or "empty")
+            whole = note_problem(it.get("body"))                # belt and braces: nothing anywhere in the
+            if text and whole:                                  # body may be able to hide a word
+                text, why = "", whole
         if old and not again:
             why = None if text else (old.get("left_out") if isinstance(old.get("left_out"), str) else "empty")
         date = it.get("created_at") if isinstance(it.get("created_at"), str) else None
@@ -740,7 +750,7 @@ def fetch_guestbook(previous=None):
     write_json(GUESTBOOK_RECORD, record)
     if skipped.get("formatting") or skipped.get("too"):
         problems.append("not shown: " + ", ".join((skipped.get("formatting", []) + skipped.get("too", []))[:20])
-                        + " (formatting such as links, images, HTML or code blocks, or far too long; ask for "
+                        + " (formatting such as links, images, HTML, tables or code blocks, or far too long; ask for "
                         "plain text, then take the label off and put it on again)")
     if skipped.get("empty"):
         problems.append("no text in " + ", ".join(skipped["empty"][:20]) + " (left out until the label is taken "
