@@ -263,10 +263,12 @@ def fetch_following(previous=None):
 # wording stays consistent. To add a family: one line here, then a chip with
 # data-model="<key>" in index.html (see AGENTS.md).
 
-# A version: 4, 4.6, 2.5.1 — or with hyphens, as some ids write it (4-5, 3-5). A hyphen
-# part is one or two digits without a leading zero, so dates (-20250514, -0709, -1212)
-# and revision numbers (-001) are never read as part of a version.
-V = r"(\d+(?:\.\d+|-(?:[1-9]\d?|0)(?!\d)){0,2})"
+# A version: 4, 4.6, 2.5.1 — or with one hyphen, as some ids write it (4-5, 3-5). The
+# first number is one or two digits without a leading zero; a hyphen part is a single
+# digit with nothing numeric after it. So dates (gpt-2025, -20250514, -0709, -1212),
+# revisions (-001), sizes (gpt-4-32k, -32) and chains (4-11-20, 5-8-7) are never read
+# as a version. (A two-digit minor must use a dot: 4.10, not 4-10.)
+V = r"((?:0|[1-9]\d?)(?!\d)(?:(?:\.\d+){1,2}|-\d(?!\d|-\d))?)"
 
 MODEL_FAMILIES = {
     # key:            (provider,    id patterns (name part, full match),                  display template)

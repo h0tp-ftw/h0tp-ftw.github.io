@@ -233,18 +233,25 @@ class ModelFamiliesTest(unittest.TestCase):
 
     def test_hyphenated_versions(self):
         got = self.resolve("anthropic/claude-opus-4-5", "anthropic/claude-opus-4.1", "anthropic/claude-3-5-sonnet",
-                           "openai/gpt-5-2", "openai/gpt-5.1", "anthropic/claude-haiku-4-10", "anthropic/claude-haiku-4.9")
+                           "openai/gpt-5-2", "openai/gpt-5.1", "anthropic/claude-haiku-4.10", "anthropic/claude-haiku-4-9")
         self.assertEqual(got["claude-opus"]["name"], "Claude Opus 4.5")
         self.assertEqual(got["claude-opus"]["version"], "4.5")
         self.assertEqual(got["claude-opus"]["id"], "anthropic/claude-opus-4-5")    # the id stays as listed
         self.assertEqual(got["claude-sonnet"]["name"], "Claude Sonnet 3.5")
         self.assertEqual(got["gpt"]["name"], "GPT-5.2")                           # 5-2 beats 5.1
-        self.assertEqual(got["claude-haiku"]["name"], "Claude Haiku 4.10")
+        self.assertEqual(got["claude-haiku"]["name"], "Claude Haiku 4.10")        # dotted 4.10 beats hyphenated 4-9
+        self.assertEqual(self.resolve("google/gemini-2-0-flash")["gemini-flash"]["name"], "Gemini 2.0 Flash")
 
     def test_dates_and_revisions_are_not_versions(self):
         got = self.resolve("anthropic/claude-opus-4-20250514", "anthropic/claude-3-5-sonnet-20240620",
                            "x-ai/grok-4-0709", "x-ai/grok-2-1212", "openai/gpt-4-0613", "openai/gpt-4-1106-preview",
                            "openai/gpt-5-001", "anthropic/claude-opus-4-05", "anthropic/claude-sonnet-4-123")
+        self.assertEqual(got, {})
+        # at most one hyphen part, a single digit with nothing numeric after it; no leading zero
+        got = self.resolve("anthropic/claude-opus-4-11-20", "openai/gpt-5-8-7", "openai/gpt-4-32", "anthropic/claude-opus-4-10",
+                           "anthropic/claude-opus-4-5-1", "anthropic/claude-opus-4.5-1", "anthropic/claude-opus-4--5",
+                           "anthropic/claude-opus-04", "anthropic/claude-opus-4-", "x-ai/grok-4-1-2", "openai/gpt-2025",
+                           "openai/gpt-5-2025-08-07", "anthropic/claude-opus-100")
         self.assertEqual(got, {})
         got = self.resolve("google/gemini-2.0-flash-001", "google/gemini-2-5-flash-001")
         self.assertEqual(got["gemini-flash"]["name"], "Gemini 2.5 Flash")          # a revision suffix is not the version
