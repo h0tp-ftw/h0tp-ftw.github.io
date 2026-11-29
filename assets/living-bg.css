@@ -34,17 +34,12 @@
   opacity: 0;
   transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   background:
-    radial-gradient(62% 40% at 78% 60%, color-mix(in srgb, var(--lbg-c1, var(--ctp-mauve)) 20%, transparent), transparent 72%),
-    radial-gradient(60% 36% at 34% 90%, color-mix(in srgb, var(--lbg-c1, var(--ctp-mauve)) 15%, transparent), transparent 72%),
-    radial-gradient(70% 24% at 44% 27%, color-mix(in srgb, var(--lbg-c3, var(--ctp-blue)) 18%, transparent), transparent 72%),
-    radial-gradient(42% 22% at 96% 20%, color-mix(in srgb, var(--lbg-c4, var(--ctp-lavender)) 13%, transparent), transparent 72%),
-    radial-gradient(36% 20% at 0% 24%, color-mix(in srgb, var(--lbg-c5, var(--ctp-teal)) 11%, transparent), transparent 72%);
+    radial-gradient(62% 40% at 78% 60%, color-mix(in srgb, var(--ctp-mauve) 20%, transparent), transparent 72%),
+    radial-gradient(60% 36% at 34% 90%, color-mix(in srgb, var(--ctp-mauve) 15%, transparent), transparent 72%),
+    radial-gradient(70% 24% at 44% 27%, color-mix(in srgb, var(--ctp-blue) 18%, transparent), transparent 72%),
+    radial-gradient(42% 22% at 96% 20%, color-mix(in srgb, var(--ctp-lavender) 13%, transparent), transparent 72%),
+    radial-gradient(36% 20% at 0% 24%, color-mix(in srgb, var(--ctp-teal) 11%, transparent), transparent 72%);
 }
-
-/* --lbg-c1 … --lbg-c5 (mauve, pink, blue, lavender, teal slots) are set on the layer by
-   living-bg.js while a guest palette is up (setPalette(): the playing track's cover colours,
-   already re-shaped to this flavour and held to each slot's own brightness). Unset, every
-   rule here falls back to the flavour's colour. */
 
 .background-animation.lbg-on::before {
   opacity: 1;
@@ -62,11 +57,11 @@
 
 :root[data-theme="latte"] .background-animation::before {
   background:
-    radial-gradient(62% 40% at 78% 60%, color-mix(in srgb, var(--lbg-c1, var(--ctp-mauve)) 6%, transparent), transparent 72%),
-    radial-gradient(60% 36% at 34% 90%, color-mix(in srgb, var(--lbg-c2, var(--ctp-pink)) 5%, transparent), transparent 72%),
-    radial-gradient(70% 24% at 44% 27%, color-mix(in srgb, var(--lbg-c4, var(--ctp-lavender)) 10%, transparent), transparent 72%),
-    radial-gradient(42% 22% at 96% 20%, color-mix(in srgb, var(--lbg-c4, var(--ctp-lavender)) 9%, transparent), transparent 72%),
-    radial-gradient(36% 20% at 0% 24%, color-mix(in srgb, var(--lbg-c5, var(--ctp-teal)) 4%, transparent), transparent 72%);
+    radial-gradient(62% 40% at 78% 60%, color-mix(in srgb, var(--ctp-mauve) 6%, transparent), transparent 72%),
+    radial-gradient(60% 36% at 34% 90%, color-mix(in srgb, var(--ctp-pink) 5%, transparent), transparent 72%),
+    radial-gradient(70% 24% at 44% 27%, color-mix(in srgb, var(--ctp-lavender) 10%, transparent), transparent 72%),
+    radial-gradient(42% 22% at 96% 20%, color-mix(in srgb, var(--ctp-lavender) 9%, transparent), transparent 72%),
+    radial-gradient(36% 20% at 0% 24%, color-mix(in srgb, var(--ctp-teal) 4%, transparent), transparent 72%);
 }
 
 .background-animation > canvas.living-bg {
@@ -157,9 +152,7 @@
    ceiling in mocha, macchiato and frappe, so blending it anywhere can only darken a pool
    (it reads as a violet haze on the dark ground, a soft shadow on the silk); in latte it is
    near white and can only brighten. It sits under the calm veil, so below the hero it is
-   veiled like everything else. With a guest palette up (--lbg-c1 / --lbg-c4) the light takes
-   that colour instead of mauve / lavender; living-bg.js only ever hands over a colour whose
-   18% mix is no brighter (dark) / no darker (latte) than the flavour's own. */
+   veiled like everything else. */
 .background-animation.is-live.is-heavy > canvas.living-bg {
   transform-origin: 50% 50%;
   transform: var(--lbg-breathe, none);
@@ -178,12 +171,12 @@
   transform: var(--lbg-wander, none);
   opacity: 0;
   transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  --lbg-light: color-mix(in srgb, var(--lbg-c1, var(--ctp-mauve)) 18%, var(--ctp-crust));
+  --lbg-light: color-mix(in srgb, var(--ctp-mauve) 18%, var(--ctp-crust));
   background: radial-gradient(closest-side, var(--lbg-light) 0%, transparent 100%);
 }
 
 :root[data-theme="latte"] .background-animation > .living-bg-light {
-  --lbg-light: color-mix(in srgb, var(--lbg-c4, var(--ctp-lavender)) 18%, white);
+  --lbg-light: color-mix(in srgb, var(--ctp-lavender) 18%, white);
 }
 
 .background-animation.is-live.is-heavy > .living-bg-light,
