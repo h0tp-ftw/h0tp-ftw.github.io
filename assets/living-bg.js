@@ -1204,11 +1204,18 @@ void main() {
     stillRaf = requestAnimationFrame(() => { stillRaf = 0; syncStill(); });
   }
   // one coalesced draw for everything else that happens outside the loop (resize, re-measure)
-  let drawRaf = 0;
+  // (Never for a tab nobody sees: the request is kept and made good when the tab is seen again.)
+  let drawRaf = 0, drawUnseen = false;
   function requestDraw(evenIfRunning) {
+    if (document.hidden) { drawUnseen = true; return; }
     if ((running && !evenIfRunning) || drawRaf) return;
     drawRaf = requestAnimationFrame(() => { drawRaf = 0; draw(performance.now()); });
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !drawUnseen) return;
+    drawUnseen = false;
+    requestDraw(true);
+  });
 
   function onPointer(e) {
     if (e.pointerType && e.pointerType !== 'mouse') return;
@@ -1236,6 +1243,17 @@ void main() {
     }
     // web fonts change the text boxes without resizing the hero
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (measure()) requestDraw(); });
+    // …and so does their own content: the identity block widens when a track's line joins the
+    // status word, and a calm pool that stayed the old size would leave the end of that line
+    // on the bare silk. Any size change of a pooled text box is re-measured, once per frame
+    // (and, like every redraw outside the loop, not at all while the tab is hidden: rAF waits).
+    if (window.ResizeObserver) {
+      let quietRaf = 0;
+      const pooled = new ResizeObserver(() => {
+        if (!quietRaf) quietRaf = requestAnimationFrame(() => { quietRaf = 0; if (measure()) requestDraw(); });
+      });
+      document.querySelectorAll(QUIET_SELECTOR).forEach((el) => pooled.observe(el));
+    }
 
     if (reducedQuery.matches || heavy || mode === 'still') freeze();
     else { draw(performance.now()); start(); }
