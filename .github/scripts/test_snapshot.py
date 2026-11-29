@@ -5,11 +5,13 @@ Run:  python3 .github/scripts/test_snapshot.py
 """
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -80,6 +82,102 @@ class TrimRepoTest(unittest.TestCase):
         self.assertEqual(len(many["topics"]), 12)
         self.assertTrue(all(isinstance(t, str) for t in many["topics"]))
 
+
+
+class GuestbookTextTest(unittest.TestCase):
+    """Reading and cleaning a visitor's note, without a server."""
+
+    def note(self, body):
+        return snapshot.clean_note(snapshot.guestbook_note(body))
+
+    def test_issue_form_body(self):
+        self.assertEqual(self.note("### Your note\n\nHello from the other side!"), "Hello from the other side!")
+        self.assertEqual(self.note("### Your note\r\n\r\nline one\r\nline two\r\n"), "line one line two")
+        self.assertEqual(self.note("###  your NOTE ##\n\nhi"), "hi")                  # spacing and case do not matter
+        self.assertEqual(self.note("### Your note\n\n_No response_"), "")
+        self.assertEqual(self.note("### Your note\n\n   \n"), "")
+        # what the visitor wrote under the heading is all theirs, headings included
+        self.assertEqual(self.note("### Your note\n\nnice site\n### Also\n\ncool cat"), "nice site ### Also cool cat")
+
+    def test_free_form_body(self):
+        self.assertEqual(self.note("Just wanted to say hi.\n\nGreat terminal."), "Just wanted to say hi. Great terminal.")
+        self.assertEqual(self.note("### Something else\n\nhi"), "### Something else hi")
+        for nothing in (None, "", "   ", 5, ["x"], {"a": 1}):
+            self.assertEqual(self.note(nothing), "")
+
+    def test_html_is_removed(self):
+        self.assertEqual(self.note("<b>bold</b> and <a href=\"https://evil.example\">a link</a>"), "bold and a link")
+        self.assertEqual(self.note("hi<!-- hidden\ncomment -->there"), "hi there")
+        self.assertEqual(self.note("fine <!-- never closed"), "fine")
+        self.assertEqual(self.note("a<script>alert(1)</script>b<style>*{display:none}</style>c"), "a b c")
+        self.assertEqual(self.note("x <img src=x onerror=alert(1)> y"), "x y")
+        self.assertEqual(self.note("x <img src=x onerror=alert(1) y"), "x")             # a tag left open goes too
+        self.assertEqual(self.note("<<b>script>alert(1)<<b>/script>"), "alert(1)")     # nothing reassembles
+        self.assertEqual(self.note("<scr<script>ipt>boo"), "")                        # an unclosed script takes the rest
+        self.assertEqual(self.note("I <3 this & 1 < 2 > 0"), "I <3 this & 1 < 2 > 0")   # not tags: kept
+        self.assertEqual(self.note("<details><summary>psst</summary>\n\nsecret\n</details>"), "psst secret")
+
+    def test_markdown_links_and_images_become_their_text(self):
+        self.assertEqual(self.note("see [my site](https://spam.example/buy?x=1) now"), "see my site now")
+        self.assertEqual(self.note("![a cat](https://x.example/cat.png \"title\") hello"), "a cat hello")
+        self.assertEqual(self.note("[![badge](https://x.example/b.svg)](https://x.example) ok"), "badge ok")
+        self.assertEqual(self.note("[wiki](https://en.wikipedia.org/wiki/Cat_(animal)) yes"), "wiki yes")
+        self.assertEqual(self.note("[ref][1] style\n\n[1]: https://x.example"), "ref style [1]: https://x.example")
+        self.assertEqual(self.note("![](https://x.example/tracker.gif)"), "")
+        self.assertEqual(self.note("<https://example.org/page> is nice"), "https://example.org/page is nice")
+        self.assertEqual(self.note("**Great** __site__, ~~bad~~ `code` and ```js x ```"), "Great site, bad code and js x")
+        self.assertEqual(self.note("2 * 3 * 4 and snake_case_name stay"), "2 * 3 * 4 and snake_case_name stay")
+
+    def test_invisible_and_control_characters(self):
+        self.assertEqual(self.note("a\x00b\x07c \x1b[31mred\x7f"), "abc [31mred")
+        self.assertEqual(self.note("<\x00b>x</\x07b> <s\u200bcript>alert(1)</scr\u2060ipt>y"), "x y")      # nothing hides a tag
+        self.assertEqual(self.note("tab\there\nnew\u2028line\u2029para"), "tab here new line para")
+        self.assertEqual(self.note("ze\u200bro\u200c wi\u2060dth\ufeff so\u00adft"), "zero width soft")
+        # direction overrides and isolates: the classic way to make text read as something else
+        self.assertEqual(self.note("abc\u202edcba\u202c \u2066x\u2069 \u200fy\u200e \u061cz"), "abcdcba x y z")
+        self.assertEqual(self.note("tag\U000e0041\U000e0042 chars \ue000 private"), "tag chars private")
+        self.assertEqual(self.note("\u200b\u200d\u2060"), "")
+        self.assertEqual(self.note("a\u200db"), "ab")                                    # a joiner between letters is filler
+
+    def test_emoji_and_other_scripts_survive(self):
+        for text in ("Love it 🎉🔥", "family 👨‍👩‍👧‍👦 ok", "thumbs 👍🏽", "flag 🇨🇦", "heart ❤️ here",
+                     "こんにちは 世界", "Привет!", "مرحبا", "café naïve"):
+            self.assertEqual(self.note(text), text)
+        self.assertEqual(self.note("cafe\u0301"), "caf\u00e9")                          # composed form
+        zalgo = "h" + "\u0301\u0302\u0303\u0304\u0305\u0306" + "i"
+        self.assertEqual(self.note(zalgo), unicodedata.normalize("NFC", "h\u0301\u0302") + "i")
+
+    def test_long_text_is_cut_at_a_word(self):
+        long = " ".join(["word%d" % i for i in range(200)])
+        out = self.note(long)
+        self.assertLessEqual(len(out), 280)
+        self.assertGreater(len(out), 220)
+        self.assertTrue(out.endswith("…"))
+        self.assertTrue(long.startswith(out[:-1] + " "))                               # ends on a whole word
+        solid = self.note("x" * 5000)                                                   # nothing to break at
+        self.assertEqual(solid, "x" * 279 + "…")
+        self.assertEqual(self.note("y" * 280), "y" * 280)                               # exactly at the limit: untouched
+        cut = self.note("ends, " * 60)
+        self.assertTrue(cut.endswith("ends…"), cut[-12:])                               # no ",…"
+        self.assertLessEqual(len(self.note("👨‍👩‍👧‍👦" * 200)), 280)
+        self.assertFalse(self.note("👨‍👩‍👧‍👦" * 200)[:-1].endswith("\u200d"))
+
+    def test_nothing_tag_like_ever_comes_out(self):
+        nasty = [
+            "<script>alert(1)</script>", "<ScRiPt src=//x.example></sCrIpT>", "<<script>script>alert(1)<</script>/script>",
+            "<img src=x onerror=alert(1)//", "<svg/onload=alert(1)>", "<a href='javascript:alert(1)'>x</a>",
+            "<!--><script>alert(1)</script>-->", "<![CDATA[<b>x</b>]]>", "<?php echo 1 ?>", "</textarea><b>x",
+            "<\x00script>alert(1)</script>", "<\u200bscript>alert(1)<\u200b/script>", "<b\n>x</b\n>",
+            "[x](javascript:alert(1))", "[<b>x</b>](<https://a.example>)", "![<img src=x>](x)", "&lt;script&gt;",
+            "<" * 50 + "b" + ">" * 50, "<b " * 500, "\u202e<b>x</b>", "a<b<c<d>e>f>g",
+        ]
+        for raw in nasty + [a + " " + b for a in nasty for b in nasty[:4]]:
+            out = self.note("### Your note\n\n" + raw)
+            self.assertIsNone(re.search(r"<[A-Za-z/!?]", out), (raw, out))
+            self.assertNotIn("javascript:", out.replace(" ", "") if "](" in raw else "")
+            self.assertLessEqual(len(out), 280)
+            self.assertEqual(out, " ".join(out.split()))
+            self.assertEqual(snapshot.clean_note(out), out, raw)                        # cleaning twice changes nothing
 
 
 # A cut-down copy of OpenRouter's GET /api/v1/models, with the tricky ids that matter:
@@ -299,6 +397,33 @@ class FakeGitHub:
         self.lower_headers = False
         self.ignore_page = False  # always answer with page 1
         self.hits = []
+        # the site's repository: issues (the guestbook), their event logs, labels
+        self.issues = []
+        self.events = {}        # issue number -> events, oldest first
+        self.labels = set()
+        self.posts = []         # (path, payload) of every POST
+        self.ignore_label_filter = False   # answer with every issue, whatever ?labels= says
+        self.allow_label_writes = True
+
+    def sign(self, number, body, login="pixel-otter", labels=("guestbook", "guestbook-approved"),
+             created=None, approved=None, **extra):
+        """Add an issue shaped like GET /repos/{o}/{r}/issues items (cut down); returns it."""
+        created = created or "2026-11-%02dT10:00:00Z" % (number % 28 + 1)
+        item = {
+            "number": number, "title": "Guestbook: hello", "state": "open", "body": body,
+            "html_url": f"https://github.com/me/site/issues/{number}",
+            "user": {"login": login, "avatar_url": f"https://avatars.githubusercontent.com/u/{number}?v=4",
+                     "html_url": f"https://github.com/{login}"} if login else None,
+            "labels": [{"name": n, "color": "ededed"} for n in labels],
+            "created_at": created, "updated_at": created, **extra,
+        }
+        self.issues.append(item)
+        if "guestbook-approved" in labels:
+            self.label(number, "guestbook-approved", approved or created)
+        return item
+
+    def label(self, number, name, when):
+        self.events.setdefault(number, []).append({"event": "labeled", "label": {"name": name}, "created_at": when})
 
     def fault_for(self, path):
         for prefix, fault in self.always.items():
@@ -352,10 +477,39 @@ def make_handler(gh):
                 return self.send(200, lists[u.path][(page - 1) * per: page * per])
             if u.path == "/models":
                 return self.send(200, gh.models)
+            if u.path == "/repos/me/site/issues":
+                want = [] if gh.ignore_label_filter else [x for x in q.get("labels", [""])[0].split(",") if x]
+                found = [i for i in gh.issues
+                         if all(w in [l["name"] for l in i["labels"]] for w in want)
+                         and (q.get("state", ["open"])[0] == "all" or i["state"] == "open")]
+                return self.send(200, found[(page - 1) * per: page * per])
+            parts = u.path.split("/")
+            if u.path.startswith("/repos/me/site/issues/") and parts[-1] == "events":
+                return self.send(200, gh.events.get(int(parts[-2]), [])[(page - 1) * per: page * per])
+            if u.path.startswith("/repos/me/site/labels/"):
+                name = parts[-1]
+                return self.send(200, {"name": name}) if name in gh.labels else self.send(404, {"message": "Not Found"})
             if u.path.startswith("/users/"):
                 login = u.path.split("/")[2]
                 if login in gh.details:
                     return self.send(200, {"login": login, **gh.details[login]})
+            self.send(404, {"message": "Not Found"})
+
+        def do_POST(self):
+            u = urlparse(self.path)
+            payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            gh.hits.append("POST " + u.path)
+            gh.posts.append((u.path, payload))
+            fault = gh.fault_for(u.path)
+            if fault is not None and fault[0] == "status":
+                return self.send(fault[1], {"message": fault[2] if len(fault) > 2 else "boom"})
+            if u.path == "/repos/me/site/labels":
+                if not gh.allow_label_writes:
+                    return self.send(403, {"message": "Resource not accessible by integration"})
+                if payload.get("name") in gh.labels:
+                    return self.send(422, {"message": "Validation Failed", "errors": [{"code": "already_exists"}]})
+                gh.labels.add(payload.get("name"))
+                return self.send(201, payload)
             self.send(404, {"message": "Not Found"})
     return H
 
@@ -369,10 +523,10 @@ class SnapshotRunTest(unittest.TestCase):
         base = f"http://127.0.0.1:{self.server.server_address[1]}"
         self.dir = tempfile.mkdtemp()
         self.saved = {k: getattr(snapshot, k) for k in
-                      ("USER", "TOKEN", "API", "MODELS_URL", "OUT_DIR", "TIMEOUT", "sleep",
+                      ("USER", "TOKEN", "REPO", "API", "MODELS_URL", "OUT_DIR", "TIMEOUT", "sleep",
                        "WAIT_BUDGET", "DETAIL_BUDGET", "DETAIL_SECONDS")}
         self.waits = []
-        snapshot.USER, snapshot.TOKEN = "me", "test-token"
+        snapshot.USER, snapshot.TOKEN, snapshot.REPO = "me", "test-token", "me/site"
         snapshot.API, snapshot.MODELS_URL = base, base + "/models"
         snapshot.OUT_DIR, snapshot.TIMEOUT = self.dir, 2
         snapshot.sleep = self.waits.append          # record instead of sleeping
@@ -422,14 +576,14 @@ class SnapshotRunTest(unittest.TestCase):
         self.assertTrue(meta["ok"])
         self.assertNotIn("note", meta["datasets"]["models"])
         self.assertEqual({k: v["status"] for k, v in meta["datasets"].items()},
-                         {"repos": "ok", "starred": "ok", "following": "ok", "models": "ok"})
+                         {"repos": "ok", "starred": "ok", "following": "ok", "models": "ok", "guestbook": "ok"})
         self.assertEqual(meta["datasets"]["starred"]["count"], 250)
         self.no_temp_files()
 
     def test_bundle_matches_the_json_files(self):
         self.assertEqual(snapshot.main(), 0)
         b = self.bundle()
-        for name in ("repos", "starred", "following", "models", "meta"):
+        for name in ("repos", "starred", "following", "models", "guestbook", "meta"):
             self.assertEqual(b[name], self.load(name), name)
 
     def test_exactly_one_full_page(self):
@@ -616,6 +770,259 @@ class SnapshotRunTest(unittest.TestCase):
         fams = self.load("models")["families"]
         self.assertEqual(fams["my-pin"], {"name": "Something Else 1"})
         self.assertEqual(list(fams)[-1], "my-pin")
+
+    # ---- guestbook --------------------------------------------------------
+
+    def small(self):
+        """Short lists for everything else: these tests are about the guestbook."""
+        self.gh.starred, self.gh.following = self.gh.starred[:3], self.gh.following[:3]
+
+    def test_guestbook_starts_empty(self):
+        self.small()
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook"), [])
+        entry = self.load("meta")["datasets"]["guestbook"]
+        self.assertEqual((entry["status"], entry["count"]), ("ok", 0))
+        self.assertNotIn("note", entry)
+        self.assertEqual(self.bundle()["guestbook"], [])
+
+    def test_guestbook_publishes_only_approved_issues(self):
+        self.small()
+        gh = self.gh
+        gh.sign(1, "### Your note\n\nFirst! Nice terminal.", login="pixel-otter", created="2026-11-01T10:00:00Z")
+        gh.sign(2, "### Your note\n\nWaiting for a look", labels=("guestbook",))                  # not approved
+        gh.sign(3, "### Your note\n\nClosed but approved", login="byte-heron", created="2026-11-03T10:00:00Z", state="closed")
+        gh.sign(4, "a pull request", pull_request={"url": "https://api.github.com/repos/me/site/pulls/4"})
+        gh.sign(5, "### Your note\n\nApproved by a look-alike label", labels=("guestbook", "guestbook-approved-not", "approved"))
+        gh.sign(6, "Wrote this by hand, no form.", login="Some-Bot[bot]", labels=("guestbook-approved",), created="2026-11-02T10:00:00Z")
+        self.assertEqual(snapshot.main(), 0)
+        book = self.load("guestbook")
+        self.assertEqual([e["number"] for e in book], [3, 6, 1])                                   # newest first
+        self.assertEqual(book[2], {
+            "number": 1, "login": "pixel-otter", "avatar_url": "https://avatars.githubusercontent.com/u/1?v=4",
+            "html_url": "https://github.com/me/site/issues/1", "profile_url": "https://github.com/pixel-otter",
+            "date": "2026-11-01T10:00:00Z", "approved_at": "2026-11-01T10:00:00Z", "text": "First! Nice terminal.",
+        })
+        self.assertEqual(book[1]["text"], "Wrote this by hand, no form.")
+        self.assertEqual(book[1]["profile_url"], "https://github.com/Some-Bot")
+        self.assertEqual(self.load("meta")["datasets"]["guestbook"]["count"], 3)
+        self.assertEqual(self.bundle()["guestbook"], book)
+        # A server that ignores ?labels= must not get anything published either.
+        gh.ignore_label_filter = True
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual([e["number"] for e in self.load("guestbook")], [3, 6, 1])
+
+    def test_guestbook_deleted_account_and_odd_items(self):
+        self.small()
+        self.gh.sign(1, "### Your note\n\nfrom a ghost", login=None)
+        self.gh.sign(2, "### Your note\n\nodd login", login="not a login <b>")
+        odd = self.gh.sign(3, "### Your note\n\nodd fields", created="2026-11-20T10:00:00Z")
+        odd["user"]["avatar_url"] = "javascript:alert(1)"
+        odd["html_url"] = "javascript:alert(1)"
+        self.gh.issues += [None, 5, {"labels": [{"name": "guestbook-approved"}]},
+                           {"number": "7", "labels": [{"name": "guestbook-approved"}], "body": "x"},
+                           {"number": True, "labels": [{"name": "guestbook-approved"}], "body": "x"}]
+        # the fake's own filter cannot read those: let it hand everything over
+        self.gh.ignore_label_filter = True
+        self.assertEqual(snapshot.main(), 0)
+        book = {e["number"]: e for e in self.load("guestbook")}
+        self.assertEqual(set(book), {1, 2, 3})
+        for n in (1, 2):
+            self.assertEqual((book[n]["login"], book[n]["profile_url"], book[n]["avatar_url"]),
+                             ("ghost", "https://github.com/ghost", "https://github.com/ghost.png"))
+        self.assertEqual(book[3]["avatar_url"], "https://github.com/pixel-otter.png")
+        self.assertEqual(book[3]["html_url"], "https://github.com/me/site/issues/3")
+
+    def test_guestbook_reads_every_page_and_keeps_the_newest(self):
+        for n in range(1, 131):                                  # two pages; the newest sit on the second
+            self.gh.sign(n, f"### Your note\n\nnote {n}", created="2026-%02d-%02dT00:00:00Z" % (1 + n // 28, 1 + n % 28))
+        self.assertEqual(snapshot.main(), 0)
+        book = self.load("guestbook")
+        self.assertEqual(len(book), snapshot.GUESTBOOK_MAX_ENTRIES)
+        self.assertEqual([e["number"] for e in book], list(range(130, 80, -1)))
+        self.assertEqual(self.gh.hits.count("/repos/me/site/issues"), 3)
+        self.assertEqual(len([h for h in self.gh.hits if h.endswith("/events")]), 50 * 2)   # only for what is shown
+
+    def test_guestbook_note_is_frozen_once_published(self):
+        self.small()
+        issue = self.gh.sign(1, "### Your note\n\nWhat a lovely site", created="2026-11-01T10:00:00Z")
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "What a lovely site")
+        issue["body"] = "### Your note\n\nBUY CHEAP WATCHES"      # edited after approval
+        issue["updated_at"] = "2026-11-05T10:00:00Z"
+        self.gh.label(1, "spam?", "2026-11-05T11:00:00Z")         # other labels coming and going change nothing
+        for _ in range(3):
+            self.assertEqual(snapshot.main(), 0)
+            self.assertEqual(self.load("guestbook")[0]["text"], "What a lovely site")
+            self.assertEqual(self.load("guestbook")[0]["approved_at"], "2026-11-01T10:00:00Z")
+
+    def test_guestbook_unlabel_drops_and_relabel_reads_again(self):
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\nhelo wrold", created="2026-11-01T10:00:00Z")
+        self.gh.sign(2, "### Your note\n\nsecond note", created="2026-11-02T10:00:00Z")
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("guestbook")), 2)
+        a["body"] = "### Your note\n\nhello world"
+        approved = a["labels"]
+        a["labels"] = [l for l in approved if l["name"] != "guestbook-approved"]          # owner takes the label off
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual([e["number"] for e in self.load("guestbook")], [2])
+        a["labels"] = approved                                                            # ...and puts it back
+        self.gh.label(1, "guestbook-approved", "2026-11-06T09:00:00Z")
+        self.assertEqual(snapshot.main(), 0)
+        book = {e["number"]: e for e in self.load("guestbook")}
+        self.assertEqual(book[1]["text"], "hello world")
+        self.assertEqual(book[1]["approved_at"], "2026-11-06T09:00:00Z")
+        self.assertEqual(book[1]["date"], "2026-11-01T10:00:00Z")                         # still the day it was written
+
+    def test_guestbook_relabel_between_two_runs_reads_again(self):
+        self.small()
+        # Off and on again before any run saw it gone: the new approval still counts.
+        a = self.gh.sign(1, "### Your note\n\nhelo wrold", created="2026-11-01T10:00:00Z")
+        self.assertEqual(snapshot.main(), 0)
+        a["body"] = "### Your note\n\nhello world"
+        self.gh.label(1, "guestbook-approved", "2026-11-06T09:00:00Z")
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "hello world")
+        a["body"] = "### Your note\n\nedited once more"                                    # and frozen again from here
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "hello world")
+
+    def test_guestbook_without_event_log_stays_frozen(self):
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\noriginal", created="2026-11-01T10:00:00Z")
+        self.gh.always["/repos/me/site/issues/1/events"] = ("status", 404)
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual((self.load("guestbook")[0]["text"], self.load("guestbook")[0]["approved_at"]), ("original", None))
+        a["body"] = "### Your note\n\nswapped"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "original")
+        del self.gh.always["/repos/me/site/issues/1/events"]       # the log is back: the date is filled in,
+        self.assertEqual(snapshot.main(), 0)                       # the text is not read again
+        self.assertEqual((self.load("guestbook")[0]["text"], self.load("guestbook")[0]["approved_at"]),
+                         ("original", "2026-11-01T10:00:00Z"))
+        self.gh.always["/repos/me/site/issues/1/events"] = ("status", 500)
+        snapshot.WAIT_BUDGET = 40
+        self.gh.label(1, "guestbook-approved", "2026-11-09T09:00:00Z")
+        self.assertEqual(snapshot.main(), 0)                       # re-approved but the log cannot be read: frozen
+        self.assertEqual(self.load("guestbook")[0]["text"], "original")
+
+    def test_guestbook_empty_answer_empties_the_file(self):
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\nhello")
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("guestbook")), 1)
+        a["labels"] = []                                          # the owner unpublished the only note
+        self.assertEqual(snapshot.main(), 0)                      # a real answer, not a problem
+        self.assertEqual(self.load("guestbook"), [])
+        meta = self.load("meta")
+        self.assertTrue(meta["ok"])
+        self.assertEqual((meta["datasets"]["guestbook"]["status"], meta["datasets"]["guestbook"]["count"]), ("ok", 0))
+        self.assertEqual(self.bundle()["guestbook"], [])
+        self.gh.starred = []
+        self.assertEqual(snapshot.main(), 1)                      # the other lists keep their own rule
+        self.assertEqual(len(self.load("starred")), 3)
+
+    def test_guestbook_error_keeps_published_notes_and_the_run_passes(self):
+        self.small()
+        self.gh.sign(1, "### Your note\n\nhello")
+        self.assertEqual(snapshot.main(), 0)
+        before, stamp = self.load("guestbook"), self.load("meta")["datasets"]["guestbook"]["updated_at"]
+        self.gh.issues.clear()                                    # even though the API would now say "none"...
+        for fault in (("status", 500), ("status", 404), ("status", 410, "Issues are disabled for this repo"),
+                      ("body", {"message": "not a list"}), ("body", b"<html>oops</html>")):
+            self.gh.always["/repos/me/site/issues"] = fault       # ...it cannot be read
+            snapshot.WAIT_BUDGET = 900
+            self.assertEqual(snapshot.main(), 0, fault)
+            self.assertEqual(self.load("guestbook"), before, fault)
+            meta = self.load("meta")
+            self.assertTrue(meta["ok"])
+            entry = meta["datasets"]["guestbook"]
+            self.assertEqual((entry["status"], entry["count"], entry["updated_at"]), ("ok", 1, stamp))
+            self.assertIn("kept what was published", entry["note"])
+            self.assertEqual(self.bundle()["guestbook"], before)
+        del self.gh.always["/repos/me/site/issues"]
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook"), [])
+        self.assertNotIn("note", self.load("meta")["datasets"]["guestbook"])
+
+    def test_guestbook_error_on_a_first_run_writes_nothing(self):
+        self.small()
+        self.gh.always["/repos/me/site"] = ("status", 404)
+        self.assertEqual(snapshot.main(), 0)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "guestbook.json")))
+        self.assertIsNone(self.bundle()["guestbook"])
+        self.assertEqual(len(self.load("repos")), 3)
+
+    def test_guestbook_notes_without_text_are_left_out(self):
+        self.small()
+        self.gh.sign(1, "### Your note\n\n_No response_")
+        self.gh.sign(2, "### Your note\n\n<!-- nothing --> ![](https://x.example/pixel.gif) \u200b")
+        self.gh.sign(3, None)
+        self.gh.sign(4, "### Your note\n\nreal words")
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual([e["number"] for e in self.load("guestbook")], [4])
+        note = self.load("meta")["datasets"]["guestbook"]["note"]
+        for n in ("#1", "#2", "#3"):
+            self.assertIn(n, note)
+
+    def test_guestbook_text_is_cleaned_on_the_way_in(self):
+        self.small()
+        self.gh.sign(1, "### Your note\n\n<b>Hi</b> [there](https://spam.example) \u202eevil\u202c " + "long " * 100)
+        self.assertEqual(snapshot.main(), 0)
+        text = self.load("guestbook")[0]["text"]
+        self.assertTrue(text.startswith("Hi there evil long long"))
+        self.assertTrue(text.endswith("long…"))
+        self.assertLessEqual(len(text), 280)
+
+    def test_guestbook_survives_a_mangled_old_file(self):
+        self.small()
+        self.gh.sign(1, "### Your note\n\nfresh")
+        for junk in ('{"not": "a list"}', '[null, 5, "x", {"number": 1}, {"number": 1, "text": 7}, {"text": "no number"}]', "[1, 2"):
+            with open(os.path.join(self.dir, "guestbook.json"), "w") as f:
+                f.write(junk)
+            self.assertEqual(snapshot.main(), 0)
+            self.assertEqual([(e["number"], e["text"]) for e in self.load("guestbook")], [(1, "fresh")])
+
+    def test_guestbook_labels_are_created_once(self):
+        self.small()
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual([p[1]["name"] for p in self.gh.posts], ["guestbook", "guestbook-approved"])
+        self.assertTrue(all(p[0] == "/repos/me/site/labels" and len(p[1]["color"]) == 6 and len(p[1]["description"]) <= 100
+                            for p in self.gh.posts))
+        self.assertEqual(self.gh.labels, {"guestbook", "guestbook-approved"})
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.gh.posts), 2)                   # already there: nothing is posted again
+        self.assertNotIn("note", self.load("meta")["datasets"]["guestbook"])
+
+    def test_guestbook_label_that_already_exists_answers_422(self):
+        self.small()
+        # The look-up says "missing" (or someone made it in the same second): POST answers 422, which is fine.
+        self.gh.labels = {"guestbook", "guestbook-approved"}
+        self.gh.always["/repos/me/site/labels/"] = ("status", 404)
+        self.gh.sign(1, "### Your note\n\nhello")
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.gh.posts), 2)
+        self.assertEqual(len(self.load("guestbook")), 1)
+        self.assertNotIn("note", self.load("meta")["datasets"]["guestbook"])
+
+    def test_guestbook_works_without_permission_to_make_labels(self):
+        self.small()
+        self.gh.allow_label_writes = False
+        self.gh.sign(1, "### Your note\n\nhello")
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(len(self.load("guestbook")), 1)          # publishing does not depend on it
+        self.assertIn("label 'guestbook-approved'", self.load("meta")["datasets"]["guestbook"]["note"])
+        self.assertTrue(self.load("meta")["ok"])
+
+    def test_guestbook_without_a_token_does_not_try_to_make_labels(self):
+        self.small()
+        snapshot.TOKEN = None
+        self.gh.sign(1, "### Your note\n\nhello")
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.gh.posts, [])
+        self.assertFalse([h for h in self.gh.hits if "/labels" in h])
+        self.assertEqual(len(self.load("guestbook")), 1)
 
     # ---- real failures: keep what we have, say so -------------------------
 

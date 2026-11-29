@@ -1,0 +1,24 @@
+# The form behind "Sign the guestbook" on the site. Each submission is an issue
+# labelled "guestbook"; nothing is shown on the site until the owner adds the
+# label "guestbook-approved" (see GUESTBOOK.md). The daily data job reads the text
+# under the "Your note" heading, so keep that label in step with
+# GUESTBOOK_HEADING in .github/scripts/snapshot.py if you ever rename it.
+name: Sign the guestbook
+description: Leave a short note. It shows up on h0tp-ftw.github.io once it has been approved.
+title: "Guestbook: hello"
+labels: ["guestbook"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for stopping by. Write a line or two below and press **Create** (or **Submit new issue**). That's all.
+
+        Your note appears on [h0tp-ftw.github.io](https://h0tp-ftw.github.io/#guestbook) next to your GitHub name and avatar once I've had a look. I approve every note by hand, so it can take a little while.
+  - type: textarea
+    id: note
+    attributes:
+      label: Your note
+      description: Plain text, up to 280 characters. Emoji are welcome; links, images and formatting are removed, and anything longer is cut.
+      placeholder: "Nice terminal. 10/10, would type sudo again."
+    validations:
+      required: true

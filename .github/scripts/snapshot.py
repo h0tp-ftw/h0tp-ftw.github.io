@@ -15,8 +15,8 @@ What it guarantees (each of these was a way the old version could leave the
 site without data):
   * Every request is retried: network errors, timeouts, 5xx and rate limits
     (it waits for the limit to reset, within a time budget).
-  * The four files are independent. If one fetch fails for good, the other
-    three are still written and the failed one keeps its previous contents.
+  * The files are independent. If one fetch fails for good, the others are
+    still written and the failed one keeps its previous contents.
   * A file that has data is never replaced by an empty one. (The site treats
     an empty file as "no snapshot" and would send every visitor to the live
     API.) If a list really became empty, delete its JSON file by hand once.
@@ -28,6 +28,9 @@ site without data):
     cannot fetch JSON: index.html opened straight from disk.
   * The model names (models.json) never fail the run: a listing that is down or
     looks wrong keeps the previous names and leaves a note in meta.json.
+  * The guestbook (guestbook.json) never fails the run either: on an error the
+    published notes stay as they were, with a note in meta.json. Unlike the
+    other lists it may become empty: "no approved notes" is a real answer.
 
 Exit status: 0 when every dataset is fine, 1 when at least one could not be
 refreshed or was kept because GitHub answered with an empty list (the workflow still commits what did succeed, then fails the run so
@@ -35,6 +38,8 @@ the problem is visible).
 
 Env:
   GH_USER            GitHub username (default: h0tp-ftw)
+  GH_REPO            owner/name of the site's repository, whose issues hold the
+                     guestbook (default: GITHUB_REPOSITORY, else <user>/<user>.github.io)
   GH_TOKEN           optional token (GITHUB_TOKEN also honoured)
   GITHUB_API_URL     API base (default https://api.github.com; set by Actions)
   SNAPSHOT_DIR       output folder (default assets/data)
@@ -49,11 +54,13 @@ import re
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 
 USER = os.environ.get("GH_USER") or "h0tp-ftw"
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+REPO = os.environ.get("GH_REPO") or os.environ.get("GITHUB_REPOSITORY") or f"{USER}/{USER}.github.io"
 API = (os.environ.get("GITHUB_API_URL") or "https://api.github.com").rstrip("/")
 MODELS_URL = os.environ.get("MODELS_URL") or "https://openrouter.ai/api/v1/models"
 OUT_DIR = os.environ.get("SNAPSHOT_DIR") or os.path.join("assets", "data")
@@ -72,6 +79,8 @@ _waited = 0.0
 
 class GiveUp(Exception):
     """A request that failed for good (after retries, or not worth retrying)."""
+
+    code = None     # the HTTP status, when that is what ended it
 
 
 def log(msg):
@@ -147,7 +156,9 @@ def request_json(url, payload=None, auth=True):
             if e.code >= 500 and attempt < MAX_ATTEMPTS:
                 _pause(2 ** attempt, f"HTTP {e.code} on {url}")
                 continue
-            raise GiveUp(f"{url}: {last}") from e
+            gave_up = GiveUp(f"{url}: {last}")
+            gave_up.code = e.code
+            raise gave_up from e
         except (OSError, http.client.HTTPException, ValueError) as e:
             # OSError covers URLError, timeouts, resets and TLS errors;
             # ValueError covers a body that is not valid UTF-8 JSON.
@@ -391,6 +402,220 @@ def fetch_models(previous=None):
     return out
 
 
+# ---- guestbook -------------------------------------------------------------
+#
+# Visitors sign by opening an issue in the site's repository (the "guestbook" issue
+# form). Nothing is shown until the owner adds the label GUESTBOOK_APPROVED to that
+# issue; taking the label off again (or deleting the issue) unpublishes it on the
+# next run. Closed issues count like open ones.
+#
+# This is other people's text on his page, so:
+#   * only the approved label publishes - nothing else about an issue does;
+#   * a note is reduced to plain text (no HTML, no markdown links or images, no
+#     control / invisible / direction-changing characters), on one line, at most
+#     GUESTBOOK_MAX_CHARS long. The page inserts it with textContent;
+#   * a published note is frozen: editing the issue afterwards changes nothing.
+#     The text is read again only when the approved label was added again later
+#     than the approval on record ("approved_at", from the issue's event log);
+#   * no display names: only the login the owner saw when approving (a display
+#     name is free text that can be changed to anything afterwards).
+
+GUESTBOOK_LABEL = "guestbook"                 # put on new notes by the issue form
+GUESTBOOK_APPROVED = "guestbook-approved"     # the only thing that publishes a note
+GUESTBOOK_HEADING = "your note"               # the form field's label ("### Your note")
+GUESTBOOK_MAX_CHARS = 280
+GUESTBOOK_MAX_ENTRIES = 50                    # newest notes kept in the file
+GUESTBOOK_LABELS = (
+    (GUESTBOOK_LABEL, "8caaee", "A note for the guestbook, waiting for a look"),
+    (GUESTBOOK_APPROVED, "a6d189", "Shown in the guestbook on the site. Remove it to unpublish."),
+)
+
+_LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$")
+_HEADING = re.compile(r"^#{1,6}[ \t]+(.*?)[ \t#]*$")
+_TAG = re.compile(r"</?[A-Za-z!?][^<>]*>?")
+_MARKERS = re.compile(r"(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1")
+
+
+def guestbook_note(body):
+    """The visitor's text from an issue body.
+
+    An issue form's body is "### <field label>", a blank line, then the value
+    ("_No response_" when left empty). Without that heading (a hand-written issue
+    the owner approved anyway) the whole body is the note.
+    """
+    if not isinstance(body, str):
+        return ""
+    lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    for i, line in enumerate(lines):
+        m = _HEADING.match(line.strip())
+        if m and m.group(1).strip().lower() == GUESTBOOK_HEADING:
+            body = "\n".join(lines[i + 1:])
+            break
+    return "" if body.strip() == "_No response_" else body
+
+
+def _keep_char(text, i):
+    ch = text[i]
+    cat = unicodedata.category(ch)
+    if ch in "\t\n\r\x0b\x0c\x85" or cat in ("Zl", "Zp"):
+        return " "                      # tabs and every kind of line break: just a gap
+    if cat == "Cc":
+        return ""                       # other control characters
+    if ch == "\u200d":
+        # The joiner inside emoji such as a family or a flag stays; anywhere else
+        # it is invisible filler.
+        before = text[i - 1] if i else ""
+        after = text[i + 1] if i + 1 < len(text) else ""
+        return ch if before and after and ord(before) >= 0x2190 and ord(after) >= 0x2190 else ""
+    if cat in ("Cf", "Co", "Cs", "Cn"):
+        return ""                       # zero-width, direction overrides, tags, private use, broken
+    return ch
+
+
+def clean_note(text, limit=GUESTBOOK_MAX_CHARS):
+    """Reduce a visitor's text to one line of plain text, at most limit characters."""
+    if not isinstance(text, str):
+        return ""
+    text = unicodedata.normalize("NFC", text)
+    # Invisible characters go first, so none can sit inside "<script>" and hide it from the steps below.
+    text = "".join(_keep_char(text, i) for i in range(len(text)))
+    text = re.sub(r"<!--.*?(?:-->|\Z)", " ", text, flags=re.S)                              # HTML comments
+    text = re.sub(r"<(script|style)\b.*?(?:</\1\s*>|\Z)", " ", text, flags=re.S | re.I)     # and what they wrap
+    text = re.sub(r"<((?:https?://|mailto:)[^<>\s]+)>", r"\1", text)                        # <https://…> is text
+    for _ in range(3):                                                                     # [![a](b)](c) nests
+        text = re.sub(r"!?\[([^\[\]]*)\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+\"[^\"]*\")?\)", r"\1", text)
+        text = re.sub(r"!?\[([^\[\]]*)\]\[[^\[\]]*\]", r"\1", text)
+    while True:                         # until stable: removing one thing must not assemble a tag
+        # tags go; **bold**, __bold__, ~~gone~~ and code marks keep their words
+        stripped = _MARKERS.sub(r"\2", _TAG.sub("", text)).replace("`", "")
+        if stripped == text:
+            break
+        text = stripped
+    out, marks = [], 0
+    for ch in text:                     # at most two stacked accents per letter (no "zalgo" towers)
+        marks = marks + 1 if unicodedata.category(ch) in ("Mn", "Me") and ch != "\ufe0f" else 0
+        if marks <= 2:
+            out.append(ch)
+    text = " ".join("".join(out).split())
+    if len(text) > limit:
+        cut = text[:limit - 1]
+        space = cut.rfind(" ")
+        if space >= limit - 60 and text[limit - 1] != " ":
+            cut = cut[:space]           # end on a whole word when one ends nearby
+        text = cut.rstrip(" \u200d.,;:!?-–—([{'\"") + "…"
+    return text
+
+
+def _label_names(issue):
+    names = []
+    for label in issue.get("labels") or []:
+        name = label.get("name") if isinstance(label, dict) else label
+        if isinstance(name, str):
+            names.append(name.lower())
+    return names
+
+
+def ensure_guestbook_labels():
+    """Create the two labels when they are missing, so there is nothing to set up.
+
+    Best effort: needs a token that may write issues ("issues: write" in the
+    workflow). Without one this only leaves a hint; the labels can be made by hand.
+    """
+    problems = []
+    if not TOKEN:
+        return problems
+    for name, color, description in GUESTBOOK_LABELS:
+        try:
+            try:
+                api(f"/repos/{REPO}/labels/{name}")
+                continue                                    # already there
+            except GiveUp as e:
+                if e.code != 404:
+                    raise
+            request_json(f"{API}/repos/{REPO}/labels", {"name": name, "color": color, "description": description})
+            log(f"  guestbook: created the label '{name}'")
+        except GiveUp as e:
+            if e.code == 422:                               # someone made it in the meantime
+                continue
+            problems.append(f"could not make sure the label '{name}' exists ({str(e)[-120:]})")
+    return problems
+
+
+def _approved_at(number):
+    """When the approved label was last put on this issue (ISO time), or None."""
+    latest = None
+    for ev in paginate(f"/repos/{REPO}/issues/{number}/events", max_pages=10):
+        if not isinstance(ev, dict) or ev.get("event") != "labeled":
+            continue
+        label = ev.get("label") if isinstance(ev.get("label"), dict) else {}
+        when = ev.get("created_at")
+        if str(label.get("name", "")).lower() == GUESTBOOK_APPROVED and isinstance(when, str):
+            latest = when if latest is None or when > latest else latest
+    return latest
+
+
+def fetch_guestbook(previous=None):
+    """The approved guestbook notes, newest first.
+
+    Raises when the list of approved issues cannot be read (the caller then keeps
+    the published notes as they are). An empty list is a real answer here.
+    """
+    problems = ensure_guestbook_labels()
+    known = {e.get("number"): e for e in previous or []
+             if isinstance(e, dict) and isinstance(e.get("text"), str) and e["text"]}
+
+    issues = []
+    for it in paginate(f"/repos/{REPO}/issues?labels={GUESTBOOK_APPROVED}&state=all&sort=created&direction=desc"):
+        if not isinstance(it, dict) or "pull_request" in it:
+            continue                                        # the issues API lists pull requests too
+        if not isinstance(it.get("number"), int) or isinstance(it.get("number"), bool):
+            continue
+        if GUESTBOOK_APPROVED not in _label_names(it):
+            continue                                        # never trust the filter alone
+        issues.append(it)
+    issues.sort(key=lambda it: (str(it.get("created_at") or ""), it["number"]), reverse=True)
+
+    entries, skipped = [], []
+    for it in issues:
+        if len(entries) >= GUESTBOOK_MAX_ENTRIES:
+            break
+        number, old = it["number"], known.get(it["number"])
+        try:
+            approved = _approved_at(number)
+        except Exception as e:  # noqa: BLE001 - then the note simply stays as it is
+            approved = None
+            log(f"  guestbook: no event log for #{number}: {e}")
+        if old and not (approved and old.get("approved_at") and approved > old["approved_at"]):
+            # Published before and not approved again since: the text is frozen.
+            text, approved = old["text"], old.get("approved_at") or approved
+        else:
+            text = clean_note(guestbook_note(it.get("body")))
+        if not text:
+            skipped.append(f"#{number}")
+            continue
+        user = it.get("user") if isinstance(it.get("user"), dict) else {}
+        login = user.get("login") if isinstance(user.get("login"), str) and _LOGIN.match(user["login"]) else "ghost"
+        avatar = user.get("avatar_url")
+        if not (isinstance(avatar, str) and avatar.startswith("https://")) or login == "ghost":
+            avatar = f"https://github.com/{login}.png"
+        entries.append({
+            "number": number,
+            "login": login,
+            "avatar_url": avatar,
+            "html_url": f"https://github.com/{REPO}/issues/{number}",
+            "profile_url": f"https://github.com/{login.replace('[bot]', '')}",
+            "date": it.get("created_at") if isinstance(it.get("created_at"), str) else None,
+            "approved_at": approved,
+            "text": text,
+        })
+    if skipped:
+        problems.append("no usable text in " + ", ".join(skipped[:20]) + " (left out)")
+    if problems:
+        _notes["guestbook"] = "; ".join(problems)[:600]
+        log(f"  guestbook: {_notes['guestbook']}")
+    return entries
+
+
 def read_json(name):
     try:
         with open(os.path.join(OUT_DIR, f"{name}.json"), encoding="utf-8") as f:
@@ -399,7 +624,9 @@ def read_json(name):
         return None
 
 
-FILES = ("repos", "starred", "following", "models")
+FILES = ("repos", "starred", "following", "models", "guestbook")
+MAY_BE_EMPTY = {"guestbook"}    # lists where "nothing" is a real answer that replaces old data
+OPTIONAL = {"guestbook"}        # a failure here keeps the old file and leaves a note, but never fails the run
 
 
 def write_json(name, data):
@@ -469,6 +696,7 @@ def main():
         ("starred", lambda old: fetch_starred(), True),
         ("following", fetch_following, True),
         ("models", fetch_models, False),
+        ("guestbook", fetch_guestbook, True),
     ]
     for name, fetch, is_list in plan:
         old = read_json(name)
@@ -482,7 +710,7 @@ def main():
             new = fetch(old)
             if is_list and not isinstance(new, list):
                 raise GiveUp(f"expected a list, got {type(new).__name__}")
-            if is_list and not new and old:
+            if is_list and not new and old and name not in MAY_BE_EMPTY:
                 entry.update(status="kept", note="GitHub answered with an empty list; kept the previous data. "
                                                  f"If the list really is empty now, delete {name}.json once.")
                 failed.append(name)
@@ -495,6 +723,12 @@ def main():
                 entry["note"] = _notes[name]
             print(f"  {name}: {entry['count']} item(s){'' if changed else ' (unchanged)'}")
         except Exception as e:  # noqa: BLE001 - one dataset must not sink the others
+            if name in OPTIONAL:
+                # Kept as it was and not worth a failed run: say so in a note instead.
+                entry["note"] = f"could not be refreshed, kept what was published: {str(e)[:300]}"
+                log(f"  {name}: {entry['note']}")
+                datasets[name] = entry
+                continue
             entry.update(status="failed", error=str(e)[:300])
             failed.append(name)
             log(f"  {name}: FAILED, previous file left as it was: {e}")

@@ -5,7 +5,8 @@ name: Snapshot GitHub data
 # after that the Projects / Stars / People sections stop loading).
 #
 # Runs every day, on demand (Actions tab -> "Snapshot GitHub data" -> Run
-# workflow), and whenever the script or this file changes on main.
+# workflow), whenever the script or this file changes on main, and when a
+# guestbook note is approved or unpublished (see "issues" below).
 #
 # Health check: open assets/data/meta.json on the live site. "generated_at"
 # should be less than two days old (scheduled runs can start hours late) and
@@ -21,27 +22,53 @@ on:
     paths:
       - ".github/scripts/snapshot.py"
       - ".github/workflows/snapshot-github-data.yml"
+  # The guestbook (assets/data/guestbook.json): a visitor's note is an issue, and
+  # it is published by putting the label "guestbook-approved" on it, unpublished
+  # by taking the label off, or by deleting / transferring the issue. Those are
+  # the only issue events that do any work here (see RELEVANT below); a label
+  # on any other issue starts a run that is skipped at once. Edits to an issue
+  # are deliberately not listened to: a published note never changes with them.
+  # GitHub only starts this for the workflow file on the default branch.
+  issues:
+    types: [labeled, unlabeled, deleted, transferred]
 
 # contents: write lets the job commit the refreshed data.
 # pages: write lets it ask GitHub Pages to publish that commit.
+# issues: write lets the script create the two guestbook labels if they are
+# missing (it changes nothing else about issues).
 permissions:
   contents: write
   pages: write
+  issues: write
 
+# RELEVANT, used twice below (an expression cannot be shared between the two places):
+#   not an issue event at all, or the approved label itself was added / removed,
+#   or an issue carrying that label was deleted / transferred.
+# Only GitHub evaluates these expressions. Nothing an outsider can type (issue
+# titles, bodies, user names, label names) is ever pasted into a shell command
+# in this file; the Python script reads issues through the API.
+
+# One real run at a time; a second one waits. Skipped runs (an issue event that
+# is not RELEVANT) get a group of their own: in the shared group a skipped run
+# would take the place of a real run that is still waiting, and cancel it.
 concurrency:
-  group: snapshot-github-data
+  group: ${{ (github.event_name != 'issues' || github.event.label.name == 'guestbook-approved' || (github.event.action != 'labeled' && github.event.action != 'unlabeled' && contains(github.event.issue.labels.*.name, 'guestbook-approved'))) && 'snapshot-github-data' || format('snapshot-github-data-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   snapshot:
-    # A manual run started from a tag is skipped; everything else runs.
-    if: github.ref_type != 'tag'
+    # A manual run started from a tag is skipped, and so is an issue event that
+    # is not RELEVANT; everything else runs.
+    if: github.ref_type != 'tag' && (github.event_name != 'issues' || github.event.label.name == 'guestbook-approved' || (github.event.action != 'labeled' && github.event.action != 'unlabeled' && contains(github.event.issue.labels.*.name, 'guestbook-approved')))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_USER: ${{ github.repository_owner }}
-      BRANCH: ${{ github.ref_name }}
+      # The branch to read and commit to. For an issue event that is the default
+      # branch: GitHub runs those with GITHUB_REF set to the default branch, and
+      # the name is taken from the event itself so this does not rest on that.
+      BRANCH: ${{ github.event_name == 'issues' && github.event.repository.default_branch || github.ref_name }}
     steps:
       # Plain git instead of actions/checkout: nothing here depends on a
       # third-party action version that can be retired underneath the job.
@@ -74,7 +101,7 @@ jobs:
       - name: Commit and push what changed
         id: push
         run: |
-          files="repos.json starred.json following.json models.json meta.json snapshot.js"
+          files="repos.json starred.json following.json models.json guestbook.json meta.json snapshot.js"
           stage() { for f in $files; do if [ -f "assets/data/$f" ]; then git add "assets/data/$f"; fi; done; }
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
