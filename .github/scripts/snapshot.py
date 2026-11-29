@@ -46,6 +46,7 @@ Env:
   MODELS_URL         public model listing for the model names (default OpenRouter's)
 """
 import datetime
+import email.utils
 import http.client
 import json
 import math
@@ -177,12 +178,19 @@ def api(path):
     return request_json(path if path.startswith("http") else API + path)
 
 
-def paginate(path, max_pages=MAX_PAGES):
-    """Collect every page of a REST list endpoint (100 per page)."""
+def paginate(path, max_pages=MAX_PAGES, first_headers=None):
+    """Collect every page of a REST list endpoint (100 per page).
+
+    first_headers: a dict that receives the response headers of the first page.
+    """
     items, previous = [], None
     for page in range(1, max_pages + 1):
         sep = "&" if "?" in path else "?"
-        data = api(f"{path}{sep}per_page=100&page={page}")
+        if page == 1 and first_headers is not None:
+            data, headers = request_json(f"{API}{path}{sep}per_page=100&page=1", with_headers=True)
+            first_headers.update({k.lower(): v for k, v in headers.items()})
+        else:
+            data = api(f"{path}{sep}per_page=100&page={page}")
         if not isinstance(data, list):
             raise GiveUp(f"{path}: expected a list, got {type(data).__name__}")
         # Only an empty page ends the list (a short page may not be the last one).
@@ -415,12 +423,16 @@ def fetch_models(previous=None):
 #
 # This is other people's text on his page, so:
 #   * only the approved label publishes - nothing else about an issue does;
-#   * a note is reduced to one line of plain text: HTML tags and comments, markdown
-#     links and images (their text stays), control / invisible / direction-changing
-#     characters are taken out, and it is cut at GUESTBOOK_MAX_CHARS. What is left
-#     is text, not markup - a lone "<" or "List<String>" stays as written. Safety
-#     does not rest on this step: the page inserts notes with textContent only, and
-#     snapshot.js carries "<" as \u003c;
+#   * the owner approves what GitHub SHOWED him, and this job reads the source. So
+#     whatever GitHub renders as nothing must go: HTML comments, anything that
+#     parses as a tag (real or made up: "<h0tp is a fool>" shows as nothing),
+#     images with their alt text, link addresses and titles, link reference
+#     definitions ("[x]: y" lines). What GitHub shows as text stays as text: a
+#     lone "<", "a<b", "<3", "<me@example.org>", a typed-out address;
+#   * a note becomes one line of plain text, without control / invisible /
+#     direction-changing characters, cut at GUESTBOOK_MAX_CHARS. It may still
+#     contain "<": safety does not rest on this step. The page inserts notes with
+#     textContent only, and snapshot.js carries "<" as \u003c;
 #   * an approved note is frozen - text and login - from the first run that sees
 #     it, whether or not it is shown (a note with no usable text, or one beyond
 #     the newest GUESTBOOK_MAX_ENTRIES, is remembered too). Editing the issue
@@ -456,8 +468,14 @@ meter nav nobr noembed noframes noscript object ol optgroup option output p para
 rb rp rt rtc ruby s samp script search section select slot small source spacer span strike strong style sub summary
 sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr xmp
 """.split())
-_TAG = re.compile(r"</?([A-Za-z][A-Za-z0-9]*)(?:[\s/][^<>]*)?>")
+_TAG = re.compile(r"</?([A-Za-z][A-Za-z0-9]*)(?:[\s/][^<>]*)?>")      # real HTML, however sloppily written
+# Anything CommonMark takes for an inline tag, whatever its name: GitHub's sanitiser drops
+# the tags it does not allow, so "<made up words>" is shown as nothing.
+_ATTRIBUTE = r"""\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?"""
+_ANY_TAG = re.compile(rf"<[A-Za-z][A-Za-z0-9-]*(?:{_ATTRIBUTE})*\s*/?>|</[A-Za-z][A-Za-z0-9-]*\s*>")
 _DECLARATION = re.compile(r"<[!?][^<>]*>")            # <!DOCTYPE …>, <![CDATA[…]]>, <?php … ?>
+_DEFINITION = re.compile(r"^ {0,3}\[[^\]\n]+\]:[ \t]*\S.*$", re.M)   # "[label]: address", "[//]: # (hidden)", "[^1]: …"
+_PAREN = r"\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)"
 _MARKERS = re.compile(r"(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1")
 _BLANKS = "\u3164\u115f\u1160\uffa0\u2800"             # "letters" and braille that draw nothing
 
@@ -485,8 +503,10 @@ def guestbook_note(body):
 def _keep_char(text, i):
     ch = text[i]
     cat = unicodedata.category(ch)
-    if ch in "\t\n\r\x0b\x0c\x85" or cat in ("Zl", "Zp") or ch in _BLANKS:
-        return " "                      # tabs, every kind of line break, blank fillers: just a gap
+    if ch in "\n\r\x0b\x0c\x85" or cat in ("Zl", "Zp"):
+        return "\n"                     # every kind of line break (lines still matter to markdown; joined at the end)
+    if ch == "\t" or ch in _BLANKS:
+        return " "                      # tabs and blank fillers: just a gap
     if cat == "Cc":
         return ""                       # other control characters
     if ch == "\u200d":
@@ -504,8 +524,11 @@ def _strip_markup(text):
     text = re.sub(r"<!--.*?(?:-->|\Z)", " ", text, flags=re.S)                              # comments; an unclosed one
     text = re.sub(r"<(script|style)\b.*?(?:</\1\s*>|\Z)", " ", text, flags=re.S | re.I)     # hides the rest on GitHub too
     text = re.sub(r"<((?:https?://|mailto:)[^<>\s]+)>", r"\1", text)                        # <https://…> is text
-    text = re.sub(r"!?\[([^\[\]]*)\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+\"[^\"]*\")?\)", r"\1", text)
-    text = re.sub(r"!?\[([^\[\]]*)\]\[[^\[\]]*\]", r"\1", text)
+    text = _DEFINITION.sub("", text)                                                        # reference definitions
+    text = re.sub(r"!\[[^\[\]]*\](?:" + _PAREN + r"|\[[^\[\]]*\])", "", text)              # images, alt text included
+    text = re.sub(r"\[([^\[\]]*)\]" + _PAREN, r"\1", text)                                 # links keep their words
+    text = re.sub(r"\[([^\[\]]*)\]\[[^\[\]]*\]", r"\1", text)
+    text = _ANY_TAG.sub("", text)
     text = _TAG.sub(lambda m: "" if m.group(1).lower() in _HTML_TAGS else m.group(0), text)
     text = _DECLARATION.sub("", text)
     # **bold**, __bold__, ~~gone~~ and code marks: keep the words
@@ -641,7 +664,7 @@ def fetch_guestbook(previous=None):
     the published notes as they are). An empty list is a real answer here.
     """
     problems = ensure_guestbook_labels()
-    stamp = now_iso()               # taken before the list is read: "read no later than this"
+    stamp = now_iso()               # taken before the list is read; replaced by GitHub's own clock below
 
     # What is already on record (the record file wins; the published file alone still freezes).
     known = {}
@@ -651,8 +674,20 @@ def fetch_guestbook(previous=None):
                     and isinstance(e.get("text"), str)):
                 known[e["number"]] = e
 
-    issues = []
-    for it in paginate(f"/repos/{REPO}/issues?labels={GUESTBOOK_APPROVED}&state=all&sort=created&direction=desc"):
+    issues, headers = [], {}
+    listed = paginate(f"/repos/{REPO}/issues?labels={GUESTBOOK_APPROVED}&state=all&sort=created&direction=desc",
+                      first_headers=headers)
+    # "Read at": the time GitHub answered, by GitHub's clock (the Date header), because it is
+    # compared with label times from that same clock. The runner's clock is only the fallback.
+    try:
+        answered = email.utils.parsedate_to_datetime(headers.get("date") or "")
+        if answered.tzinfo is None:
+            answered = answered.replace(tzinfo=datetime.timezone.utc)
+        if abs(answered.timestamp() - _when(stamp)) <= 86400:       # a Date far from our own clock is not believed
+            stamp = answered.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (TypeError, ValueError, OverflowError):
+        pass
+    for it in listed:
         if not isinstance(it, dict) or "pull_request" in it:
             continue                                        # the issues API lists pull requests too
         if not isinstance(it.get("number"), int) or isinstance(it.get("number"), bool):
@@ -675,8 +710,11 @@ def fetch_guestbook(previous=None):
                 log(f"  guestbook: no event log for #{number}: {e}")
         user = it.get("user") if isinstance(it.get("user"), dict) else {}
         now_login = user.get("login") if isinstance(user.get("login"), str) and _LOGIN.fullmatch(user["login"]) else None
+        # Approved again = a label time later than the read AND later than the approval that
+        # read was based on (so one approval never counts twice, however the clocks fall).
         again = bool(old) and approved is not None and _when(old.get("read_at")) is not None \
-            and _when(approved) > _when(old["read_at"])
+            and _when(approved) > _when(old["read_at"]) \
+            and (_when(old.get("approved_at")) is None or _when(approved) > _when(old["approved_at"]))
         if old and not again:
             # On record and not approved again since it was read: text and login are frozen.
             login = old["login"] if isinstance(old.get("login"), str) and _LOGIN.fullmatch(old["login"]) else (now_login or "ghost")

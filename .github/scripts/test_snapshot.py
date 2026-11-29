@@ -3,6 +3,8 @@
 
 Run:  python3 .github/scripts/test_snapshot.py
 """
+import datetime
+import email.utils
 import json
 import os
 import re
@@ -99,16 +101,35 @@ class GuestbookTextTest(unittest.TestCase):
         # what the visitor wrote under the heading is all theirs, headings included
         self.assertEqual(self.note("### Your note\n\nnice site\n### Also\n\ncool cat"), "nice site ### Also cool cat")
 
-    def test_text_that_only_looks_like_a_tag_stays(self):
-        # Only real, complete HTML tags are markup. Everything else is what the visitor wrote.
-        for text in ("x <y means less; the rest stays", "if a<x then c>d and e <f g", "Name <me@example.org> said hi",
-                     "List<String> x = new ArrayList<>();", "x <img src=x onerror=alert(1) y", "1 <2 and </3", "<- arrow <= <> <<",
-                     "Vec<u8> and Option<Box<T>>", "<3 <3 <3"):
+    def test_text_github_shows_as_text_stays(self):
+        # A lone "<", comparisons, hearts, an address in angle brackets, a tag that never closes:
+        # GitHub shows all of these as they are, so they are the visitor's words.
+        for text in ("x <y means less; the rest stays", "a<b and c <d", "Name <me@example.org> said hi",
+                     "x <img src=x onerror=alert(1) y", "1 <2 and </3", "<- arrow <= <> <<", "<3 <3 <3",
+                     "text [1]: not at the start of a line", "2 > 1 && 1 < 2"):
             self.assertEqual(self.note(text), text)
-        self.assertEqual(self.note("List<b>String</b> x <i"), "ListString x <i")
-        # A complete real tag is a tag wherever it stands, as on GitHub, where the owner read
-        # this as "if ad": what he did not see when approving is not published.
-        self.assertEqual(self.note("if a<b then c>d"), "if ad")
+
+    def test_what_github_renders_as_nothing_is_not_published(self):
+        # The owner approves the issue as GitHub shows it; the job reads the source. Whatever
+        # is in the source but not on his screen must not reach the page.
+        for raw, shown in (
+            ("Lovely site <h0tp is an idiot>", "Lovely site"),                       # made-up tags: dropped by GitHub
+            ("<buy-cheap-watches spam.example> hi", "hi"),
+            ("<spam visit='evil.example'/>x", "x"),
+            ("a</zzz>b<x-y>c", "abc"),
+            ("List<String> x", "List x"),                                            # reads as a tag there too
+            ("if a<b then c>d", "if ad"),
+            ("Nice!\n\n[BUY CHEAP WATCHES at spam.example]: x", "Nice!"),             # link reference definitions
+            ("ok\n[//]: # (hidden from the owner)\nend", "ok end"),
+            ("   [a b]: <https://x.example> 'title'\nseen", "seen"),
+            ("line one\n[^1]: a footnote nobody points to", "line one"),
+            ("Nice ![BUY WATCHES](https://real.example/img.png)", "Nice"),            # images: alt text is not shown
+            ("![a][b] z\n\n[b]: https://x.example/i.png", "z"),
+            ("see [site](https://spam.example 'buy now') ok", "see site ok"),         # link titles and addresses
+            ("hi <!-- BUY --> there", "hi there"),
+            ("<a\nhref='x'\n>multi</a> line", "multi line"),
+        ):
+            self.assertEqual(self.note("### Your note\n\n" + raw), shown, raw)
 
     def test_blank_characters_do_not_make_a_note(self):
         for blank in ("\u3164", "\u115f\u1160", "\uffa0 \u2800", "\u3164\u200b\u2800\u00ad"):
@@ -139,7 +160,7 @@ class GuestbookTextTest(unittest.TestCase):
         self.assertEqual(self.note("fine <!-- never closed"), "fine")
         self.assertEqual(self.note("a<script>alert(1)</script>b<style>*{display:none}</style>c"), "a b c")
         self.assertEqual(self.note("x <img src=x onerror=alert(1)> y"), "x y")
-        self.assertEqual(self.note("<<b>script>alert(1)<<b>/script>"), "")             # nothing reassembles
+        self.assertEqual(self.note("<<b>script>alert(1)<<b>/script>"), "alert(1)")     # nothing reassembles into a tag
         self.assertEqual(self.note("<!<i>-- hidden -<b>->shown"), "shown")
         self.assertEqual(self.note("<svg/onload=alert(1)>x<?php echo 1 ?><!DOCTYPE html><![CDATA[y]]>z"), "xz")
         self.assertEqual(self.note("<IMG SRC=x><Br/><a\thref=x>t</A >"), "t")
@@ -150,10 +171,10 @@ class GuestbookTextTest(unittest.TestCase):
 
     def test_markdown_links_and_images_become_their_text(self):
         self.assertEqual(self.note("see [my site](https://spam.example/buy?x=1) now"), "see my site now")
-        self.assertEqual(self.note("![a cat](https://x.example/cat.png \"title\") hello"), "a cat hello")
-        self.assertEqual(self.note("[![badge](https://x.example/b.svg)](https://x.example) ok"), "badge ok")
+        self.assertEqual(self.note("![a cat](https://x.example/cat.png \"title\") hello"), "hello")   # no alt text
+        self.assertEqual(self.note("[![badge](https://x.example/b.svg)](https://x.example) ok"), "ok")
         self.assertEqual(self.note("[wiki](https://en.wikipedia.org/wiki/Cat_(animal)) yes"), "wiki yes")
-        self.assertEqual(self.note("[ref][1] style\n\n[1]: https://x.example"), "ref style [1]: https://x.example")
+        self.assertEqual(self.note("[ref][1] style\n\n[1]: https://x.example"), "ref style")
         self.assertEqual(self.note("![](https://x.example/tracker.gif)"), "")
         self.assertEqual(self.note("<https://example.org/page> is nice"), "https://example.org/page is nice")
         self.assertEqual(self.note("**Great** __site__, ~~bad~~ `code` and ```js x ```"), "Great site, bad code and js x")
@@ -207,7 +228,8 @@ class GuestbookTextTest(unittest.TestCase):
         """Complete HTML tags, comments or declarations left in a cleaned note."""
         found = [m.group(0) for m in re.finditer(r"</?([A-Za-z][A-Za-z0-9]*)(?:[\s/][^<>]*)?>", out)
                  if m.group(1).lower() in snapshot._HTML_TAGS]
-        return found + re.findall(r"<!--|<[!?][^<>]*>", out)
+        found += re.findall(r"</?[A-Za-z][A-Za-z0-9-]*\s*/?>", out)                      # any bare <name>, </name>
+        return found + re.findall(r"<!--|<[!?][^<>]*>|!\[[^\[\]]*\]\(", out)
 
     def test_no_markup_ever_comes_out(self):
         # What must hold: no complete HTML tag, comment or declaration survives, the result is one
@@ -456,6 +478,7 @@ class FakeGitHub:
         self.ignore_label_filter = False   # answer with every issue, whatever ?labels= says
         self.allow_label_writes = True
         self.no_link = False    # leave the Link header off paged answers
+        self.now = None         # callable giving the server's clock (ISO) for the Date header; None = real time
 
     def sign(self, number, body, login="pixel-otter", labels=("guestbook", "guestbook-approved"),
              created=None, approved=None, **extra):
@@ -491,6 +514,15 @@ def make_handler(gh):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
+
+        def date_time_string(self, timestamp=None):
+            when = gh.now() if gh.now else None
+            if when is None:
+                return super().date_time_string(timestamp)
+            try:
+                return email.utils.format_datetime(datetime.datetime.fromisoformat(when.replace("Z", "+00:00")), usegmt=True)
+            except ValueError:
+                return when         # a test asking for a Date header that is not a date
 
         def send(self, code, body, headers=None):
             raw = body if isinstance(body, bytes) else json.dumps(body).encode()
@@ -590,6 +622,7 @@ class SnapshotRunTest(unittest.TestCase):
         # counts as "put on again since the note was read" where a test moves the clock itself.
         self.clock = "2027-01-01T00:00:00Z"
         snapshot.now_iso = lambda: self.clock
+        self.gh.now = lambda: self.clock            # GitHub's clock, sent as the Date header: the same unless a test says otherwise
         self.real_stderr, sys.stderr = sys.stderr, open(os.devnull, "w")
         self.real_stdout, sys.stdout = sys.stdout, open(os.devnull, "w")
 
@@ -1105,6 +1138,58 @@ class SnapshotRunTest(unittest.TestCase):
         self.assertEqual(snapshot.main(), 0)
         self.assertEqual(self.load("guestbook")[0]["text"], "v2")
 
+    def test_guestbook_read_time_is_githubs_clock_not_the_runners(self):
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\nv1", created="2026-11-01T10:00:00Z")
+        self.gh.now = lambda: "2026-11-02T00:00:00Z"
+        self.clock = "2026-11-02T06:00:00Z"                        # the runner's clock is six hours fast
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook-record")[0]["read_at"], "2026-11-02T00:00:00Z")
+        a["body"] = "### Your note\n\nv2"
+        self.gh.label(1, "guestbook-approved", "2026-11-02T03:00:00Z")   # after the read by GitHub's clock
+        self.gh.now = lambda: "2026-11-02T03:02:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "v2")
+        # No usable Date header: the runner's clock is the fallback.
+        self.gh.sign(2, "### Your note\n\nother", created="2026-11-03T10:00:00Z")
+        self.gh.now = lambda: "not a date"
+        self.clock = "2026-11-04T00:00:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook-record")[0]["read_at"], "2026-11-04T00:00:00Z")
+
+    def test_guestbook_an_approval_never_counts_twice(self):
+        # The label lands a few seconds after GitHub stamped the list (a long run, or clocks a
+        # second apart): the note is read in that run and must not be read again in the next.
+        self.small()
+        a = self.gh.sign(1, "### Your note\n\nv1", created="2026-05-01T00:00:00Z", approved="2026-06-01T00:00:05Z")
+        self.clock = "2026-06-01T00:00:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "v1")
+        a["body"] = "### Your note\n\nedited by the author"
+        self.clock = "2026-06-01T00:03:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "v1")
+        self.gh.label(1, "guestbook-approved", "2026-06-02T00:00:00Z")   # a real second approval still works
+        self.clock = "2026-06-02T00:02:00Z"
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook")[0]["text"], "edited by the author")
+
+    def test_guestbook_a_date_header_far_from_our_clock_is_not_believed(self):
+        self.small()
+        self.gh.sign(1, "### Your note\n\nv1", created="2026-05-01T00:00:00Z")
+        self.clock = "2026-06-01T00:00:00Z"
+        for odd in ("9999-01-01T00:00:00Z", "2026-06-03T00:00:00Z", "2026-05-29T00:00:00Z", "0001-01-01T00:00:00Z"):
+            self.gh.now = lambda odd=odd: odd
+            if os.path.exists(os.path.join(self.dir, "guestbook-record.json")):
+                os.remove(os.path.join(self.dir, "guestbook-record.json"))
+                os.remove(os.path.join(self.dir, "guestbook.json"))
+            self.assertEqual(snapshot.main(), 0)
+            self.assertEqual(self.load("guestbook-record")[0]["read_at"], "2026-06-01T00:00:00Z", odd)
+        self.gh.now = lambda: "2026-06-01T11:00:00Z"               # within a day: GitHub's clock is used
+        os.remove(os.path.join(self.dir, "guestbook-record.json")); os.remove(os.path.join(self.dir, "guestbook.json"))
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("guestbook-record")[0]["read_at"], "2026-06-01T11:00:00Z")
+
     def test_guestbook_record_lost_still_freezes_what_is_published(self):
         self.small()
         a = self.gh.sign(1, "### Your note\n\noriginal", created="2026-11-01T10:00:00Z")
@@ -1123,10 +1208,10 @@ class SnapshotRunTest(unittest.TestCase):
 
     def test_guestbook_record_is_not_in_the_bundle_and_the_bundle_has_no_angle_bracket(self):
         self.small()
-        self.gh.sign(1, "### Your note\n\nx </script><script>alert(1)</script> List<String> <!-- y", login="z")
+        self.gh.sign(1, "### Your note\n\nx </script><script>alert(1)</script> List<Str <!-- y", login="z")
         self.gh.starred[0]["description"] = "</script><script>alert(2)</script> <!-- & \u2028"
         self.assertEqual(snapshot.main(), 0)
-        self.assertEqual(self.load("guestbook")[0]["text"], "x List<String>")
+        self.assertEqual(self.load("guestbook")[0]["text"], "x List<Str")
         with open(os.path.join(self.dir, "snapshot.js"), encoding="utf-8") as f:
             js = f.read().split("\n", 1)[1]                        # after the comment line
         self.assertNotIn("<", js)

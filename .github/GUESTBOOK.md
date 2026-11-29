@@ -10,7 +10,9 @@ Visitors sign the guestbook on the site by opening a GitHub issue in this reposi
 
 The note shows up on the site a couple of minutes later: adding the label starts the "Snapshot GitHub data" job, which commits the note and waits for GitHub Pages to publish it. If that run is missed for any reason, the daily run picks it up.
 
-What gets shown: the person's GitHub username and avatar, the date they wrote it, and their text as plain text, on one line, cut at 280 characters. Nothing in a note is clickable: a markdown link keeps its words and loses its address, an address typed out (`https://…`) stays as plain text, images and HTML tags are removed, bold and code marks are dropped. The newest 50 approved notes are shown.
+What gets shown: the person's GitHub username and avatar, the date they wrote it, and their text as plain text, on one line, cut at 280 characters. Nothing in a note is clickable: a markdown link keeps its words and loses its address, an address typed out (`https://…`) stays as plain text, bold and code marks are dropped. The newest 50 approved notes are shown.
+
+The rule behind the cleaning: the site shows what GitHub showed you, and nothing that was hidden in the issue's source. Images go completely (their description too), and so do HTML comments, anything written like a tag (`<like this>`, which GitHub displays as nothing) and link definitions. If a note ever looks odd, its raw text is under **⋯ → Edit** on the issue.
 
 ## Take a note down
 

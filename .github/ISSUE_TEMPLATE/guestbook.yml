@@ -18,7 +18,7 @@ body:
     id: note
     attributes:
       label: Your note
-      description: Plain text, up to 280 characters. Emoji are welcome. Links are shown as plain text, images and formatting are removed, and anything longer is cut.
+      description: Plain text, up to 280 characters. Emoji are welcome. Links are shown as plain text, images and formatting are left out, and anything longer is cut.
       placeholder: "Nice terminal. 10/10, would type sudo again."
     validations:
       required: true
