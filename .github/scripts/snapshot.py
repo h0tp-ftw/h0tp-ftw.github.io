@@ -26,6 +26,8 @@ site without data):
     so "is the snapshot working?" can be answered by opening one file.
   * snapshot.js carries the same data as a script, for the one place a page
     cannot fetch JSON: index.html opened straight from disk.
+  * The model names (models.json) never fail the run: a listing that is down or
+    looks wrong keeps the previous names and leaves a note in meta.json.
 
 Exit status: 0 when every dataset is fine, 1 when at least one could not be
 refreshed or was kept because GitHub answered with an empty list (the workflow still commits what did succeed, then fails the run so
@@ -36,6 +38,7 @@ Env:
   GH_TOKEN           optional token (GITHUB_TOKEN also honoured)
   GITHUB_API_URL     API base (default https://api.github.com; set by Actions)
   SNAPSHOT_DIR       output folder (default assets/data)
+  MODELS_URL         public model listing for the model names (default OpenRouter's)
 """
 import datetime
 import http.client
@@ -244,34 +247,136 @@ def fetch_following(previous=None):
     return people
 
 
-def fetch_models(previous=None):
-    """Latest stable Gemini Flash name from a public model listing.
+# ---- model names -----------------------------------------------------------
+#
+# The setup section shows a few model names ("Claude Opus 4.6", "Gemini 3.7 Flash").
+# Each family below is resolved from OpenRouter's public model list (no key needed),
+# which carries every big provider's models with ids like "anthropic/claude-opus-4.6".
+#
+# An id only counts when its name part (after "provider/") matches the family's
+# pattern *completely*: anything extra — "-preview", "-exp", "-mini", "-lite",
+# "-image", "-chat", a date, a ":free" / ":thinking" variant — simply does not match,
+# so new kinds of side models are left out without having to be listed first.
+# Versions are compared as numbers (4.10 > 4.9), ties go to the newest "created".
+# The display name comes from the family's template, not from the listing, so the
+# wording stays consistent. To add a family: one line here, then a chip with
+# data-model="<key>" in index.html (see AGENTS.md).
 
-    Never fatal and never overwrites a known name with a vaguer one.
+V = r"(\d+(?:\.\d+){0,2})"        # a version: 4, 4.6, 2.5.1
+
+MODEL_FAMILIES = {
+    # key:            (provider,    id patterns (name part, full match),                  display template)
+    "claude-opus":    ("anthropic", (rf"claude-opus-{V}", rf"claude-{V}-opus"),               "Claude Opus {v}"),
+    "claude-sonnet":  ("anthropic", (rf"claude-sonnet-{V}", rf"claude-{V}-sonnet"),           "Claude Sonnet {v}"),
+    "claude-haiku":   ("anthropic", (rf"claude-haiku-{V}", rf"claude-{V}-haiku"),             "Claude Haiku {v}"),
+    # Google's stable releases may carry a "-001" style revision number.
+    "gemini-pro":     ("google",    (rf"gemini-{V}-pro(?:-\d{{3}})?",),                     "Gemini {v} Pro"),
+    "gemini-flash":   ("google",    (rf"gemini-{V}-flash(?:-\d{{3}})?",),                   "Gemini {v} Flash"),
+    "gpt":            ("openai",    (rf"gpt-{V}",),                                           "GPT-{v}"),
+    "gpt-codex":      ("openai",    (rf"gpt-{V}-codex",),                                     "GPT-{v}-Codex"),
+    "grok":           ("x-ai",      (rf"grok-{V}",),                                          "Grok {v}"),
+}
+
+MIN_LISTING = 40        # a real listing has hundreds of models; fewer means something broke
+_notes = {}             # dataset -> a problem worth recording in meta.json without failing the run
+
+
+def _version(text):
+    """The first version number in text as a tuple ("Claude Opus 4.6" -> (4, 6)), else None."""
+    m = re.search(r"\d+(?:\.\d+)*", str(text or ""))
+    return tuple(int(p) for p in m.group(0).split(".")) if m else None
+
+
+def _cmp(a, b):
+    """Compare two version tuples: 1 if a is higher, -1 if lower, 0 if equal (4 == 4.0)."""
+    n = max(len(a), len(b))
+    a, b = a + (0,) * (n - len(a)), b + (0,) * (n - len(b))
+    return (a > b) - (a < b)
+
+
+def resolve_families(listing):
+    """{family: {name, version, id, created}} for every family the listing has a match for."""
+    best = {}
+    for m in listing:
+        if not isinstance(m, dict) or not isinstance(m.get("id"), str):
+            continue
+        mid = m["id"].strip().lower()
+        provider, _, slug = mid.partition("/")
+        if not slug or ":" in slug:                    # ":free", ":thinking", ":beta", ... variants
+            continue
+        created = m.get("created")
+        created = created if isinstance(created, (int, float)) and not isinstance(created, bool) else 0
+        for key, (prov, patterns, template) in MODEL_FAMILIES.items():
+            if provider != prov:
+                continue
+            for pattern in patterns:
+                hit = re.fullmatch(pattern, slug)
+                if not hit:
+                    continue
+                text = hit.group(1)
+                version = _version(text)
+                cur = best.get(key)
+                order = 1 if cur is None else _cmp(version, cur[0])
+                if order > 0 or (order == 0 and created > cur[1]["created"]):
+                    best[key] = (version, {"name": template.format(v=text), "version": text,
+                                           "id": m["id"].strip(), "created": int(created)})
+                break
+    return {key: best[key][1] for key in MODEL_FAMILIES if key in best}
+
+
+def fetch_models(previous=None):
+    """Latest stable model names per family, from a public model listing.
+
+    Never fatal (the run is not failed for it; problems go to meta.json as a note),
+    never goes backwards (a family whose new answer is an older version keeps the
+    newer one it had), and when the listing looks broken everything stays as it was.
+    A family the listing has nothing for keeps its previous entry; with none, the
+    page keeps the name written in its HTML.
     """
-    fallback = (previous or {}).get("gemini_flash") if isinstance(previous, dict) else None
+    previous = previous if isinstance(previous, dict) else {}
+    old = previous.get("families") if isinstance(previous.get("families"), dict) else {}
+    old = {k: v for k, v in old.items() if isinstance(v, dict) and isinstance(v.get("name"), str) and v["name"].strip()}
+    legacy = previous.get("gemini_flash") if isinstance(previous.get("gemini_flash"), str) else None
+    if "gemini-flash" not in old and legacy and _version(legacy):
+        # models.json from before families existed: its one name still counts.
+        old["gemini-flash"] = {"name": legacy, "version": ".".join(map(str, _version(legacy)))}
+
+    families, updated, problem = dict(old), previous.get("updated"), None
     try:
         data = request_json(MODELS_URL, auth=False)
-        candidates = []
-        for m in data.get("data", []):
-            mid = (m.get("id") or "").lower()
-            if not mid.startswith("google/gemini") or "flash" not in mid:
+        listing = data.get("data") if isinstance(data, dict) else None
+        if not isinstance(listing, list) or len(listing) < MIN_LISTING:
+            raise GiveUp(f"the model listing looks broken ({len(listing) if isinstance(listing, list) else 'no'} entries)")
+        found = resolve_families(listing)
+        if not found:
+            raise GiveUp("the model listing had none of the model families")
+        for key, entry in found.items():
+            before = old.get(key)
+            was = _version(before.get("version") or before.get("name")) if before else None
+            if was and _cmp(was, _version(entry["version"])) > 0:
+                log(f"  {key}: listing says {entry['name']}, older than {before['name']}; keeping {before['name']}")
                 continue
-            if any(k in mid for k in ["lite", "image", "preview", "batch", "thinking"]):
-                continue
-            match = re.search(r"gemini[ -]?(\d+(?:\.\d+)*)[ -]?flash", mid)
-            if match:
-                version = tuple(map(int, match.group(1).split(".")))
-                name = re.sub(r"^Google:\s*", "", m.get("name") or "").strip()
-                if name:
-                    candidates.append((version, name))
-        if candidates:
-            candidates.sort(key=lambda x: x[0], reverse=True)
-            return {"gemini_flash": candidates[0][1]}
-        log("  model listing had no Gemini Flash entry; keeping the previous name")
-    except Exception as e:  # noqa: BLE001
-        log(f"  model listing unavailable; keeping the previous name: {e}")
-    return {"gemini_flash": fallback or "Gemini Flash"}
+            families[key] = entry
+        missing = [k for k in MODEL_FAMILIES if k not in found]
+        if missing:
+            problem = "no current model found for " + ", ".join(missing) + "; kept what was there"
+            log(f"  models: {problem}")
+        updated = now_iso()
+    except Exception as e:  # noqa: BLE001 - a model name is never worth failing the run for
+        problem = f"model listing unavailable, kept the previous names: {str(e)[:200]}"
+        log(f"  models: {problem}")
+    if problem:
+        _notes["models"] = problem
+
+    out = {"gemini_flash": (families.get("gemini-flash") or {}).get("name") or legacy or "Gemini Flash"}
+    if updated:
+        out["updated"] = updated
+    out["source"] = MODELS_URL
+    # Families in the table's order; an entry the table does not know (a family that was
+    # removed, or one added by hand) is left alone and kept at the end.
+    order = [k for k in MODEL_FAMILIES if k in families] + sorted(k for k in families if k not in MODEL_FAMILIES)
+    out["families"] = {k: families[k] for k in order}
+    return out
 
 
 def read_json(name):
@@ -345,6 +450,7 @@ def main():
     old_sets = old_meta.get("datasets") if isinstance(old_meta.get("datasets"), dict) else {}
     stamp = now_iso()
     datasets, failed = {}, []
+    _notes.clear()
 
     plan = [
         ("repos", lambda old: fetch_repos(), True),
@@ -373,6 +479,8 @@ def main():
                 continue
             changed = write_json(name, new)
             entry.update(count=len(new) if is_list else 1, updated_at=stamp)
+            if name in _notes:
+                entry["note"] = _notes[name]
             print(f"  {name}: {entry['count']} item(s){'' if changed else ' (unchanged)'}")
         except Exception as e:  # noqa: BLE001 - one dataset must not sink the others
             entry.update(status="failed", error=str(e)[:300])

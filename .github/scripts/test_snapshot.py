@@ -82,6 +82,163 @@ class TrimRepoTest(unittest.TestCase):
 
 
 
+# A cut-down copy of OpenRouter's GET /api/v1/models, with the tricky ids that matter:
+# newer previews / experiments, mini / nano / lite / image / chat / pro side models,
+# ":free" / ":thinking" / ":beta" / ":online" variants, dated snapshots, the old Claude
+# order (version before family) and unrelated providers as filler. Only id, name and
+# created are used by snapshot.py.
+def _m(mid, name, created):
+    return {"id": mid, "name": name, "created": created, "context_length": 128000,
+            "pricing": {"prompt": "0.000001", "completion": "0.000002"}}
+
+
+MODEL_LISTING = [
+    # Anthropic
+    _m("anthropic/claude-opus-4.6", "Anthropic: Claude Opus 4.6", 1786000000),
+    _m("anthropic/claude-opus-4.5", "Anthropic: Claude Opus 4.5", 1764000000),
+    _m("anthropic/claude-opus-4.1", "Anthropic: Claude Opus 4.1", 1754400000),
+    _m("anthropic/claude-opus-4", "Anthropic: Claude Opus 4", 1747900000),
+    _m("anthropic/claude-3-opus", "Anthropic: Claude 3 Opus", 1709600000),
+    _m("anthropic/claude-3-opus:beta", "Anthropic: Claude 3 Opus (self-moderated)", 1709600000),
+    _m("anthropic/claude-sonnet-4.5", "Anthropic: Claude Sonnet 4.5", 1759200000),
+    _m("anthropic/claude-sonnet-4", "Anthropic: Claude Sonnet 4", 1747900000),
+    _m("anthropic/claude-3.7-sonnet", "Anthropic: Claude 3.7 Sonnet", 1740400000),
+    _m("anthropic/claude-3.7-sonnet:thinking", "Anthropic: Claude 3.7 Sonnet (thinking)", 1740400000),
+    _m("anthropic/claude-3.5-sonnet-20240620", "Anthropic: Claude 3.5 Sonnet (2024-06-20)", 1718800000),
+    _m("anthropic/claude-3.5-sonnet", "Anthropic: Claude 3.5 Sonnet", 1729600000),
+    _m("anthropic/claude-haiku-4.5", "Anthropic: Claude Haiku 4.5", 1760600000),
+    _m("anthropic/claude-3.5-haiku", "Anthropic: Claude 3.5 Haiku", 1730400000),
+    _m("anthropic/claude-3-haiku", "Anthropic: Claude 3 Haiku", 1710300000),
+    # Google
+    _m("google/gemini-3.8-flash-preview-11-2026", "Google: Gemini 3.8 Flash Preview", 1794000000),
+    _m("google/gemini-3.8-flash-lite", "Google: Gemini 3.8 Flash Lite", 1793000000),
+    _m("google/gemini-3.7-flash", "Google: Gemini 3.7 Flash", 1788000000),
+    _m("google/gemini-3.7-flash-image-preview", "Google: Gemini 3.7 Flash Image (Nano Banana)", 1789000000),
+    _m("google/gemini-3.7-flash-thinking", "Google: Gemini 3.7 Flash Thinking", 1789500000),
+    _m("google/gemini-3.5-flash-001", "Google: Gemini 3.5 Flash", 1775000000),
+    _m("google/gemini-2.5-flash", "Google: Gemini 2.5 Flash", 1750000000),
+    _m("google/gemini-2.5-flash-lite", "Google: Gemini 2.5 Flash Lite", 1753000000),
+    _m("google/gemini-2.5-flash-image-preview", "Google: Gemini 2.5 Flash Image Preview", 1756000000),
+    _m("google/gemini-2.0-flash-001", "Google: Gemini 2.0 Flash", 1738700000),
+    _m("google/gemini-2.0-flash-exp:free", "Google: Gemini 2.0 Flash Experimental (free)", 1733900000),
+    _m("google/gemini-4-pro-preview", "Google: Gemini 4 Pro Preview", 1794500000),
+    _m("google/gemini-3.5-pro", "Google: Gemini 3.5 Pro", 1780000000),
+    _m("google/gemini-3-pro-preview", "Google: Gemini 3 Pro Preview", 1763400000),
+    _m("google/gemini-2.5-pro", "Google: Gemini 2.5 Pro", 1750200000),
+    _m("google/gemini-2.5-pro-preview-05-06", "Google: Gemini 2.5 Pro Preview 05-06", 1746600000),
+    _m("google/gemini-2.5-pro-exp-03-25", "Google: Gemini 2.5 Pro Experimental", 1742900000),
+    _m("google/gemma-3-27b-it", "Google: Gemma 3 27B", 1741800000),
+    _m("google/gemma-3-27b-it:free", "Google: Gemma 3 27B (free)", 1741800000),
+    # OpenAI
+    _m("openai/gpt-5.2-chat", "OpenAI: GPT-5.2 Chat", 1792000000),
+    _m("openai/gpt-5.2-pro", "OpenAI: GPT-5.2 Pro", 1792000000),
+    _m("openai/gpt-5.1", "OpenAI: GPT-5.1", 1763100000),
+    _m("openai/gpt-5.1-chat", "OpenAI: GPT-5.1 Chat", 1763100000),
+    _m("openai/gpt-5.1-codex", "OpenAI: GPT-5.1-Codex", 1763100000),
+    _m("openai/gpt-5.1-codex-mini", "OpenAI: GPT-5.1-Codex-Mini", 1763100000),
+    _m("openai/gpt-5.1-codex-max", "OpenAI: GPT-5.1-Codex-Max", 1764000000),
+    _m("openai/gpt-5", "OpenAI: GPT-5", 1754600000),
+    _m("openai/gpt-5-mini", "OpenAI: GPT-5 Mini", 1754600000),
+    _m("openai/gpt-5-nano", "OpenAI: GPT-5 Nano", 1754600000),
+    _m("openai/gpt-5-chat", "OpenAI: GPT-5 Chat", 1754600000),
+    _m("openai/gpt-5-pro", "OpenAI: GPT-5 Pro", 1759700000),
+    _m("openai/gpt-5-codex", "OpenAI: GPT-5 Codex", 1758200000),
+    _m("openai/gpt-5-image", "OpenAI: GPT-5 Image", 1760000000),
+    _m("openai/gpt-4.1", "OpenAI: GPT-4.1", 1744700000),
+    _m("openai/gpt-4.1-mini", "OpenAI: GPT-4.1 Mini", 1744700000),
+    _m("openai/gpt-4o", "OpenAI: GPT-4o", 1715400000),
+    _m("openai/gpt-4o-2024-11-20", "OpenAI: GPT-4o (2024-11-20)", 1732100000),
+    _m("openai/gpt-4o-mini", "OpenAI: GPT-4o-mini", 1721300000),
+    _m("openai/gpt-4o:extended", "OpenAI: GPT-4o (extended)", 1715400000),
+    _m("openai/gpt-4-turbo", "OpenAI: GPT-4 Turbo", 1712600000),
+    _m("openai/gpt-3.5-turbo", "OpenAI: GPT-3.5 Turbo", 1685200000),
+    _m("openai/gpt-oss-120b", "OpenAI: gpt-oss-120b", 1754400000),
+    _m("openai/gpt-5.1:online", "OpenAI: GPT-5.1 (online)", 1763200000),
+    _m("openai/o3-pro", "OpenAI: o3 Pro", 1749600000),
+    _m("openai/o3", "OpenAI: o3", 1744800000),
+    _m("openai/o4-mini", "OpenAI: o4 Mini", 1744800000),
+    _m("openai/codex-mini", "OpenAI: Codex Mini", 1747400000),
+    # xAI
+    _m("x-ai/grok-4.1-fast", "xAI: Grok 4.1 Fast", 1763700000),
+    _m("x-ai/grok-4-fast", "xAI: Grok 4 Fast", 1758200000),
+    _m("x-ai/grok-4", "xAI: Grok 4", 1752200000),
+    _m("x-ai/grok-3", "xAI: Grok 3", 1744000000),
+    _m("x-ai/grok-3-mini", "xAI: Grok 3 Mini", 1744000000),
+    _m("x-ai/grok-code-fast-1", "xAI: Grok Code Fast 1", 1756200000),
+    # everyone else (filler; none of it may match a family)
+    _m("meta-llama/llama-4-maverick", "Meta: Llama 4 Maverick", 1743900000),
+    _m("meta-llama/llama-3.3-70b-instruct", "Meta: Llama 3.3 70B Instruct", 1733500000),
+    _m("mistralai/mistral-large-2411", "Mistral Large 2411", 1731900000),
+    _m("mistralai/mistral-medium-3.1", "Mistral: Mistral Medium 3.1", 1755100000),
+    _m("deepseek/deepseek-chat-v3.1", "DeepSeek: DeepSeek V3.1", 1755800000),
+    _m("deepseek/deepseek-r1", "DeepSeek: R1", 1737400000),
+    _m("qwen/qwen3-coder", "Qwen: Qwen3 Coder 480B A35B", 1753200000),
+    _m("qwen/qwen3-max", "Qwen: Qwen3 Max", 1758700000),
+    _m("perplexity/sonar", "Perplexity: Sonar", 1738000000),
+    _m("perplexity/sonar-pro", "Perplexity: Sonar Pro", 1741300000),
+    _m("perplexity/sonar-reasoning-pro", "Perplexity: Sonar Reasoning Pro", 1741300000),
+    _m("moonshotai/kimi-k2", "MoonshotAI: Kimi K2", 1752200000),
+    _m("z-ai/glm-4.6", "Z.AI: GLM 4.6", 1759200000),
+    _m("openrouter/auto", "Auto Router", 1699400000),
+    _m("someone/claude-opus-9", "Not Anthropic: a fine-tune with a borrowed name", 1795000000),
+    # junk an API can send: must be skipped, not crash
+    None, 5, {"name": "no id"}, {"id": 7}, {"id": "anthropic/"}, {"id": "google/gemini-3.6-flash", "created": "soon"},
+]
+
+# What the fixture must resolve to.
+EXPECTED_FAMILIES = {
+    "claude-opus": ("Claude Opus 4.6", "anthropic/claude-opus-4.6"),
+    "claude-sonnet": ("Claude Sonnet 4.5", "anthropic/claude-sonnet-4.5"),
+    "claude-haiku": ("Claude Haiku 4.5", "anthropic/claude-haiku-4.5"),
+    "gemini-pro": ("Gemini 3.5 Pro", "google/gemini-3.5-pro"),
+    "gemini-flash": ("Gemini 3.7 Flash", "google/gemini-3.7-flash"),
+    "gpt": ("GPT-5.1", "openai/gpt-5.1"),
+    "gpt-codex": ("GPT-5.1-Codex", "openai/gpt-5.1-codex"),
+    "grok": ("Grok 4", "x-ai/grok-4"),
+}
+
+
+class ModelFamiliesTest(unittest.TestCase):
+    """The picking rules on their own, without a server."""
+
+    def resolve(self, *ids):
+        return snapshot.resolve_families([_m(mid, mid, 1700000000 + i) for i, mid in enumerate(ids)])
+
+    def test_the_fixture_resolves_every_family(self):
+        got = snapshot.resolve_families(MODEL_LISTING)
+        self.assertEqual({k: (v["name"], v["id"]) for k, v in got.items()}, EXPECTED_FAMILIES)
+        self.assertEqual(list(got), list(snapshot.MODEL_FAMILIES))          # table order
+        self.assertEqual(got["claude-opus"], {"name": "Claude Opus 4.6", "version": "4.6",
+                                              "id": "anthropic/claude-opus-4.6", "created": 1786000000})
+
+    def test_versions_compare_as_numbers(self):
+        got = self.resolve("anthropic/claude-opus-4.10", "anthropic/claude-opus-4.9", "anthropic/claude-opus-4.2")
+        self.assertEqual(got["claude-opus"]["name"], "Claude Opus 4.10")
+        self.assertEqual(self.resolve("openai/gpt-5", "openai/gpt-4.1")["gpt"]["name"], "GPT-5")
+
+    def test_old_claude_order_counts(self):
+        got = self.resolve("anthropic/claude-3.5-sonnet", "anthropic/claude-3.7-sonnet", "anthropic/claude-3.7-sonnet:thinking")
+        self.assertEqual(got["claude-sonnet"], {"name": "Claude Sonnet 3.7", "version": "3.7",
+                                                "id": "anthropic/claude-3.7-sonnet", "created": 1700000001})
+        got = self.resolve("anthropic/claude-3.7-sonnet", "anthropic/claude-sonnet-4")
+        self.assertEqual(got["claude-sonnet"]["name"], "Claude Sonnet 4")
+
+    def test_side_models_never_count(self):
+        got = self.resolve("google/gemini-9-flash-preview", "google/gemini-9-flash-lite", "google/gemini-9-flash-exp:free",
+                           "google/gemini-9-flash-image-preview", "google/gemini-9-flash-thinking", "google/gemini-9-flash-latest",
+                           "openai/gpt-9-mini", "openai/gpt-9-nano", "openai/gpt-9-chat", "openai/gpt-9o", "openai/gpt-9-2030-01-01",
+                           "openai/gpt-9-codex-mini", "anthropic/claude-opus-9-20300101", "anthropic/claude-opus-9:beta",
+                           "x-ai/grok-9-fast", "other/gpt-9", "google/gemini-1.5-flash")
+        self.assertEqual({k: v["name"] for k, v in got.items()}, {"gemini-flash": "Gemini 1.5 Flash"})
+
+    def test_same_version_goes_to_the_newest_entry(self):
+        listing = [_m("google/gemini-2.0-flash", "a", 100), _m("google/gemini-2.0-flash-001", "b", 200),
+                   _m("google/gemini-2.0-flash-002", "c", 150)]
+        self.assertEqual(snapshot.resolve_families(listing)["gemini-flash"]["id"], "google/gemini-2.0-flash-001")
+        self.assertEqual(snapshot.resolve_families(listing)["gemini-flash"]["name"], "Gemini 2.0 Flash")
+
+
+
 
 def repo(i, owner="someone"):
     return {"name": f"r{i}", "full_name": f"{owner}/r{i}", "html_url": f"https://github.com/{owner}/r{i}",
@@ -98,9 +255,7 @@ class FakeGitHub:
         self.following = [{"login": f"u{i}", "html_url": f"https://github.com/u{i}",
                            "avatar_url": f"https://avatars.example/u{i}"} for i in range(130)]
         self.details = {f"u{i}": {"name": f"User {i}", "bio": f"bio {i}" if i % 2 else None} for i in range(130)}
-        self.models = {"data": [{"id": "google/gemini-3.7-flash", "name": "Google: Gemini 3.7 Flash"},
-                                {"id": "google/gemini-3.7-flash-lite", "name": "Google: Gemini 3.7 Flash Lite"},
-                                {"id": "google/gemini-2.5-flash", "name": "Google: Gemini 2.5 Flash"}]}
+        self.models = {"data": list(MODEL_LISTING)}
         self.faults = {}        # path prefix -> list of faults, consumed one per request
         self.always = {}        # path prefix -> fault applied to every request
         self.page_cap = None    # serve at most this many items per page, whatever per_page says
@@ -222,9 +377,13 @@ class SnapshotRunTest(unittest.TestCase):
         self.assertEqual(people[1], {"login": "u1", "html_url": "https://github.com/u1",
                                      "avatar_url": "https://avatars.example/u1", "name": "User 1", "bio": "bio 1"})
         self.assertIsNone(people[0]["bio"])
-        self.assertEqual(self.load("models"), {"gemini_flash": "Gemini 3.7 Flash"})
+        models = self.load("models")
+        self.assertEqual(models["gemini_flash"], "Gemini 3.7 Flash")     # the old key, for older pages
+        self.assertEqual({k: (v["name"], v["id"]) for k, v in models["families"].items()}, EXPECTED_FAMILIES)
+        self.assertRegex(models["updated"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         meta = self.load("meta")
         self.assertTrue(meta["ok"])
+        self.assertNotIn("note", meta["datasets"]["models"])
         self.assertEqual({k: v["status"] for k, v in meta["datasets"].items()},
                          {"repos": "ok", "starred": "ok", "following": "ok", "models": "ok"})
         self.assertEqual(meta["datasets"]["starred"]["count"], 250)
@@ -332,11 +491,81 @@ class SnapshotRunTest(unittest.TestCase):
         self.assertEqual(snapshot.main(), 0)
         self.assertEqual(self.load("following")[1]["name"], "User 1")   # kept from the run before
 
-    def test_model_listing_down_keeps_previous_name(self):
+    # ---- model names ------------------------------------------------------
+
+    def save(self, name, data):
+        with open(os.path.join(self.dir, name + ".json"), "w", encoding="utf-8") as f:
+            json.dump(data, f)
+
+    def test_model_listing_down_keeps_previous_names(self):
         self.assertEqual(snapshot.main(), 0)
+        before = self.load("models")
         self.gh.always["/models"] = ("status", 500)
+        self.assertEqual(snapshot.main(), 0)                     # never fails the run...
+        self.assertEqual(self.load("models"), before)            # ...names and "updated" stay as they were
+        self.assertEqual(self.load("models")["gemini_flash"], "Gemini 3.7 Flash")
+        meta = self.load("meta")
+        self.assertTrue(meta["ok"])
+        self.assertIn("kept the previous names", meta["datasets"]["models"]["note"])
+        self.assertEqual(self.bundle()["models"], before)
+
+    def test_first_run_without_a_listing_writes_the_old_key(self):
+        self.gh.always["/models"] = ("status", 404)
         self.assertEqual(snapshot.main(), 0)
-        self.assertEqual(self.load("models"), {"gemini_flash": "Gemini 3.7 Flash"})
+        models = self.load("models")
+        self.assertEqual(models["gemini_flash"], "Gemini Flash")
+        self.assertEqual(models["families"], {})                 # the page keeps its own text
+        self.assertNotIn("updated", models)                      # never checked, so no date
+
+    def test_a_broken_listing_changes_nothing(self):
+        self.assertEqual(snapshot.main(), 0)
+        before = self.load("models")
+        few = [_m("anthropic/claude-opus-9", "x", 1), _m("google/gemini-9-flash", "y", 1)]
+        for body in ({"data": few}, {"data": {"not": "a list"}}, [MODEL_LISTING], {"error": "nope"}, {"data": []}):
+            self.gh.models = body
+            self.assertEqual(snapshot.main(), 0, body)
+            self.assertEqual(self.load("models"), before, body)
+            self.assertIn("looks broken", self.load("meta")["datasets"]["models"]["note"])
+
+    def test_names_never_go_backwards(self):
+        self.save("models", {"gemini_flash": "Gemini 3.7 Flash", "updated": "2026-11-01T06:20:00Z", "families": {
+            "claude-opus": {"name": "Claude Opus 4.7", "version": "4.7", "id": "anthropic/claude-opus-4.7", "created": 1790000000},
+            "gpt": {"name": "GPT-5", "version": "5", "id": "openai/gpt-5", "created": 1754600000},
+        }})
+        self.assertEqual(snapshot.main(), 0)
+        fams = self.load("models")["families"]
+        self.assertEqual(fams["claude-opus"]["name"], "Claude Opus 4.7")     # 4.6 in the listing would be a step back
+        self.assertEqual(fams["claude-opus"]["id"], "anthropic/claude-opus-4.7")
+        self.assertEqual(fams["gpt"]["name"], "GPT-5.1")                      # moving forward is fine
+        self.assertNotEqual(self.load("models")["updated"], "2026-11-01T06:20:00Z")
+
+    def test_a_models_json_from_before_families(self):
+        self.save("models", {"gemini_flash": "Gemini 3.9 Flash"})          # newer than anything listed
+        self.assertEqual(snapshot.main(), 0)
+        models = self.load("models")
+        self.assertEqual(models["gemini_flash"], "Gemini 3.9 Flash")
+        self.assertEqual(models["families"]["gemini-flash"]["name"], "Gemini 3.9 Flash")
+        self.assertEqual(models["families"]["claude-opus"]["name"], "Claude Opus 4.6")
+        self.save("models", {"gemini_flash": "Gemini 2.5 Flash"})          # older: replaced
+        self.assertEqual(snapshot.main(), 0)
+        self.assertEqual(self.load("models")["gemini_flash"], "Gemini 3.7 Flash")
+
+    def test_a_family_missing_from_the_listing_keeps_its_name(self):
+        self.assertEqual(snapshot.main(), 0)
+        self.gh.models = {"data": [m for m in MODEL_LISTING if not (isinstance(m, dict) and str(m.get("id")).startswith("x-ai/"))]}
+        self.gh.models["data"].append(_m("anthropic/claude-opus-4.8", "Anthropic: Claude Opus 4.8", 1795000000))
+        self.assertEqual(snapshot.main(), 0)
+        fams = self.load("models")["families"]
+        self.assertEqual(fams["grok"]["name"], "Grok 4")                     # kept from the run before
+        self.assertEqual(fams["claude-opus"]["name"], "Claude Opus 4.8")      # the rest still moved on
+        self.assertIn("grok", self.load("meta")["datasets"]["models"]["note"])
+
+    def test_hand_added_entries_survive(self):
+        self.save("models", {"families": {"my-pin": {"name": "Something Else 1"}}})
+        self.assertEqual(snapshot.main(), 0)
+        fams = self.load("models")["families"]
+        self.assertEqual(fams["my-pin"], {"name": "Something Else 1"})
+        self.assertEqual(list(fams)[-1], "my-pin")
 
     # ---- real failures: keep what we have, say so -------------------------
 
