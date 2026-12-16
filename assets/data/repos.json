@@ -1,5 +1,18 @@
 [
   {
+    "name": "pokemon-red-builder",
+    "full_name": "h0tp-ftw/pokemon-red-builder",
+    "description": "One-file Windows installer that builds Pokémon Red from the pret/pokered disassembly into a clean, ready-to-mod folder",
+    "html_url": "https://github.com/h0tp-ftw/pokemon-red-builder",
+    "language": null,
+    "stargazers_count": 0,
+    "forks_count": 0,
+    "fork": true,
+    "owner": {
+      "login": "h0tp-ftw"
+    }
+  },
+  {
     "name": "ankimon",
     "full_name": "h0tp-ftw/ankimon",
     "description": "Ankimon  - an Anki Addon to Gamify your learning experience! EXPERIMENTAL branch!",
