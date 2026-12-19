@@ -1,5 +1,18 @@
 [
   {
+    "name": "ankimon",
+    "full_name": "h0tp-ftw/ankimon",
+    "description": "Ankimon  - an Anki Addon to Gamify your learning experience! EXPERIMENTAL branch!",
+    "html_url": "https://github.com/h0tp-ftw/ankimon",
+    "language": "Python",
+    "stargazers_count": 83,
+    "forks_count": 37,
+    "fork": true,
+    "owner": {
+      "login": "h0tp-ftw"
+    }
+  },
+  {
     "name": "pokemon-red-builder",
     "full_name": "h0tp-ftw/pokemon-red-builder",
     "description": "One-file Windows installer that builds Pokémon Red from the pret/pokered disassembly into a clean, ready-to-mod folder",
@@ -7,19 +20,6 @@
     "language": null,
     "stargazers_count": 0,
     "forks_count": 0,
-    "fork": true,
-    "owner": {
-      "login": "h0tp-ftw"
-    }
-  },
-  {
-    "name": "ankimon",
-    "full_name": "h0tp-ftw/ankimon",
-    "description": "Ankimon  - an Anki Addon to Gamify your learning experience! EXPERIMENTAL branch!",
-    "html_url": "https://github.com/h0tp-ftw/ankimon",
-    "language": "Python",
-    "stargazers_count": 83,
-    "forks_count": 36,
     "fork": true,
     "owner": {
       "login": "h0tp-ftw"
