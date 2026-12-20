@@ -5,8 +5,8 @@
     "description": "Author is duckbill ",
     "html_url": "https://github.com/rashevskyv/dbi",
     "language": "Python",
-    "stargazers_count": 3024,
-    "forks_count": 136,
+    "stargazers_count": 3026,
+    "forks_count": 137,
     "fork": false,
     "owner": {
       "login": "rashevskyv"
@@ -18,8 +18,8 @@
     "description": "Non-autoregressive System 1 decision engine. Typed choice, score and yes/no decisions over any text in a single forward pass, in 100+ languages, with a router that picks the right checkpoint per request.",
     "html_url": "https://github.com/NandhaKishorM/laya",
     "language": "Python",
-    "stargazers_count": 36428,
-    "forks_count": 3262,
+    "stargazers_count": 36442,
+    "forks_count": 3260,
     "fork": false,
     "owner": {
       "login": "NandhaKishorM"
@@ -57,8 +57,8 @@
     "description": "Firecrawl is the knowledge infrastructure to make your agents smarter. It connects your agents to the web, and to Alexandria, our library of everything else.",
     "html_url": "https://github.com/firecrawl/firecrawl",
     "language": "TypeScript",
-    "stargazers_count": 221852,
-    "forks_count": 11679,
+    "stargazers_count": 222153,
+    "forks_count": 11690,
     "fork": false,
     "owner": {
       "login": "firecrawl"
@@ -70,8 +70,8 @@
     "description": "The agent that grows with you",
     "html_url": "https://github.com/NousResearch/hermes-agent",
     "language": "Python",
-    "stargazers_count": 274405,
-    "forks_count": 62701,
+    "stargazers_count": 274716,
+    "forks_count": 62781,
     "fork": false,
     "owner": {
       "login": "NousResearch"
@@ -122,8 +122,8 @@
     "description": "Podman: A tool for managing OCI containers and pods.",
     "html_url": "https://github.com/podman-container-tools/podman",
     "language": "Go",
-    "stargazers_count": 33545,
-    "forks_count": 3512,
+    "stargazers_count": 33549,
+    "forks_count": 3513,
     "fork": false,
     "owner": {
       "login": "podman-container-tools"
@@ -135,8 +135,8 @@
     "description": "The AI that really does things. Any OS. Any Platform. The lobster way. 🦞 ",
     "html_url": "https://github.com/openclaw/openclaw",
     "language": "TypeScript",
-    "stargazers_count": 396439,
-    "forks_count": 83256,
+    "stargazers_count": 396501,
+    "forks_count": 83254,
     "fork": false,
     "owner": {
       "login": "openclaw"
@@ -161,8 +161,8 @@
     "description": ":house_with_garden: Open source home automation that puts local control and privacy first.",
     "html_url": "https://github.com/home-assistant/core",
     "language": "Python",
-    "stargazers_count": 93008,
-    "forks_count": 39568,
+    "stargazers_count": 93031,
+    "forks_count": 39567,
     "fork": false,
     "owner": {
       "login": "home-assistant"
@@ -200,8 +200,8 @@
     "description": "Bazzite makes gaming and everyday use smoother and simpler across desktop PCs, handhelds, tablets, and home theater PCs.",
     "html_url": "https://github.com/ublue-os/bazzite",
     "language": "Just",
-    "stargazers_count": 9498,
-    "forks_count": 1199,
+    "stargazers_count": 9505,
+    "forks_count": 1198,
     "fork": false,
     "owner": {
       "login": "ublue-os"
@@ -213,8 +213,8 @@
     "description": "Bitwarden infrastructure/backend (API, database, Docker, etc).",
     "html_url": "https://github.com/bitwarden/server",
     "language": "C#",
-    "stargazers_count": 20863,
-    "forks_count": 1878,
+    "stargazers_count": 20871,
+    "forks_count": 1879,
     "fork": false,
     "owner": {
       "login": "bitwarden"
@@ -226,8 +226,8 @@
     "description": "Virtual whiteboard for sketching hand-drawn like diagrams",
     "html_url": "https://github.com/excalidraw/excalidraw",
     "language": "TypeScript",
-    "stargazers_count": 137673,
-    "forks_count": 16680,
+    "stargazers_count": 137714,
+    "forks_count": 16682,
     "fork": false,
     "owner": {
       "login": "excalidraw"
@@ -239,7 +239,7 @@
     "description": "Vesktop is a custom Discord App aiming to give you better performance and improve linux support",
     "html_url": "https://github.com/Vencord/Vesktop",
     "language": "TypeScript",
-    "stargazers_count": 8726,
+    "stargazers_count": 8727,
     "forks_count": 518,
     "fork": false,
     "owner": {
@@ -265,8 +265,8 @@
     "description": "😸 Soothing pastel theme for the high-spirited!",
     "html_url": "https://github.com/catppuccin/catppuccin",
     "language": "TypeScript",
-    "stargazers_count": 20035,
-    "forks_count": 364,
+    "stargazers_count": 20041,
+    "forks_count": 365,
     "fork": false,
     "owner": {
       "login": "catppuccin"
@@ -278,8 +278,8 @@
     "description": "AnkiDroid: Anki flashcards on Android. Your secret trick to achieve superhuman information retention.",
     "html_url": "https://github.com/ankidroid/Anki-Android",
     "language": "Kotlin",
-    "stargazers_count": 12503,
-    "forks_count": 3111,
+    "stargazers_count": 12508,
+    "forks_count": 3118,
     "fork": false,
     "owner": {
       "login": "ankidroid"
@@ -291,8 +291,8 @@
     "description": "Anki is a smart spaced repetition flashcard program",
     "html_url": "https://github.com/ankitects/anki",
     "language": "Rust",
-    "stargazers_count": 33590,
-    "forks_count": 3512,
+    "stargazers_count": 33610,
+    "forks_count": 3515,
     "fork": false,
     "owner": {
       "login": "ankitects"
@@ -304,8 +304,8 @@
     "description": "The Magic Mask for Android",
     "html_url": "https://github.com/topjohnwu/Magisk",
     "language": "Kotlin",
-    "stargazers_count": 64933,
-    "forks_count": 19880,
+    "stargazers_count": 64959,
+    "forks_count": 19898,
     "fork": false,
     "owner": {
       "login": "topjohnwu"
@@ -317,7 +317,7 @@
     "description": "Atmosphère is a work-in-progress customized firmware for the Nintendo Switch.",
     "html_url": "https://github.com/Atmosphere-NX/Atmosphere",
     "language": "C++",
-    "stargazers_count": 20597,
+    "stargazers_count": 20604,
     "forks_count": 1545,
     "fork": false,
     "owner": {
@@ -330,7 +330,7 @@
     "description": "Command-line tool to customize Spotify client. Supports Windows, macOS, and Linux.",
     "html_url": "https://github.com/spicetify/cli",
     "language": "JavaScript",
-    "stargazers_count": 25958,
+    "stargazers_count": 25970,
     "forks_count": 1038,
     "fork": false,
     "owner": {
@@ -343,8 +343,8 @@
     "description": "A TizenBrew module to remove ads and add support for SponsorBlock for your Tizen TV.",
     "html_url": "https://github.com/reisxd/TizenTube",
     "language": "JavaScript",
-    "stargazers_count": 2688,
-    "forks_count": 302,
+    "stargazers_count": 2696,
+    "forks_count": 303,
     "fork": false,
     "owner": {
       "login": "reisxd"
@@ -382,8 +382,8 @@
     "description": "uBlock Origin - An efficient blocker for Chromium and Firefox. Fast and lean.",
     "html_url": "https://github.com/gorhill/uBlock",
     "language": "JavaScript",
-    "stargazers_count": 70361,
-    "forks_count": 4495,
+    "stargazers_count": 70386,
+    "forks_count": 4497,
     "fork": false,
     "owner": {
       "login": "gorhill"
@@ -395,7 +395,7 @@
     "description": "The next generation Linux workstation, designed for reliability, performance, and sustainability.",
     "html_url": "https://github.com/ublue-os/bluefin",
     "language": "Shell",
-    "stargazers_count": 2661,
+    "stargazers_count": 2662,
     "forks_count": 265,
     "fork": false,
     "owner": {
@@ -434,7 +434,7 @@
     "description": "collection for free openai keys to use in your projects",
     "html_url": "https://github.com/dan1471/FREE-openai-api-keys",
     "language": null,
-    "stargazers_count": 5977,
+    "stargazers_count": 5978,
     "forks_count": 603,
     "fork": false,
     "owner": {
@@ -447,7 +447,7 @@
     "description": "Onigiri is an add-on that replaces the standard Anki interface with a modern, highly customizable, and personalized dashboard, completely transforming how Anki looks. ",
     "html_url": "https://github.com/thepeacemonk/Onigiri",
     "language": "Python",
-    "stargazers_count": 518,
+    "stargazers_count": 517,
     "forks_count": 31,
     "fork": false,
     "owner": {
@@ -460,8 +460,8 @@
     "description": "🌐 The browser built for your agents!",
     "html_url": "https://github.com/browseros-ai/BrowserOS",
     "language": "Rust",
-    "stargazers_count": 14738,
-    "forks_count": 1613,
+    "stargazers_count": 14752,
+    "forks_count": 1616,
     "fork": false,
     "owner": {
       "login": "browseros-ai"
@@ -473,8 +473,8 @@
     "description": "An open-source AI agent that brings the power of Gemini directly into your terminal.",
     "html_url": "https://github.com/google-gemini/gemini-cli",
     "language": "TypeScript",
-    "stargazers_count": 110078,
-    "forks_count": 15179,
+    "stargazers_count": 110127,
+    "forks_count": 15189,
     "fork": false,
     "owner": {
       "login": "google-gemini"
@@ -486,8 +486,8 @@
     "description": " Run Windows apps such as Microsoft Office/Adobe in Linux (Ubuntu/Fedora) and GNOME/KDE as if they were a part of the native OS, including Nautilus integration. Hard fork of https://github.com/Fmstrat/winapps/",
     "html_url": "https://github.com/winapps-org/winapps",
     "language": "Shell",
-    "stargazers_count": 16252,
-    "forks_count": 539,
+    "stargazers_count": 16257,
+    "forks_count": 540,
     "fork": false,
     "owner": {
       "login": "winapps-org"
@@ -512,7 +512,7 @@
     "description": "Anki add-on to help you keep track of your review activity",
     "html_url": "https://github.com/glutanimate/review-heatmap",
     "language": "Python",
-    "stargazers_count": 1320,
+    "stargazers_count": 1319,
     "forks_count": 105,
     "fork": false,
     "owner": {
@@ -564,8 +564,8 @@
     "description": "The Pokémon API",
     "html_url": "https://github.com/PokeAPI/pokeapi",
     "language": "Python",
-    "stargazers_count": 5521,
-    "forks_count": 1201,
+    "stargazers_count": 5523,
+    "forks_count": 1202,
     "fork": false,
     "owner": {
       "login": "PokeAPI"
@@ -577,8 +577,8 @@
     "description": "Transcribe on your own!",
     "html_url": "https://github.com/thewh1teagle/vibe",
     "language": "Rust",
-    "stargazers_count": 8491,
-    "forks_count": 620,
+    "stargazers_count": 8494,
+    "forks_count": 621,
     "fork": false,
     "owner": {
       "login": "thewh1teagle"
@@ -590,8 +590,8 @@
     "description": "Pear 🍐 is extension for music player",
     "html_url": "https://github.com/pear-devs/pear-desktop",
     "language": "TypeScript",
-    "stargazers_count": 34270,
-    "forks_count": 2102,
+    "stargazers_count": 34277,
+    "forks_count": 2103,
     "fork": false,
     "owner": {
       "login": "pear-devs"
