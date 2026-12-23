@@ -1,0 +1,1796 @@
+/* ============================================
+   FOUNDATION
+   Typography, layout rhythm, section headers, hero composition, floating nav,
+   theme switcher, setup sheet, footer and accessibility fixes.
+   Loads after styles.css and refines it; colours come only from the
+   Catppuccin --ctp-* variables, so all four flavours follow automatically.
+   ============================================ */
+
+/* ---------- 1. Tokens ---------- */
+
+:root {
+  /* Fluid type scale (min at ~360px, max at ~1440px) */
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-base: 1rem;
+  --fs-md: clamp(1.0625rem, 0.99rem + 0.3vw, 1.25rem);
+  --fs-lg: clamp(1.375rem, 1.2rem + 0.75vw, 1.875rem);
+  --fs-xl: clamp(2.125rem, 1.55rem + 2.45vw, 3.5rem);
+  --fs-display: clamp(3.75rem, min(2rem + 7vw, 17vh), 8.25rem);
+  /* The name in the hero: fills the column on phones, scales with the viewport on desktop. */
+  --fs-name: clamp(5.5rem, 30vw, 9.5rem);
+
+  /* Layout: 1180px column up to ~1600px wide, growing to 1344px on large screens */
+  --content: clamp(73.75rem, 22rem + 52vw, 84rem);
+  --gutter: clamp(1.25rem, 5vw, 3rem);
+  --section-space: clamp(4.5rem, 3rem + 6vw, 8.5rem);
+
+  /* Surfaces */
+  --hairline: color-mix(in srgb, var(--ctp-text) 10%, transparent);
+  --hairline-strong: color-mix(in srgb, var(--ctp-text) 18%, transparent);
+  --surface-quiet: color-mix(in srgb, var(--ctp-mantle) 62%, transparent);
+  /* Raised card surface — the same recipe as the showcase cards (--sc-surface), so the
+     setup sheet and the project/people cards read as one family. */
+  --surface-card: color-mix(in srgb, var(--ctp-surface0) 34%, var(--ctp-base));
+  --sheen: color-mix(in srgb, var(--ctp-text) 5%, transparent);
+  --radius-card: 18px;
+  --surface-float: color-mix(in srgb, var(--ctp-mantle) 82%, transparent);
+  --tint: color-mix(in srgb, var(--ctp-text) 7%, transparent);
+  --accent-tint: color-mix(in srgb, var(--accent) 15%, transparent);
+  --accent-text: var(--accent);
+  /* Small secondary text (captions, mono labels). Latte steps up one shade to keep AA. */
+  --caption: var(--ctp-subtext0);
+  --shade: color-mix(in srgb, var(--ctp-crust) 72%, transparent);
+  --shadow-float: 0 1px 2px color-mix(in srgb, var(--ctp-crust) 40%, transparent), 0 12px 32px -12px var(--shade);
+  --shadow-lift: 0 1px 0 color-mix(in srgb, var(--ctp-text) 6%, transparent) inset, 0 40px 80px -32px var(--shade), 0 16px 32px -20px var(--shade);
+
+  /* North-east arrow for outbound links, drawn as a mask so it takes the text colour */
+  --icon-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M8.5 7H17v8.5'/%3E%3C/svg%3E");
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 160ms;
+}
+
+:root[data-theme="latte"] {
+  /* Latte's blue is a touch light for small text on the cream base; deepen it to pass AA. */
+  --accent-text: color-mix(in srgb, var(--accent) 78%, var(--ctp-text));
+  --caption: var(--ctp-subtext1);
+  --surface-card: color-mix(in srgb, var(--ctp-base) 30%, white);
+  --sheen: color-mix(in srgb, white 70%, transparent);
+  --shade: color-mix(in srgb, var(--ctp-text) 22%, transparent);
+  --shadow-float: 0 1px 2px color-mix(in srgb, var(--ctp-text) 10%, transparent), 0 12px 32px -14px var(--shade);
+  --shadow-lift: 0 1px 0 color-mix(in srgb, var(--ctp-base) 80%, transparent) inset, 0 40px 80px -36px var(--shade), 0 16px 32px -22px var(--shade);
+}
+
+@media (min-width: 1024px) {
+  :root {
+    /* Room for the section rail on the right edge, mirrored on the left. */
+    --gutter: 5.5rem;
+    --fs-name: clamp(7rem, min(2.5rem + 9vw, 24vh), 12rem);
+  }
+}
+
+/* Per-section accent. --sec / --sec-2 are the raw Catppuccin colours (for rules, tints,
+   borders); --sec-text / --sec-2-text are safe for small text (in Latte they are mixed
+   towards the text colour until they clear 4.5:1). Cards inside a section can use them. */
+:root {
+  --sec: var(--accent);
+  --sec-2: var(--ctp-blue);
+  --sec-text: var(--accent-text);
+  --sec-2-text: var(--sec-2);
+}
+
+#my-setup {
+  --sec: var(--ctp-teal);
+  --sec-2: var(--ctp-sky);
+}
+
+#featured-projects {
+  --sec: var(--ctp-mauve);
+  --sec-2: var(--ctp-blue);
+}
+
+#surprise-section {
+  --sec: var(--ctp-yellow);
+  --sec-2: var(--ctp-peach);
+}
+
+#cool-people {
+  --sec: var(--ctp-pink);
+  --sec-2: var(--ctp-mauve);
+}
+
+#guestbook {
+  --sec: var(--ctp-green);
+  --sec-2: var(--ctp-teal);
+}
+
+#my-setup,
+#featured-projects,
+#surprise-section,
+#cool-people,
+#guestbook {
+  --sec-text: var(--sec);
+  --sec-2-text: var(--sec-2);
+  /* large display text (≥ 24px): may stay closer to the raw colour (3:1) */
+  --sec-display: var(--sec);
+  --sec-2-display: var(--sec-2);
+}
+
+:root[data-theme="latte"] #my-setup {
+  --sec-text: color-mix(in srgb, var(--sec) 55%, var(--ctp-text));
+  --sec-2-text: color-mix(in srgb, var(--sec-2) 40%, var(--ctp-text));
+  --sec-2-display: color-mix(in srgb, var(--sec-2) 75%, var(--ctp-text));
+}
+
+:root[data-theme="latte"] #featured-projects {
+  --sec-text: color-mix(in srgb, var(--sec) 95%, var(--ctp-text));
+  --sec-2-text: color-mix(in srgb, var(--sec-2) 90%, var(--ctp-text));
+}
+
+/* Latte's yellow turns ochre-brown once it is dark enough to read on the cream page,
+   so the Stars section runs peach → maroon there (yellow stays in the dark flavours). */
+:root[data-theme="latte"] #surprise-section {
+  --sec: var(--ctp-peach);
+  --sec-2: var(--ctp-maroon);
+  --sec-text: color-mix(in srgb, var(--ctp-peach) 45%, var(--ctp-text));
+  --sec-2-text: color-mix(in srgb, var(--ctp-maroon) 65%, var(--ctp-text));
+  --sec-display: color-mix(in srgb, var(--ctp-peach) 88%, var(--ctp-text));
+  --sec-2-display: var(--ctp-maroon);
+}
+
+:root[data-theme="latte"] #cool-people {
+  --sec-text: color-mix(in srgb, var(--sec) 35%, var(--ctp-text));
+  --sec-2-text: color-mix(in srgb, var(--sec-2) 95%, var(--ctp-text));
+  --sec-display: color-mix(in srgb, var(--sec) 70%, var(--ctp-text));
+}
+
+:root[data-theme="latte"] #guestbook {
+  --sec-text: color-mix(in srgb, var(--sec) 40%, var(--ctp-text));
+  --sec-2-text: color-mix(in srgb, var(--sec-2) 50%, var(--ctp-text));
+  --sec-display: color-mix(in srgb, var(--sec) 75%, var(--ctp-text));
+  --sec-2-display: color-mix(in srgb, var(--sec-2) 80%, var(--ctp-text));
+}
+
+/* ---------- 2. Global typography ---------- */
+
+html {
+  /* Off-screen reveal offsets must never widen the page (this was the 6px sideways scroll on phones). */
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: 1.5rem;
+}
+
+body {
+  font-size: var(--fs-base);
+  line-height: 1.65;
+  font-optical-sizing: auto;
+  /* Defaults (kern, liga, calt on) — left to font-variant-* so titles can opt out below. */
+  font-feature-settings: normal;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  /* Outfit's tt / fi / ff ligatures fuse letters in names like "anki-prettify". */
+  font-variant-ligatures: none;
+}
+
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--font-mono);
+}
+
+/* One calm, consistent focus ring (replaces the 3px ring + glow). */
+:focus-visible,
+button:focus-visible,
+a:focus-visible,
+.project-card:focus-visible,
+.search-input:focus-visible,
+.filter-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+/* Programmatic focus targets (skip link, section jumps) are landing spots, not controls. */
+.terminal-cli-input:focus-visible,
+:is(main, section, header, footer)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+/* Reading progress: a quiet 2px line rather than a glowing bar. */
+.scroll-progress {
+  height: 2px;
+  background: linear-gradient(90deg, var(--ctp-mauve), var(--ctp-blue));
+  box-shadow: none;
+}
+
+/* Skip link — first tab stop on the page */
+.skip-link {
+  position: fixed !important;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 10000;
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--ctp-mantle);
+  color: var(--ctp-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+  box-shadow: var(--shadow-float);
+  transform: translateY(-200%);
+  transition: transform var(--t-fast) var(--ease-out);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.skip-link::after,
+.scroll-cue::after,
+.footer-link::after,
+.footer-top::after,
+.hero-lede a::after {
+  content: none !important;
+}
+
+/* ---------- 3. Section rhythm + headers ---------- */
+
+.my-setup,
+.featured-projects,
+.surprise-section,
+.cool-people {
+  width: min(var(--content), 100% - 2 * var(--gutter));
+  max-width: none;
+  margin-inline: auto;
+  padding: var(--section-space) 0 0;
+}
+
+.cool-people {
+  padding-bottom: var(--section-space);
+}
+
+/* Grids start on the same left edge as the headers. */
+.projects-grid {
+  padding-inline: 0;
+}
+
+.surprise-actions {
+  justify-content: flex-start;
+}
+
+.section-header {
+  display: grid;
+  gap: 0.85rem;
+  max-width: none;
+  margin: 0 0 clamp(2rem, 1.5rem + 2vw, 3.25rem);
+  text-align: left;
+}
+
+.section-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--sec-text);
+}
+
+.section-index {
+  color: var(--caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-index::after {
+  content: "/";
+  margin-left: 0.85rem;
+  color: var(--hairline-strong);
+}
+
+/* Hairline that runs out from the path to the edge of the column */
+.section-eyebrow::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: 0.4rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sec) 55%, transparent), var(--hairline-strong) 22%, transparent);
+}
+
+.section-title {
+  display: block;
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+  color: var(--ctp-text);
+  text-wrap: balance;
+}
+
+/* One word per title carries the section's colour (his original titles were gradient text). */
+.section-title .gradient-text {
+  display: inline-block;
+  margin: 0 -0.03em -0.14em 0;
+  padding: 0 0.03em 0.14em 0;
+  background: linear-gradient(100deg, var(--sec-display, var(--sec-text)), var(--sec-2-display, var(--sec-2-text)));
+  background-size: 100% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: none;
+}
+
+.section-title::after {
+  content: none;
+}
+
+.section-subtitle {
+  max-width: 44ch;
+  margin: 0;
+  text-align: left;
+  font-size: var(--fs-md);
+  line-height: 1.55;
+  color: var(--caption);
+}
+
+/* ---------- 4. Hero ---------- */
+
+.hero {
+  min-height: auto;
+  padding: 5.75rem var(--gutter) 3rem;
+  align-items: center;
+}
+
+.hero::before {
+  width: min(56rem, 92vw);
+  height: 34rem;
+  top: 8%;
+  left: 62%;
+  background:
+    radial-gradient(circle at 35% 40%, color-mix(in srgb, var(--ctp-mauve) 20%, transparent), transparent 46%),
+    radial-gradient(circle at 70% 45%, color-mix(in srgb, var(--ctp-blue) 16%, transparent), transparent 44%);
+  filter: blur(40px);
+}
+
+.hero-content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1.1rem;
+  align-items: center;
+  justify-items: start;
+  width: min(var(--content), 100%);
+  text-align: left;
+}
+
+.hero-content > * {
+  min-width: 0;
+}
+
+:where(.hero-content) > :where(:not(.profile-image, .hero-eyebrow)) {
+  grid-column: 1 / -1;
+}
+
+.profile-image,
+.hero-eyebrow {
+  margin-bottom: clamp(1.25rem, 3vh, 2rem);
+}
+
+/* Avatar, presence dot and identity line are all placed explicitly: the dot shares the
+   avatar's cell, and an auto-placed avatar would be pushed aside when the dot appears. */
+.profile-image {
+  grid-area: 1 / 1;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0;
+  margin-bottom: clamp(1.25rem, 3vh, 2rem);
+  padding: 2px;
+  background: linear-gradient(145deg, var(--ctp-mauve), var(--ctp-blue));
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent),
+    var(--shadow-float);
+}
+
+.profile-image:hover {
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent),
+    var(--shadow-float);
+}
+
+.profile-image img {
+  display: block;
+  background: var(--ctp-mantle);
+  color: transparent;
+}
+
+/* Discord presence dot on the avatar's lower right (same grid cell; shown by foundation.js). */
+.presence-dot {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: end;
+  z-index: 1;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0 -0.0625rem calc(clamp(1.25rem, 3vh, 2rem) - 0.0625rem) 0;
+  border: 3px solid var(--ctp-base);
+  border-radius: 50%;
+  background: var(--presence, var(--ctp-overlay1));
+  pointer-events: none;
+}
+
+.presence-dot[hidden] {
+  display: none;
+}
+
+[data-status="online"] {
+  --presence: var(--ctp-green);
+}
+
+[data-status="idle"] {
+  --presence: var(--ctp-yellow);
+}
+
+[data-status="dnd"] {
+  --presence: var(--ctp-red);
+}
+
+[data-status="offline"] {
+  --presence: var(--ctp-overlay1);
+}
+
+/* Identity chip beside the avatar */
+.hero-eyebrow {
+  grid-area: 1 / 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+}
+
+.hero-handle {
+  color: var(--ctp-text);
+  font-weight: 600;
+}
+
+.hero-handle::before {
+  content: "~/";
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+.hero-role {
+  /* one step brighter than other captions: it sits on the animated backdrop */
+  color: var(--ctp-subtext1);
+  /* live status is one line, however long the song title */
+  min-width: 0;
+  max-width: min(26rem, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-role .presence-mark {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.55em;
+  border-radius: 50%;
+  background: var(--presence, var(--ctp-overlay1));
+  vertical-align: 0.1em;
+}
+
+/* "Hi, I'm" / "h0tp + Clawd" on two lines: the pseudo-element is a full-width
+   flex item ordered between the greeting and the name, forcing the break. */
+/* The greeting is a quiet lead-in; the name is the hero. */
+.username {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: calc(var(--fs-name) * 0.1);
+  margin: 0 0 clamp(1.25rem, 3vh, 2rem);
+  font-size: calc(var(--fs-name) * 0.36);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--ctp-subtext1);
+}
+
+.username::after {
+  content: "";
+  flex-basis: 100%;
+  order: 1;
+}
+
+.username > * {
+  order: 2;
+}
+
+.username .gradient-text {
+  display: block;
+  /* -0.04em pulls the h's side bearing onto the column edge */
+  margin: 0.02em 0 -0.1em -0.04em;
+  padding: 0 0.04em 0.1em 0;
+  font-size: var(--fs-name);
+  font-weight: 600;
+  /* open enough that h, 0, t and p stay four separate letters */
+  letter-spacing: 0;
+  line-height: 0.92;
+  background: linear-gradient(100deg, var(--ctp-pink) -10%, var(--ctp-mauve) 35%, var(--ctp-blue) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.username .clawd-mascot-link {
+  margin-left: 0;
+  align-self: flex-end;
+  margin-bottom: calc(var(--fs-name) * 0.13);
+}
+
+.username .clawd-mascot-img {
+  height: clamp(44px, calc(var(--fs-name) * 0.42), 84px);
+}
+
+.hero-lede {
+  max-width: 31em;
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: var(--ctp-subtext1);
+  text-wrap: pretty;
+}
+
+.hero-lede a {
+  color: var(--ctp-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+  transition: color var(--t-fast) ease, text-decoration-color var(--t-fast) ease;
+}
+
+.hero-lede a:hover {
+  color: var(--accent-text);
+  text-decoration-color: currentColor;
+}
+
+.hero-links {
+  /* always one row (the legacy 768px rule stacked them) */
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  margin-top: clamp(1.5rem, 3.4vh, 2.25rem);
+}
+
+.hero-link {
+  min-width: 0;
+  height: 3.25rem;
+  padding: 0 1.35rem 0 1.2rem;
+  gap: 0.65rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ctp-mantle) 55%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: var(--ctp-text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition:
+    transform 200ms var(--ease-out),
+    background-color var(--t-fast) ease,
+    border-color var(--t-fast) ease,
+    color var(--t-fast) ease;
+}
+
+.hero-link svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.hero-link::after {
+  content: "";
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: -0.1em;
+  background: currentColor;
+  -webkit-mask: var(--icon-arrow) center / contain no-repeat;
+  mask: var(--icon-arrow) center / contain no-repeat;
+  opacity: 0.55;
+  transition: transform 200ms var(--ease-out), opacity var(--t-fast) ease;
+}
+
+.hero-link:hover,
+.hero-link.discord-link:hover,
+[data-theme="latte"] .hero-link.discord-link:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--accent-tint);
+  color: var(--ctp-text);
+  box-shadow: none;
+}
+
+.hero-link:hover::after {
+  opacity: 1;
+  transform: translate(2px, -2px);
+}
+
+.hero-link:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Primary action: solid, highest contrast on the page */
+.hero-link:not(.discord-link) {
+  border-color: transparent;
+  background: var(--ctp-text);
+  color: var(--ctp-base);
+}
+
+.hero-link:not(.discord-link):hover {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--ctp-base);
+}
+
+/* Terminal chrome (behaviour untouched) */
+.terminal-window {
+  width: 100%;
+  max-width: 40rem;
+  margin: clamp(2rem, 5vh, 2.75rem) 0 0;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--ctp-mantle) 94%, transparent);
+  box-shadow: var(--shadow-lift);
+  text-align: left;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.terminal-window::before {
+  inset: 0 22% auto;
+  opacity: 0.55;
+}
+
+.terminal-window:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent),
+    var(--shadow-lift);
+}
+
+.terminal-header {
+  position: relative;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  background: color-mix(in srgb, var(--ctp-crust) 55%, transparent);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.terminal-dot {
+  width: 11px;
+  height: 11px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ctp-crust) 25%, transparent);
+}
+
+.terminal-title {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--caption);
+  white-space: nowrap;
+}
+
+.terminal-body {
+  padding: 1.2rem 1.35rem 1.35rem;
+  font-size: clamp(0.8125rem, 0.76rem + 0.22vw, 0.9375rem);
+  line-height: 1.7;
+}
+
+.terminal-interactive-line {
+  gap: 0;
+}
+
+.terminal-cli-input {
+  font-size: inherit;
+}
+
+.terminal-cli-input::placeholder {
+  color: var(--ctp-overlay1);
+  opacity: 0.8;
+}
+
+/* Scroll cue: shown only when the hero fills the viewport (desktop layout below). */
+.scroll-cue {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    min-height: 100vh;
+    min-height: 100svh;
+    padding-block: 5.5rem;
+  }
+
+  .hero-content {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, min(42rem, 52%));
+    grid-template-rows: 1fr auto auto auto auto 1fr;
+  }
+
+  .profile-image {
+    grid-area: 2 / 1;
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+
+  .presence-dot {
+    grid-area: 2 / 1;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .hero-eyebrow {
+    grid-area: 2 / 2;
+  }
+
+  .username {
+    grid-area: 3 / 1 / auto / 3;
+  }
+
+  .hero-lede {
+    grid-area: 4 / 1 / auto / 3;
+  }
+
+  .hero-links {
+    grid-area: 5 / 1 / auto / 3;
+  }
+
+  .terminal-window {
+    grid-area: 1 / 3 / -1 / 4;
+    align-self: center;
+    max-width: none;
+    margin: 0 0 0 clamp(1.5rem, 3vw, 3rem);
+    width: auto;
+    justify-self: stretch;
+  }
+
+  .scroll-cue {
+    position: absolute !important;
+    left: 50%;
+    bottom: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.75rem 0;
+    border-radius: 12px;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+    color: var(--ctp-subtext1);
+    transition: opacity 400ms ease, color var(--t-fast) ease;
+  }
+
+  /* "cd ~/setup": the command that the click runs */
+  .scroll-cue-label::before {
+    content: "$ ";
+    color: var(--ctp-green);
+  }
+
+  .scroll-cue:hover {
+    color: var(--ctp-text);
+  }
+
+  .scroll-cue-line {
+    position: relative;
+    width: 1px;
+    height: 2.25rem;
+    overflow: hidden;
+    background: var(--hairline-strong);
+  }
+
+  .scroll-cue-line::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: translateY(-101%);
+    animation: scroll-cue-travel 2.4s var(--ease-out) infinite;
+  }
+
+  /* Once the page has moved, the cue has done its job (and leaves the tab order). */
+  .is-scrolled .scroll-cue {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 400ms ease, visibility 0s linear 400ms;
+  }
+}
+
+/* Short laptop screens: keep the whole composition above the fold. */
+@media (min-width: 1024px) and (max-height: 760px) {
+  .hero {
+    padding-block: 4.75rem 3.5rem;
+  }
+
+  .profile-image {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+
+  .presence-dot {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .scroll-cue-line {
+    height: 1.25rem;
+  }
+
+  .scroll-cue {
+    bottom: 0.75rem;
+  }
+}
+
+@keyframes scroll-cue-travel {
+  0% {
+    transform: translateY(-101%);
+  }
+
+  55%,
+  100% {
+    transform: translateY(101%);
+  }
+}
+
+/* ---------- 5. Floating section nav ---------- */
+
+.floating-nav,
+.floating-nav:hover {
+  border: 1px solid var(--hairline);
+  background: var(--surface-float);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: var(--shadow-float);
+}
+
+.floating-nav {
+  right: 1.25rem;
+  gap: 0.25rem;
+  padding: 0.375rem;
+  border-radius: 999px;
+  transition: opacity 200ms ease, transform 300ms var(--ease-out);
+}
+
+.nav-item {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--caption);
+  transition: background-color var(--t-fast) ease, color var(--t-fast) ease, transform var(--t-fast) ease;
+}
+
+.nav-item svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.nav-item:hover {
+  background: var(--tint);
+  color: var(--ctp-text);
+  transform: none;
+}
+
+.nav-item.active {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  box-shadow: none;
+  transform: none;
+}
+
+/* Label: the section's shell path, shown on hover and keyboard focus */
+.nav-item::before {
+  content: attr(data-label);
+  right: calc(100% + 0.85rem);
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--ctp-mantle);
+  box-shadow: var(--shadow-float);
+  color: var(--ctp-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.2;
+  transform: translateX(6px);
+  transition: opacity var(--t-fast) ease, transform 200ms var(--ease-out);
+}
+
+.nav-item:hover::before,
+.nav-item:focus-visible::before {
+  opacity: 1;
+  transform: none;
+}
+
+/* Below the desktop layout the rail becomes a bottom dock. */
+@media (max-width: 1023.98px) {
+  .floating-nav {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: max(0.85rem, env(safe-area-inset-bottom));
+    flex-direction: row;
+    gap: 0.125rem;
+    padding: 0.3125rem;
+    transform: translateX(-50%);
+  }
+
+  .nav-item {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .nav-item::before {
+    display: none;
+  }
+
+  /* Out of the way for the first screen and while someone is typing
+     (on-screen keyboards are short on room). */
+  /* (Never while one of its own buttons has focus: a keyboard user must see where they are.) */
+  .is-top .floating-nav:not(:focus-within),
+  .is-footer .floating-nav:not(:focus-within),
+  body:has(.terminal-cli-input:focus, .search-input:focus) .floating-nav {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 150%);
+  }
+}
+
+/* A wide but very short window: the rail (six items, ~17rem) would run into the top-right
+   cluster, so it lies down as the dock there too. */
+@media (min-width: 1024px) and (max-height: 27.5rem) {
+  .floating-nav {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: max(0.85rem, env(safe-area-inset-bottom));
+    flex-direction: row;
+    gap: 0.125rem;
+    padding: 0.3125rem;
+    transform: translateX(-50%);
+  }
+
+  .nav-item::before {
+    display: none;
+  }
+
+  /* The same manners as the phone dock: out of the way on the first screen, at the
+     footer and while someone types in the terminal (never while it holds focus). */
+  .is-top .floating-nav:not(:focus-within),
+  .is-footer .floating-nav:not(:focus-within),
+  body:has(.terminal-cli-input:focus, .search-input:focus) .floating-nav {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 150%);
+  }
+
+  /* …and room for it under the footer when there is no script to hide it. */
+  .footer-bottom {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  .dock-yields .footer-bottom {
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- 6. Theme switcher ---------- */
+
+.top-nav-container {
+  /* One height for everything in the top-right cluster (switcher, palette chip). */
+  --cluster-h: 2.75rem;
+  top: 1.25rem;
+  right: 1.25rem;
+  gap: 0.5rem;
+}
+
+/* The command palette's chip joins the cluster: same height and surface as the switcher. */
+.top-nav-container > .cmdk-trigger {
+  height: var(--cluster-h);
+  border-color: var(--hairline);
+  background: var(--surface-float);
+  box-shadow: var(--shadow-float);
+}
+
+.theme-switcher {
+  box-sizing: border-box;
+  height: var(--cluster-h);
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-float);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: var(--shadow-float);
+}
+
+.theme-btn {
+  position: relative;
+  width: auto;
+  min-width: calc(var(--cluster-h) - 8px);
+  height: calc(var(--cluster-h) - 8px);
+  padding: 0 0.5625rem;
+  color: var(--caption);
+}
+
+.theme-btn:hover {
+  background: var(--tint);
+  color: var(--ctp-text);
+}
+
+.theme-btn:hover .theme-icon {
+  transform: none;
+}
+
+.theme-btn.active {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  box-shadow: none;
+}
+
+.theme-btn.active .theme-icon {
+  stroke: currentColor;
+}
+
+/* Latte: the 12px flavour name on its blue tint needs a deeper blue to reach 4.5:1. */
+:root[data-theme="latte"] .theme-btn.active {
+  color: color-mix(in srgb, var(--accent) 40%, var(--ctp-text));
+}
+
+/* The current flavour spells its name out; the others stay icons. */
+.theme-btn-label {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1;
+  text-transform: lowercase;
+  white-space: nowrap;
+  transition: max-width 320ms var(--ease-out), opacity 200ms ease, margin-left 320ms var(--ease-out);
+}
+
+.theme-btn.active .theme-btn-label {
+  max-width: 6rem;
+  margin-left: 0.45rem;
+  opacity: 1;
+}
+
+/* Once the page scrolls, the switcher folds down to the current flavour's icon so it
+   stays inside the gutter instead of sitting on the cards; hover or focus unfolds it. */
+.theme-btn {
+  max-width: 8rem;
+  transition:
+    background-color var(--t-fast) ease,
+    color var(--t-fast) ease,
+    max-width 360ms var(--ease-out),
+    min-width 360ms var(--ease-out),
+    padding 360ms var(--ease-out),
+    margin 360ms var(--ease-out),
+    opacity 200ms ease;
+}
+
+.is-scrolled .theme-switcher:not(:hover, :focus-within) .theme-btn:not(.active) {
+  max-width: 0;
+  min-width: 0;
+  margin-inline: -1px;
+  padding-inline: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.is-scrolled .theme-switcher:not(:hover, :focus-within) .theme-btn.active .theme-btn-label {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+}
+
+/* Tooltip for the flavours that are not selected */
+.theme-btn::after {
+  content: attr(aria-label);
+  text-transform: lowercase;
+  position: absolute;
+  top: calc(100% + 0.7rem);
+  left: 50%;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--ctp-mantle);
+  box-shadow: var(--shadow-float);
+  color: var(--ctp-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -4px);
+  transition: opacity var(--t-fast) ease, transform 200ms var(--ease-out);
+}
+
+.theme-btn:not(.active):hover::after,
+.theme-btn:not(.active):focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 1023.98px) {
+  .top-nav-container {
+    --cluster-h: 3rem;
+    top: 0.85rem;
+    right: 0.85rem;
+  }
+
+  .top-nav-container > .cmdk-trigger {
+    min-width: var(--cluster-h);
+  }
+
+  /* Over content the controls need a solid backing (no blur on phones) … */
+  .top-nav-container > .cmdk-trigger,
+  .theme-switcher {
+    background: color-mix(in srgb, var(--ctp-mantle) 94%, transparent);
+    border-color: var(--hairline-strong);
+  }
+
+  /* … and they step out of the way while reading down, returning on the first scroll up. */
+  .top-nav-container {
+    transition: transform 320ms var(--ease-out), opacity 200ms ease;
+  }
+
+  .is-scrolling-down .top-nav-container:not(:focus-within) {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-150%);
+  }
+
+  .theme-btn {
+    padding: 0 0.6875rem;
+  }
+
+  .theme-btn::after {
+    display: none;
+  }
+}
+
+/* ---------- 7. Setup sheet ---------- */
+
+/* One quiet surface, four columns divided by hairlines (the 1px grid gap shows
+   the container's background through). */
+.setup-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  /* The gap colour is the hairline laid over the card surface, so the dividers stay
+     crisp on any backdrop (the page background is animated). */
+  background: linear-gradient(var(--hairline), var(--hairline)), var(--surface-card);
+  box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-float);
+}
+
+.setup-panel,
+.setup-panel:hover {
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-card);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.setup-panel {
+  padding: 1.35rem 0.75rem 0.9rem;
+  overflow: visible;
+  isolation: auto;
+}
+
+.setup-panel::before,
+.setup-panel::after {
+  content: none;
+}
+
+/* Latte: a white sheet on a near-white page needs a firmer edge and a little more lift. */
+:root[data-theme="latte"] .setup-grid {
+  border-color: var(--hairline-strong);
+  background: linear-gradient(var(--hairline-strong), var(--hairline-strong)), var(--surface-card);
+  box-shadow:
+    inset 0 1px 0 var(--sheen),
+    0 1px 2px color-mix(in srgb, var(--ctp-text) 8%, transparent),
+    0 18px 40px -18px color-mix(in srgb, var(--ctp-text) 26%, transparent);
+}
+
+/* Reveal is a plain fade here: sideways slides would be clipped by the sheet. */
+.setup-panel.fade-in-left,
+.setup-panel.fade-in-right {
+  transform: none;
+  transition: opacity 700ms ease;
+}
+
+/* Each column: a mono label (an h3), a one-line caption in his voice, then the list. */
+.setup-panel-label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ctp-subtext1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+}
+
+.setup-panel-caption {
+  margin: 0.15rem 0 0.85rem;
+  padding: 0 0.75rem 0 calc(0.75rem + 14px + 0.55rem);
+  color: var(--caption);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.setup-panel-label svg {
+  width: 14px;
+  height: 14px;
+  fill: var(--sec-text);
+  opacity: 1;
+}
+
+.setup-chips {
+  align-items: stretch;
+  gap: 2px;
+}
+
+.setup-chip,
+a.setup-chip {
+  min-height: 2.75rem;
+  gap: 0.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  box-shadow: none;
+  color: var(--ctp-text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: normal;
+  transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
+}
+
+.setup-chip.no-link {
+  opacity: 1;
+}
+
+a.setup-chip::after {
+  content: "";
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-left: auto;
+  background: var(--ctp-subtext0);
+  -webkit-mask: var(--icon-arrow) center / contain no-repeat;
+  mask: var(--icon-arrow) center / contain no-repeat;
+  opacity: 0;
+  transform: translate(-4px, 3px);
+  transition: opacity var(--t-fast) ease, transform 220ms var(--ease-out);
+}
+
+a.setup-chip:hover,
+a.setup-chip:focus-visible {
+  background: color-mix(in srgb, var(--sec) 14%, transparent);
+  color: var(--ctp-text);
+  transform: none;
+  box-shadow: none;
+}
+
+/* The hover tint lifts the background; pull the small text toward the text colour
+   so it keeps 4.5:1 on it. */
+a.setup-chip:hover .chip-desc,
+a.setup-chip:focus-visible .chip-desc {
+  color: color-mix(in srgb, var(--caption) 45%, var(--ctp-text));
+}
+
+a.setup-chip:hover .chip-auto,
+a.setup-chip:focus-visible .chip-auto {
+  color: color-mix(in srgb, var(--sec-text) 75%, var(--ctp-text));
+}
+
+a.setup-chip:hover::after,
+a.setup-chip:focus-visible::after {
+  background: var(--sec-text);
+  opacity: 1;
+  transform: none;
+}
+
+/* Brand marks: local SVGs used as masks, tinted with the nearest Catppuccin colour.
+   The hand-drawn skill icons stay one neutral tone so the brands carry the colour. */
+.chip-icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  background-color: var(--chip-tint, currentColor);
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+
+.chip-icon--windows { --chip-tint: var(--ctp-blue); -webkit-mask-image: url("icons/windows.svg?v=20261127a"); mask-image: url("icons/windows.svg?v=20261127a"); }
+.chip-icon--ubuntu { --chip-tint: var(--ctp-peach); -webkit-mask-image: url("icons/ubuntu.svg?v=20261127a"); mask-image: url("icons/ubuntu.svg?v=20261127a"); }
+.chip-icon--antigravity { --chip-tint: var(--ctp-sapphire); -webkit-mask-image: url("icons/antigravity.svg?v=20261127a"); mask-image: url("icons/antigravity.svg?v=20261127a"); }
+.chip-icon--claudecode { --chip-tint: var(--ctp-peach); -webkit-mask-image: url("icons/claudecode.svg?v=20261127a"); mask-image: url("icons/claudecode.svg?v=20261127a"); }
+.chip-icon--openai { --chip-tint: var(--ctp-text); -webkit-mask-image: url("icons/openai.svg?v=20261127a"); mask-image: url("icons/openai.svg?v=20261127a"); }
+.chip-icon--jules { --chip-tint: var(--ctp-mauve); -webkit-mask-image: url("icons/jules.svg?v=20261127a"); mask-image: url("icons/jules.svg?v=20261127a"); }
+.chip-icon--claude { --chip-tint: var(--ctp-peach); -webkit-mask-image: url("icons/claude.svg?v=20261127a"); mask-image: url("icons/claude.svg?v=20261127a"); }
+.chip-icon--gemini { --chip-tint: var(--ctp-blue); -webkit-mask-image: url("icons/gemini.svg?v=20261127a"); mask-image: url("icons/gemini.svg?v=20261127a"); }
+.chip-icon--perplexity { --chip-tint: var(--ctp-teal); -webkit-mask-image: url("icons/perplexity.svg?v=20261127a"); mask-image: url("icons/perplexity.svg?v=20261127a"); }
+.chip-icon--agent { --chip-tint: var(--ctp-overlay2); -webkit-mask-image: url("icons/skill-agent.svg?v=20261127a"); mask-image: url("icons/skill-agent.svg?v=20261127a"); }
+.chip-icon--stack { --chip-tint: var(--ctp-overlay2); -webkit-mask-image: url("icons/skill-stack.svg?v=20261127a"); mask-image: url("icons/skill-stack.svg?v=20261127a"); }
+.chip-icon--dna { --chip-tint: var(--ctp-overlay2); -webkit-mask-image: url("icons/skill-dna.svg?v=20261127a"); mask-image: url("icons/skill-dna.svg?v=20261127a"); }
+.chip-icon--shield { --chip-tint: var(--ctp-overlay2); -webkit-mask-image: url("icons/skill-shield.svg?v=20261127a"); mask-image: url("icons/skill-shield.svg?v=20261127a"); }
+
+/* Name over a one-line description. */
+.chip-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.05rem;
+}
+
+.chip-name {
+  line-height: 1.3;
+}
+
+.chip-desc {
+  color: var(--caption);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+/* "auto": this name is kept current by the daily job (explained in .setup-note). */
+.chip-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.3rem;
+  color: var(--sec-text);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.chip-auto::before {
+  content: "";
+  flex: none;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: var(--sec);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sec) 18%, transparent);
+}
+
+/* The sheet's last row: where the "auto" names come from and when they were checked. */
+/* Badge in its own column, so a wrapped second line lines up with the text. */
+.setup-note {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.55rem;
+  margin: 0;
+  padding: 0.75rem 1.5rem 0.8rem;
+  background: var(--surface-card);
+  color: var(--caption);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.setup-note .chip-auto {
+  margin-right: 0;
+}
+
+.setup-note time {
+  white-space: nowrap;
+}
+
+/* Four columns need ~280px each before labels start wrapping. */
+@media (max-width: 1179.98px) {
+  .setup-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Phones: one column. The lists with descriptions stay lists; core skills (short,
+   no descriptions, no links) flows as wrapping rows. */
+@media (max-width: 560px) {
+  .setup-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setup-panel:nth-child(2) .setup-chips {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 2px 0;
+  }
+
+  .setup-panel {
+    padding: 1.1rem 0.35rem 0.6rem;
+  }
+
+  .setup-panel-label {
+    padding: 0 0.6rem;
+  }
+
+  .setup-panel-caption {
+    margin-bottom: 0.6rem;
+    padding: 0 0.6rem 0 calc(0.6rem + 14px + 0.55rem);
+  }
+
+  .setup-chip,
+  a.setup-chip {
+    min-height: 2.5rem;
+    gap: 0.55rem;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+
+  a.setup-chip::after {
+    display: none;
+  }
+
+  .setup-note {
+    padding: 0.7rem 0.95rem 0.75rem;
+  }
+}
+
+/* ---------- 8. Footer ---------- */
+
+.footer {
+  margin-top: 0;
+  padding: 0;
+  border-top: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--ctp-mantle) 86%, transparent);
+  text-align: left;
+}
+
+.footer::before {
+  left: 50%;
+  right: auto;
+  width: min(40rem, 80%);
+  height: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, var(--ctp-mauve), var(--ctp-blue), transparent);
+  opacity: 0.7;
+}
+
+.footer-inner,
+.footer-bottom {
+  width: min(var(--content), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+
+.footer-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3rem clamp(2rem, 6vw, 6rem);
+  padding: clamp(3rem, 2rem + 4vw, 5rem) 0 clamp(2.5rem, 2rem + 2vw, 3.5rem);
+}
+
+.footer-prompt {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--caption);
+}
+
+.footer-caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.1em;
+  margin-left: 0.35em;
+  vertical-align: text-bottom;
+  background: var(--ctp-subtext0);
+  animation: blink 1.1s steps(1) infinite;
+}
+
+.footer-text {
+  margin-top: 0.9rem;
+  font-family: var(--font-heading);
+  font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--ctp-text);
+}
+
+/* Drawn, not typed: a "♥" character turns into an emoji on some systems. */
+.footer-heart {
+  display: inline-block;
+  color: var(--ctp-red);
+  vertical-align: -0.06em;
+  transform-origin: 50% 60%;
+}
+
+.footer-signoff:hover .footer-heart {
+  animation: footer-heartbeat 1.1s ease-in-out infinite;
+}
+
+@keyframes footer-heartbeat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+
+  15% {
+    transform: scale(1.22);
+  }
+
+  28% {
+    transform: scale(1.08);
+  }
+}
+
+.footer-note {
+  margin-top: 0.6rem;
+  color: var(--caption);
+  font-size: 0.9375rem;
+}
+
+.footer-nav {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: start;
+  gap: 2rem clamp(2rem, 4vw, 4rem);
+}
+
+.footer-col ul {
+  list-style: none;
+}
+
+.footer-col-label {
+  margin-bottom: 0.65rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--accent-text);
+}
+
+.footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.25rem;
+  color: var(--ctp-subtext1);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color var(--t-fast) ease;
+}
+
+.footer-link-arrow {
+  width: 0.75em;
+  height: 0.75em;
+  background: currentColor;
+  -webkit-mask: var(--icon-arrow) center / contain no-repeat;
+  mask: var(--icon-arrow) center / contain no-repeat;
+  color: var(--caption);
+  transition: transform 200ms var(--ease-out), color var(--t-fast) ease;
+}
+
+.footer-link:hover {
+  color: var(--ctp-text);
+}
+
+.footer-link:hover .footer-link-arrow {
+  color: var(--accent-text);
+  transform: translate(2px, -2px);
+}
+
+.footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem 3rem;
+  padding: 1.5rem 0 2rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.footer-disclaimer {
+  max-width: 62ch;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--caption);
+}
+
+/* Right-hand controls: the pets switch (added by pets.js) sits beside "back to top". */
+.footer-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.footer-actions .pets-toggle {
+  order: -1;
+  min-height: 0;
+  height: 2.5rem;
+  margin: 0;
+  font-size: var(--fs-xs);
+  letter-spacing: 0;
+}
+
+.footer-top {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding: 0 0.9rem 0 1rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  color: var(--ctp-subtext1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color var(--t-fast) ease, color var(--t-fast) ease, background-color var(--t-fast) ease;
+}
+
+.footer-top svg {
+  transition: transform 220ms var(--ease-out);
+}
+
+.footer-top:hover {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--accent-tint);
+  color: var(--ctp-text);
+}
+
+.footer-top:hover svg {
+  transform: translateY(-2px);
+}
+
+@media (max-width: 1023.98px) {
+  .footer-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .footer-nav {
+    justify-content: start;
+  }
+
+  /* Leave room for the bottom dock … */
+  .footer-bottom {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  /* … unless foundation.js is running, in which case the dock hides at the footer. */
+  .dock-yields .footer-bottom {
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 560px) {
+  .footer-nav {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ---------- 9. Small screens ---------- */
+
+@media (max-width: 480px) {
+  .my-setup,
+  .featured-projects,
+  .surprise-section,
+  .cool-people {
+    padding: var(--section-space) 0 0;
+  }
+
+  .cool-people {
+    padding-bottom: var(--section-space);
+  }
+
+  .hero {
+    padding: 5.25rem var(--gutter) 2rem;
+  }
+
+  .hero-links {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .hero-link {
+    flex: 1;
+    padding-inline: 0.9rem;
+    justify-content: center;
+  }
+}
+
+/* Infinite animations rest while their element is out of sight. */
+.is-scrolled .scroll-cue-line::after,
+.footer-away .footer-caret {
+  animation-play-state: paused;
+}
+
+/* ---------- 10. Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue-line::after {
+    animation: none;
+    transform: none;
+    opacity: 0.6;
+  }
+
+  .footer-caret,
+  .footer-signoff:hover .footer-heart {
+    animation: none;
+  }
+
+  .hero-link:hover,
+  .footer-top:hover svg,
+  .hero-link:hover::after,
+  .footer-link:hover .footer-link-arrow {
+    transform: none;
+  }
+}

@@ -24,18 +24,121 @@ function escapeHtml(value) {
 const DATA_BASE = 'assets/data';
 const snapshotCache = {};
 
-async function loadSnapshot(name) {
-    if (name in snapshotCache) return snapshotCache[name];
-    try {
-        const res = await fetch(`${DATA_BASE}/${name}.json`, { cache: 'no-cache' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        snapshotCache[name] = data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0) ? data : null;
-    } catch (error) {
-        console.warn(`[snapshot] ${name} unavailable, falling back to live API:`, error.message);
-        snapshotCache[name] = null;
+function usableSnapshot(data) {
+    return data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0) ? data : null;
+}
+
+// The same snapshot as a script file (assets/data/snapshot.js, written by the same
+// job). A page can load a script where it cannot fetch JSON — above all when
+// index.html is opened straight from disk. Only requested after a JSON fetch failed.
+let embeddedSnapshotPromise = null;
+
+function loadEmbeddedSnapshot() {
+    if (!embeddedSnapshotPromise) {
+        embeddedSnapshotPromise = new Promise(resolve => {
+            if (window.GITHUB_SNAPSHOT) { resolve(window.GITHUB_SNAPSHOT); return; }
+            const script = document.createElement('script');
+            script.src = `${DATA_BASE}/snapshot.js`;
+            script.onload = () => resolve(window.GITHUB_SNAPSHOT || null);
+            script.onerror = () => resolve(null);
+            document.head.appendChild(script);
+        });
     }
-    return snapshotCache[name];
+    return embeddedSnapshotPromise;
+}
+
+const snapshotInFlight = {};
+
+function loadSnapshot(name) {
+    if (name in snapshotCache) return Promise.resolve(snapshotCache[name]);
+    // Several features ask for the same snapshot while the page loads (sections, terminal,
+    // palette): they all share one request instead of each starting their own.
+    if (snapshotInFlight[name]) return snapshotInFlight[name];
+    snapshotInFlight[name] = (async () => {
+        let reached = false;      // the file answered; if we still end up in catch, it is damaged
+        try {
+            const res = await fetch(`${DATA_BASE}/${name}.json`, { cache: 'no-cache' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            reached = true;
+            snapshotCache[name] = usableSnapshot(await res.json());
+        } catch (error) {
+            const embedded = await loadEmbeddedSnapshot();
+            snapshotCache[name] = usableSnapshot(embedded && embedded[name]);
+            // A list that is simply empty (the guestbook before anyone has signed) is not a problem,
+            // and not every section has a live fallback, so the message does not promise one.
+            const validButEmpty = embedded && Array.isArray(embedded[name]);
+            if (reached) {
+                console.warn(`[snapshot] ${DATA_BASE}/${name}.json could not be read (damaged file?):`, error.message);
+            } else if (!snapshotCache[name] && !validButEmpty) {
+                console.warn(`[snapshot] ${name} is not available from ${DATA_BASE}/ (a section with a live fallback will use it):`, error.message);
+            }
+        }
+        delete snapshotInFlight[name];
+        return snapshotCache[name];
+    })();
+    return snapshotInFlight[name];
+}
+
+// Last resort for the live-API fallback below. GitHub allows a browser only 60
+// unauthenticated requests per hour, so whatever the live API did return is kept
+// in this browser: for an hour it is reused instead of asking again, and if GitHub
+// refuses (rate limit, offline) the last good answer is shown however old it is.
+const LIVE_CACHE_TTL = 60 * 60 * 1000;
+const LIVE_CACHE_PREFIX = 'gh-live:v1:';
+// Set when a live request failed and nothing was remembered either, so the page can
+// say "couldn't load" (with Retry) instead of "nothing to show".
+const liveFetchFailed = {};
+
+function readLiveCache(key, maxAge) {
+    try {
+        const saved = JSON.parse(localStorage.getItem(LIVE_CACHE_PREFIX + key));
+        if (!saved || typeof saved.t !== 'number' || !Array.isArray(saved.d) || saved.d.length === 0) return null;
+        // Anything that is not a list of plain objects with the expected name is not ours.
+        const field = key === 'following' ? 'login' : 'full_name';
+        if (!saved.d.every(item => item && typeof item === 'object' && typeof item[field] === 'string')) return null;
+        if (maxAge && Date.now() - saved.t > maxAge) return null;
+        // Through the same trimming as on the way in, so numbers are numbers again.
+        return saved.d.map(key === 'following' ? slimUser : slimRepo);
+    } catch (_) {
+        return null;
+    }
+}
+
+function writeLiveCache(key, data) {
+    try {
+        localStorage.setItem(LIVE_CACHE_PREFIX + key, JSON.stringify({ t: Date.now(), d: data }));
+    } catch (_) {
+        // Storage full or unavailable: the cache is only a nicety.
+    }
+}
+
+function slimRepo(r) {
+    return {
+        name: String(r.name || ''),
+        full_name: String(r.full_name || ''),
+        description: r.description || null,
+        html_url: r.html_url,
+        language: r.language || null,
+        stargazers_count: Number(r.stargazers_count) || 0,
+        forks_count: Number(r.forks_count) || 0,
+        fork: !!r.fork,
+        owner: { login: r.owner && r.owner.login },
+        topics: Array.isArray(r.topics) ? r.topics.filter(t => typeof t === 'string').slice(0, 12) : [],
+        homepage: r.homepage || null,
+        pushed_at: r.pushed_at || null,
+        created_at: r.created_at || null
+    };
+}
+
+function slimUser(u) {
+    return {
+        login: String(u.login || ''),
+        html_url: u.html_url,
+        avatar_url: u.avatar_url,
+        name: u.name || null,
+        bio: u.bio || null,
+        looked_up: !!u.looked_up
+    };
 }
 
 // Renders a friendly empty/error panel into a container. Pass onRetry to show a
@@ -221,9 +324,11 @@ navItems.forEach(item => {
 });
 
 function updateActiveNav() {
-    const sections = ['hero', 'my-setup', 'featured-projects', 'surprise-section', 'cool-people'];
+    const sections = ['hero', 'my-setup', 'featured-projects', 'surprise-section', 'cool-people', 'guestbook'];
 
-    const scrollPosition = window.scrollY + 100;
+    // The lit section is the one under a line 45% down the viewport (not 100px from
+    // the top, which kept the previous section lit while the next one filled the screen).
+    const scrollPosition = window.scrollY + window.innerHeight * 0.45;
 
     for (const sectionId of sections) {
         const section = document.getElementById(sectionId);
@@ -271,7 +376,7 @@ function typeText() {
         if (currentCharIndex === 0) {
             isDeleting = false;
             currentWordIndex = (currentWordIndex + 1) % ROTATING_WORDS.length;
-            setTimeout(typeText, 500);
+            setTimeout(typeText, 180);
             return;
         }
     } else {
@@ -290,6 +395,12 @@ function typeText() {
 
 if (reducedMotionQuery.matches) {
     rotatingTextElement.textContent = ROTATING_WORDS[0];
+} else if (rotatingTextElement.textContent.trim() === ROTATING_WORDS[0]) {
+    // The markup already shows the first word (so the line reads right without JS):
+    // carry on from there — hold it, then delete — instead of typing it again.
+    currentCharIndex = ROTATING_WORDS[0].length;
+    isDeleting = true;
+    setTimeout(typeText, 1000 + pauseTime);
 } else {
     setTimeout(typeText, 1000);
 }
@@ -301,12 +412,17 @@ if (reducedMotionQuery.matches) {
 let myReposCache = null;
 let starredReposCache = null;
 let followingCache = null;
+// True when the people list came from the snapshot, which already carries names and bios.
+let followingFromSnapshot = false;
 
 async function fetchMyRepos() {
     if (myReposCache) return myReposCache;
 
     const snap = await loadSnapshot('repos');
     if (snap) { myReposCache = snap; return snap; }
+
+    const remembered = readLiveCache('repos', LIVE_CACHE_TTL);
+    if (remembered) { myReposCache = remembered; return remembered; }
 
     try {
         const repos = [];
@@ -332,11 +448,14 @@ async function fetchMyRepos() {
 
         // This endpoint only returns repos owned by the user; fork-filtering
         // happens in loadFeaturedProjects (which honors SHOWCASE_FORKS).
-        myReposCache = repos;
-        return repos;
+        myReposCache = repos.map(slimRepo);
+        writeLiveCache('repos', myReposCache);
+        return myReposCache;
     } catch (error) {
         console.error('Error fetching repos:', error);
-        return [];
+        const stale = readLiveCache('repos');
+        if (!stale) liveFetchFailed.repos = true;
+        return stale || [];
     }
 }
 
@@ -350,17 +469,28 @@ async function fetchStarredFirstPage() {
     const snap = await loadSnapshot('starred');
     if (snap) { starredReposCache = snap; starredFirstPageCache = snap; return snap; }
 
+    const remembered = readLiveCache('starred', LIVE_CACHE_TTL);
+    if (remembered) { starredReposCache = remembered; starredFirstPageCache = remembered; return remembered; }
+    const rememberedPage = readLiveCache('starred-page1', LIVE_CACHE_TTL);
+    if (rememberedPage) { starredFirstPageCache = rememberedPage; return rememberedPage; }
+
     try {
         const response = await fetch(
             `https://api.github.com/users/${GITHUB_USERNAME}/starred?per_page=100&page=1`,
             { headers: { 'Accept': 'application/vnd.github.v3+json' } }
         );
         if (!response.ok) throw new Error(`GitHub API error: ${response.status}`);
-        starredFirstPageCache = await response.json();
+        starredFirstPageCache = (await response.json()).map(slimRepo);
+        writeLiveCache('starred-page1', starredFirstPageCache);
         return starredFirstPageCache;
     } catch (error) {
         console.error('Error fetching starred repos:', error);
-        return [];
+        const stale = readLiveCache('starred');
+        if (stale) { starredReposCache = stale; starredFirstPageCache = stale; return stale; }
+        const stalePage = readLiveCache('starred-page1');
+        if (stalePage) starredFirstPageCache = stalePage;
+        else liveFetchFailed.starred = true;
+        return stalePage || [];
     }
 }
 
@@ -372,8 +502,10 @@ async function fetchAllStarredRepos() {
 
     try {
         const firstPage = await fetchStarredFirstPage();
+        if (starredReposCache) return starredReposCache;   // served from this browser's memory of an earlier visit
         if (firstPage.length < 100) {
             starredReposCache = firstPage;
+            if (firstPage.length > 0) writeLiveCache('starred', firstPage);
             return starredReposCache;
         }
 
@@ -391,15 +523,17 @@ async function fetchAllStarredRepos() {
             if (data.length === 0) {
                 hasMore = false;
             } else {
-                repos.push(...data);
+                repos.push(...data.map(slimRepo));
                 page++;
             }
         }
 
         starredReposCache = repos;
+        writeLiveCache('starred', repos);
         return repos;
     } catch (error) {
         console.error('Error fetching starred repos:', error);
+        if (!starredFirstPageCache || starredFirstPageCache.length === 0) liveFetchFailed.starred = true;
         return starredFirstPageCache || [];
     }
 }
@@ -408,7 +542,10 @@ async function fetchFollowing() {
     if (followingCache) return followingCache;
 
     const snap = await loadSnapshot('following');
-    if (snap) { followingCache = shuffleArray(snap); return followingCache; }
+    if (snap) { followingFromSnapshot = true; followingCache = shuffleArray(snap); return followingCache; }
+
+    const remembered = readLiveCache('following', LIVE_CACHE_TTL);
+    if (remembered) { followingCache = shuffleArray(remembered); return followingCache; }
 
     try {
         const users = [];
@@ -432,11 +569,14 @@ async function fetchFollowing() {
             }
         }
 
-        followingCache = shuffleArray(users);
+        followingCache = shuffleArray(users.map(slimUser));
+        writeLiveCache('following', followingCache);
         return followingCache;
     } catch (error) {
         console.error('Error fetching following:', error);
-        return [];
+        const stale = readLiveCache('following');
+        if (!stale) liveFetchFailed.following = true;
+        return stale ? shuffleArray(stale) : [];
     }
 }
 
@@ -477,7 +617,16 @@ async function loadFeaturedProjects() {
         const myRepos = await fetchMyRepos();
 
         if (myRepos.length === 0) {
-            renderState(container, { icon: '📦', title: 'No projects to show yet', detail: 'Public repositories will appear here.' });
+            if (liveFetchFailed.repos) {
+                renderState(container, {
+                    icon: '⚠️',
+                    title: "Couldn't load projects",
+                    detail: 'GitHub is not answering right now. Try again in a little while.',
+                    onRetry: () => { liveFetchFailed.repos = false; myReposCache = null; delete snapshotCache.repos; loadFeaturedProjects(); }
+                });
+            } else {
+                renderState(container, { icon: '📦', title: 'No projects to show yet', detail: 'Public repositories will appear here.' });
+            }
             return;
         }
 
@@ -501,6 +650,13 @@ async function loadFeaturedProjects() {
             return;
         }
 
+        // Bento showcase (assets/showcase.js). If that file didn't load, the
+        // classic cards below still render.
+        if (window.Showcase && typeof Showcase.renderProjects === 'function') {
+            Showcase.renderProjects(container, filteredRepos);
+            return;
+        }
+
         // Remove the loading state before rendering repo cards
         const loadingState = container.querySelector('.loading-state');
         if (loadingState) loadingState.remove();
@@ -516,7 +672,7 @@ async function loadFeaturedProjects() {
 
                 // CREATE FULLY CLICKABLE CARD
                 const card = document.createElement('a');
-                card.href = repo.html_url;
+                card.href = safeHttpUrl(repo.html_url) || '#';
                 card.target = '_blank';
                 card.rel = 'noopener';
                 card.className = 'project-card clickable-card';
@@ -612,6 +768,11 @@ async function initializeSurprise() {
     if (starredProjects.length > 0) {
         const initialProjects = getRandomProjects(6);
         display5RandomCards(initialProjects);
+        // The snapshot already holds every star, so the count is known up front.
+        const starsCountElement = document.getElementById('stars-count');
+        if (starsCountElement && starredReposCache) starsCountElement.textContent = String(starredReposCache.length);
+    } else {
+        renderState(surpriseCardsGrid, { icon: '⭐', title: 'No starred repos to show', detail: 'They may still be loading — check back shortly.' });
     }
 }
 
@@ -630,16 +791,29 @@ surpriseBtn.addEventListener('click', () => {
     display5RandomCards(randomProjects);
 });
 
+let lastSurpriseHand = [];
+
 function getRandomProjects(count) {
-    return shuffleArray(starredProjects).slice(0, Math.min(count, starredProjects.length));
+    // Prefer repos that weren't in the previous hand, so every shuffle feels new.
+    const fresh = starredProjects.filter(repo => !lastSurpriseHand.includes(repo.full_name));
+    const pool = fresh.length >= count ? fresh : starredProjects;
+    const hand = shuffleArray(pool).slice(0, Math.min(count, pool.length));
+    lastSurpriseHand = hand.map(repo => repo.full_name);
+    return hand;
 }
 
 function display5RandomCards(projects) {
+    // Showcase cards + "deal" animation (assets/showcase.js); classic cards otherwise.
+    if (window.Showcase && typeof Showcase.deal === 'function') {
+        Showcase.deal(surpriseCardsGrid, projects, { origin: surpriseBtn });
+        return;
+    }
+
     surpriseCardsGrid.innerHTML = '';
 
     projects.forEach((repo, index) => {
         const card = document.createElement('a');
-        card.href = repo.html_url;
+        card.href = safeHttpUrl(repo.html_url) || '#';
         card.target = '_blank';
         card.rel = 'noopener';
         card.className = 'project-card clickable-card';
@@ -649,7 +823,7 @@ function display5RandomCards(projects) {
         const stars = formatNumber(repo.stargazers_count);
         const language = repo.language || 'Unknown';
         const ownerLogin = repo.owner ? repo.owner.login : repo.full_name.split('/')[0];
-        const ownerAvatar = `https://github.com/${ownerLogin}.png?size=64`;
+        const ownerAvatar = `https://github.com/${encodeURIComponent(ownerLogin)}.png?size=64`;
         const iconClass = getLanguageIcon(language);
 
         card.innerHTML = `
@@ -700,7 +874,7 @@ showAllStarsBtn.addEventListener('click', async () => {
             await loadAllStars();
             const starsCountElement = document.getElementById('stars-count');
             if (starsCountElement && allStars.length > 0) {
-                starsCountElement.textContent = `(${allStars.length})`;
+                starsCountElement.textContent = String(allStars.length);
             }
             starredProjects = allStars;
         }
@@ -718,13 +892,41 @@ let allStars = [];
 let activeStars = [];
 let displayedStars = 0;
 const STARS_PER_PAGE = 12;
+let starsExplorer = null; // set when assets/showcase.js takes over search/filter/paging
 
 async function loadAllStars() {
     allStars = await fetchAllStarredRepos();
 
     const container = document.getElementById('stars-grid');
     if (allStars.length === 0) {
-        renderState(container, { icon: '⭐', title: 'No starred repos to show', detail: 'They may still be loading — check back shortly.' });
+        if (liveFetchFailed.starred) {
+            renderState(container, {
+                icon: '⚠️',
+                title: "Couldn't load starred repos",
+                detail: 'GitHub is not answering right now. Try again in a little while.',
+                onRetry: () => {
+                    liveFetchFailed.starred = false;
+                    starredReposCache = null;
+                    starredFirstPageCache = null;
+                    delete snapshotCache.starred;
+                    loadAllStars();
+                    initializeSurprise();
+                }
+            });
+        } else {
+            renderState(container, { icon: '⭐', title: 'No starred repos to show', detail: 'They may still be loading — check back shortly.' });
+        }
+        return;
+    }
+
+    if (window.Showcase && typeof Showcase.mountStars === 'function') {
+        starsExplorer = Showcase.mountStars({
+            repos: allStars,
+            grid: container,
+            search: document.getElementById('search-stars'),
+            select: document.getElementById('language-filter'),
+            moreBtn: document.getElementById('load-more')
+        });
         return;
     }
 
@@ -744,6 +946,7 @@ async function loadAllStars() {
 }
 
 function displayMoreStars(filtered = activeStars) {
+    if (starsExplorer) return;
     const container = document.getElementById('stars-grid');
     const loadMoreBtn = document.getElementById('load-more');
 
@@ -761,7 +964,7 @@ function displayMoreStars(filtered = activeStars) {
 
     toDisplay.forEach((repo) => {
         const card = document.createElement('a');
-        card.href = repo.html_url;
+        card.href = safeHttpUrl(repo.html_url) || '#';
         card.target = '_blank';
         card.rel = 'noopener';
         card.className = 'project-card clickable-card';
@@ -770,7 +973,7 @@ function displayMoreStars(filtered = activeStars) {
         const stars = formatNumber(repo.stargazers_count);
         const language = repo.language || 'Unknown';
         const ownerLogin = repo.owner ? repo.owner.login : repo.full_name.split('/')[0];
-        const ownerAvatar = `https://github.com/${ownerLogin}.png?size=64`;
+        const ownerAvatar = `https://github.com/${encodeURIComponent(ownerLogin)}.png?size=64`;
         const iconClass = getLanguageIcon(language);
 
         card.innerHTML = `
@@ -809,6 +1012,7 @@ const languageFilter = document.getElementById('language-filter');
 const loadMoreBtn = document.getElementById('load-more');
 
 function filterStars() {
+    if (starsExplorer) return;
     const searchTerm = searchInput.value.toLowerCase();
     const selectedLang = languageFilter.value;
 
@@ -843,25 +1047,37 @@ async function loadCoolPeople() {
         const following = await fetchFollowing();
 
         if (following.length === 0) {
-            renderState(container, { icon: '👤', title: 'Not following anyone yet' });
+            if (liveFetchFailed.following) {
+                renderState(container, {
+                    icon: '⚠️',
+                    title: "Couldn't load people",
+                    detail: 'GitHub is not answering right now. Try again in a little while.',
+                    onRetry: () => { liveFetchFailed.following = false; followingCache = null; delete snapshotCache.following; loadCoolPeople(); }
+                });
+            } else {
+                renderState(container, { icon: '👤', title: 'Not following anyone yet' });
+            }
             return;
         }
 
         container.innerHTML = '';
 
+        // Roster marquee (assets/showcase.js) scales to more people; classic cards otherwise.
+        const useShowcase = window.Showcase && typeof Showcase.renderPeople === 'function';
         const peopleToShow = following.slice(0, 20);
+        if (useShowcase) Showcase.renderPeople(container, following.slice(0, 60));
 
-        peopleToShow.forEach((user, index) => {
+        if (!useShowcase) peopleToShow.forEach((user, index) => {
             const card = document.createElement('a');
             card.className = 'person-card';
-            card.href = user.html_url;
+            card.href = safeHttpUrl(user.html_url) || '#';
             card.target = '_blank';
             card.rel = 'noopener';
             card.dataset.stagger = (index % 5) * 80;
 
             card.innerHTML = `
                 <div class="person-avatar">
-                    <img src="${escapeHtml(user.avatar_url)}" alt="${escapeHtml(`${user.login} avatar`)}" loading="lazy" />
+                    <img src="${escapeHtml(safeHttpUrl(user.avatar_url))}" alt="${escapeHtml(`${user.login} avatar`)}" loading="lazy" />
                 </div>
                 <div class="person-name">${escapeHtml(user.login)}</div>
                 <div class="person-bio"></div>
@@ -873,8 +1089,10 @@ async function loadCoolPeople() {
             observeAnimatedElement(card);
         });
 
-        // Snapshot data already carries bios; only the live-API fallback needs lookups.
-        const needsBio = peopleToShow.some(u => !u.bio && !u.name);
+        // Snapshot data already carries names and bios (null simply means the person has
+        // none), so it never triggers lookups. Only the live-API fallback does, and only
+        // for people this browser has not looked up before.
+        const needsBio = !followingFromSnapshot && peopleToShow.some(u => !u.bio && !u.name && !u.looked_up);
         if (needsBio) {
             // Lazy-fetch bios once the section scrolls into view
             const section = document.getElementById('cool-people');
@@ -888,14 +1106,24 @@ async function loadCoolPeople() {
                     const batch = peopleToShow.slice(i, i + batchSize);
                     const details = await Promise.allSettled(
                         batch.map(u =>
-                            fetch(`https://api.github.com/users/${u.login}`, {
-                                headers: { 'Accept': 'application/vnd.github.v3+json' }
-                            }).then(r => r.ok ? r.json() : null)
+                            (u.bio || u.name || u.looked_up)
+                                ? null
+                                : fetch(`https://api.github.com/users/${u.login}`, {
+                                    headers: { 'Accept': 'application/vnd.github.v3+json' }
+                                }).then(r => r.ok ? r.json() : null)
                         )
                     );
                     details.forEach((result, j) => {
                         if (result.status !== 'fulfilled' || !result.value) return;
                         const userData = result.value;
+                        const user = batch[j];
+                        user.name = userData.name || null;
+                        user.bio = userData.bio || null;
+                        user.looked_up = true;
+                        if (useShowcase) {
+                            Showcase.setPersonBio(batch[j].login, userData.name, userData.bio);
+                            return;
+                        }
                         const card = cards[i + j];
                         if (!card) return;
                         const bioEl = card.querySelector('.person-bio');
@@ -904,6 +1132,8 @@ async function loadCoolPeople() {
                         }
                     });
                 }
+                // Remember what was learned, so the next visit asks GitHub for nothing.
+                if (followingCache) writeLiveCache('following', followingCache);
             }, { rootMargin: '200px' });
 
             if (section) bioObserver.observe(section);
@@ -919,48 +1149,65 @@ async function loadCoolPeople() {
     }
 }
 // ============================================
-// LATEST MODELS DYNAMIC RESOLUTION
+// MODEL NAMES (setup section + terminal)
 // ============================================
+// An element marked data-model="<family>" shows a model name; the text written in the
+// HTML is its fallback. The daily snapshot job looks the current names up (OpenRouter's
+// public model list) and writes them to assets/data/models.json as families.<key>.name;
+// this only copies them in. The page itself never asks a third party.
+
+let modelNames = null;   // { family: name } once models.json (or snapshot.js) has loaded
+
+function modelNamesFrom(data) {
+    const names = {};
+    if (!data || typeof data !== 'object') return names;
+    const clean = (v) => (typeof v === 'string' && v.trim().length <= 40 ? v.trim() : '');
+    const families = data.families && typeof data.families === 'object' ? data.families : {};
+    for (const key of Object.keys(families)) {
+        const name = clean(families[key] && families[key].name);
+        if (name) names[key] = name;
+    }
+    // A models.json written before families existed carried just this one name.
+    if (!data.families && clean(data.gemini_flash)) names['gemini-flash'] = clean(data.gemini_flash);
+    return names;
+}
+
+function applyModelNames(root) {
+    if (!modelNames) return;
+    (root || document).querySelectorAll('[data-model]').forEach((el) => {
+        const name = modelNames[el.getAttribute('data-model')];
+        if (name && el.textContent !== name) el.textContent = name;
+    });
+}
+
+// For text built in JS (the terminal): the current name, else the setup chip's own text.
+function modelLabel(family, fallback) {
+    let name = modelNames && modelNames[family];
+    if (!name) {
+        const chip = document.querySelector('#my-setup [data-model="' + family + '"]');
+        name = (chip && chip.textContent.trim()) || fallback;
+    }
+    return `<span data-model="${escapeHtml(family)}">${escapeHtml(name)}</span>`;
+}
 
 async function updateLatestModels() {
-    const geminiLabel = document.getElementById('gemini-model-name');
-    if (!geminiLabel) return;
+    let data = null;
+    try { data = await loadSnapshot('models'); } catch (_) { /* keep the built-in names */ }
+    if (!data) return;
+    modelNames = modelNamesFrom(data);
+    applyModelNames(document);
 
-    try {
-        const modelsData = await loadSnapshot('models');
-        if (modelsData && modelsData.gemini_flash) {
-            geminiLabel.textContent = modelsData.gemini_flash;
-            return;
+    // "last checked <date>" under the setup sheet, only when the job has recorded one.
+    const checked = document.querySelector('[data-models-checked]');
+    const when = typeof data.updated === 'string' ? new Date(data.updated) : null;
+    if (checked && when && !isNaN(when)) {
+        const time = checked.querySelector('time');
+        if (time) {
+            time.dateTime = when.toISOString();
+            time.textContent = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+            checked.hidden = false;
         }
-    } catch (_) {}
-
-    try {
-        const res = await fetch('https://openrouter.ai/api/v1/models');
-        if (!res.ok) return;
-        const json = await res.json();
-        const candidates = [];
-        for (const m of json.data || []) {
-            const mid = (m.id || '').toLowerCase();
-            if (!mid.startsWith('google/gemini') || !mid.includes('flash')) continue;
-            if (['lite', 'image', 'preview', 'batch', 'thinking'].some(k => mid.includes(k))) continue;
-            const match = mid.match(/gemini[ -]?(\d+(?:\.\d+)*)[ -]?flash/);
-            if (match) {
-                const parts = match[1].split('.').map(Number);
-                const name = (m.name || '').replace(/^Google:\s*/i, '').trim();
-                candidates.push({ parts, name });
-            }
-        }
-        if (candidates.length > 0) {
-            candidates.sort((a, b) => {
-                for (let i = 0; i < Math.max(a.parts.length, b.parts.length); i++) {
-                    const diff = (b.parts[i] || 0) - (a.parts[i] || 0);
-                    if (diff !== 0) return diff;
-                }
-                return 0;
-            });
-            geminiLabel.textContent = candidates[0].name;
-        }
-    } catch (_) {}
+    }
 }
 
 // ============================================
@@ -971,6 +1218,27 @@ const terminalState = {
     history: [],
     historyIndex: -1,
     siteStartTime: Date.now()
+};
+
+// Extension hook — assets/terminal-plus.js plugs into this. Every member is optional:
+// with nothing registered the built-in terminal below behaves exactly as before.
+//   exec(raw)            -> true when the extension handled the command
+//   onKeydown(e, input)  -> true when the extension handled the key
+//   cwd                  -> path shown in echoed prompts (defaults to "~")
+// Links built from remote data (GitHub snapshot, Discord presence) may only be http(s):
+// anything else (javascript:, data:, …) is dropped before it can reach an href.
+function safeHttpUrl(url) {
+    const value = String(url == null ? '' : url).trim();
+    return /^https?:\/\//i.test(value) ? value : '';
+}
+
+const terminalExt = window.HeroTerminal = {
+    state: terminalState,
+    exec: null,
+    onKeydown: null,
+    cwd: '~',
+    print: (command, resultHtml) => appendTerminalHistory(command, resultHtml),
+    scrollToBottom: () => scrollTerminalToBottom()
 };
 
 const COMMANDS_LIST = [
@@ -1038,6 +1306,7 @@ function initHeroTerminal() {
     }
 
     cliInput.addEventListener('keydown', (e) => {
+        if (terminalExt.onKeydown && terminalExt.onKeydown(e, cliInput)) return;
         if (e.key === 'Enter') {
             e.preventDefault();
             const rawCmd = cliInput.value.trim();
@@ -1121,7 +1390,7 @@ function appendTerminalHistory(command, resultHtml) {
     if (command) {
         const entry = document.createElement('div');
         entry.className = 'terminal-history-entry';
-        entry.innerHTML = `<span class="terminal-user">h0tp</span>@<span class="terminal-prompt">portfolio</span>:<span class="terminal-path">~</span>$ <span class="terminal-cmd-text">${escapeHtml(command)}</span>`;
+        entry.innerHTML = `<span class="terminal-user">h0tp</span>@<span class="terminal-prompt">portfolio</span>:<span class="terminal-path">${escapeHtml(terminalExt.cwd || '~')}</span>$ <span class="terminal-cmd-text">${escapeHtml(command)}</span>`;
         output.appendChild(entry);
     }
 
@@ -1143,6 +1412,7 @@ function scrollTerminalToBottom() {
 }
 
 function executeTerminalCommand(raw) {
+    if (terminalExt.exec && terminalExt.exec(raw)) return;
     const tokens = raw.trim().split(/\s+/);
     const cmd = tokens[0].toLowerCase();
     const args = tokens.slice(1);
@@ -1212,7 +1482,7 @@ function executeTerminalCommand(raw) {
                         <div><span class="neofetch-key">Uptime:</span> <span class="neofetch-val">${uptimeStr}</span></div>
                         <div><span class="neofetch-key">Shell:</span> <span class="neofetch-val">zsh 5.9 / Antigravity CLI</span></div>
                         <div><span class="neofetch-key">Theme:</span> <span class="neofetch-val">Catppuccin ${escapeHtml(currentTheme)}</span></div>
-                        <div><span class="neofetch-key">AI Stack:</span> <span class="neofetch-val">Antigravity, Claude Code, Codex, Gemini</span></div>
+                        <div><span class="neofetch-key">AI Stack:</span> <span class="neofetch-val">Antigravity, Claude Code, Codex, ${modelLabel('gemini-flash', 'Gemini')}</span></div>
                         <div><span class="neofetch-key">Flagship:</span> <span class="neofetch-val">Ankimon (66★)</span></div>
                         <div class="neofetch-palette">${dotsHtml}</div>
                     </div>
@@ -1251,7 +1521,7 @@ function executeTerminalCommand(raw) {
             if (repos.length > 0) {
                 const listHtml = repos.slice(0, 6).map(r => `
                     <div style="margin-bottom: 0.35rem;">
-                        <a href="${escapeHtml(r.html_url)}" target="_blank" rel="noopener" style="color: var(--accent); font-weight: 600; text-decoration: underline;">${escapeHtml(r.name)}</a>
+                        <a href="${escapeHtml(safeHttpUrl(r.html_url) || '#')}" target="_blank" rel="noopener" style="color: var(--accent); font-weight: 600; text-decoration: underline;">${escapeHtml(r.name)}</a>
                         <span style="color: var(--ctp-yellow); font-size: 0.85rem;">★ ${r.stargazers_count}</span>
                         <span style="color: var(--ctp-subtext0); font-size: 0.85rem;">(${escapeHtml(r.language || 'Code')})</span>
                         <div style="color: var(--ctp-subtext1); font-size: 0.84rem;">${escapeHtml(r.description || 'No description provided.')}</div>
@@ -1259,8 +1529,10 @@ function executeTerminalCommand(raw) {
                 `).join('');
                 appendTerminalHistory(raw, listHtml);
             } else {
+                // No snapshot and no API answer: say so rather than quote numbers that may be stale.
                 appendTerminalHistory(raw, `
-                    <div>Featured projects: <a href="https://github.com/h0tp-ftw/ankimon" target="_blank" rel="noopener" style="color: var(--accent);">ankimon (66★)</a>, <a href="https://github.com/h0tp-ftw/anki-vscode" target="_blank" rel="noopener" style="color: var(--accent);">anki-vscode (13★)</a>, <a href="https://github.com/h0tp-ftw/anki-prettify" target="_blank" rel="noopener" style="color: var(--accent);">anki-prettify (2★)</a></div>
+                    <div>Couldn't load the repository list right now.</div>
+                    <div style="color: var(--ctp-subtext0); font-size: 0.85rem; margin-top: 0.2rem;">They all live at <a href="https://github.com/h0tp-ftw?tab=repositories" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: underline;">github.com/h0tp-ftw</a>.</div>
                 `);
             }
             break;
@@ -1271,7 +1543,7 @@ function executeTerminalCommand(raw) {
                 <div style="line-height: 1.6;">
                     <div>💻 <strong>OS:</strong> Windows 11 Pro & Ubuntu (WSL2)</div>
                     <div>⚡ <strong>Editors:</strong> Antigravity, Claude Code, Codex, VS Code</div>
-                    <div>🧠 <strong>AI Engines:</strong> Claude Opus 4.6, Gemini Flash, Perplexity</div>
+                    <div>🧠 <strong>AI Engines:</strong> ${modelLabel('claude-opus', 'Claude Opus')}, ${modelLabel('gemini-flash', 'Gemini Flash')}, Perplexity</div>
                 </div>
             `);
             break;
@@ -1279,9 +1551,11 @@ function executeTerminalCommand(raw) {
 
         case 'stars': {
             const stars = starredReposCache || [];
-            const count = stars.length > 0 ? stars.length : '100+';
+            const countHtml = stars.length > 0
+                ? `<strong style="color: var(--ctp-yellow);">${stars.length} total stars</strong>`
+                : `<span style="color: var(--ctp-subtext0);">couldn't load the list right now</span>`;
             appendTerminalHistory(raw, `
-                <div>Starred Repositories: <strong style="color: var(--ctp-yellow);">${count} total stars</strong></div>
+                <div>Starred Repositories: ${countHtml}</div>
                 <div style="color: var(--ctp-subtext0); font-size: 0.85rem; margin-top: 0.2rem;">Use the "Discover Starred Projects" section or the "Surprise Me!" button below to explore them!</div>
             `);
             break;
@@ -1452,6 +1726,31 @@ let lanyardState = {
 function initLanyardPresence(userId = typeof DISCORD_USER_ID !== 'undefined' ? DISCORD_USER_ID : '445586026451173377') {
     if (!userId) return;
 
+    // Reconnects back off (30s, 1m, 2m, 4m, then every 5m) and wait while the tab is hidden,
+    // so an offline or blocked visitor is not pinged forever.
+    const RETRY_FIRST = 30000;
+    const RETRY_MAX = 300000;
+    let retryDelay = RETRY_FIRST;
+    let retryTimer = null;
+    let retryWhenVisible = false;
+
+    function scheduleReconnect() {
+        if (retryTimer) return;
+        const wait = retryDelay;
+        retryDelay = Math.min(retryDelay * 2, RETRY_MAX);
+        retryTimer = setTimeout(() => {
+            retryTimer = null;
+            if (document.hidden) { retryWhenVisible = true; return; }
+            connectWS();
+        }, wait);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden || !retryWhenVisible) return;
+        retryWhenVisible = false;
+        connectWS();
+    });
+
     function connectWS() {
         try {
             const ws = new WebSocket('wss://api.lanyard.rest/socket');
@@ -1477,6 +1776,7 @@ function initLanyardPresence(userId = typeof DISCORD_USER_ID !== 'undefined' ? D
                         }));
                     } else if (op === 0) {
                         if (t === 'INIT_STATE' || t === 'PRESENCE_UPDATE') {
+                            retryDelay = RETRY_FIRST;       // the line works: next outage starts from the short wait again
                             lanyardState.data = d;
                             updateLanyardUI(d);
                         }
@@ -1487,15 +1787,17 @@ function initLanyardPresence(userId = typeof DISCORD_USER_ID !== 'undefined' ? D
             };
 
             ws.onerror = () => {
-                fallbackLanyardREST(userId);
+                if (!document.hidden) fallbackLanyardREST(userId);
             };
 
             ws.onclose = () => {
                 if (lanyardState.heartbeatTimer) clearInterval(lanyardState.heartbeatTimer);
-                setTimeout(connectWS, 30000);
+                if (lanyardState.ws === ws) lanyardState.ws = null;
+                scheduleReconnect();
             };
         } catch (_) {
-            fallbackLanyardREST(userId);
+            if (!document.hidden) fallbackLanyardREST(userId);
+            scheduleReconnect();
         }
     }
 
@@ -1557,7 +1859,7 @@ function formatDiscordStatusHtml(data) {
     if (mediaAct) {
         const title = mediaAct.details || mediaAct.state || 'Music';
         const artist = mediaAct.state && mediaAct.details ? mediaAct.state : '';
-        const targetUrl = mediaAct.details_url || mediaAct.state_url || 'https://music.youtube.com';
+        const targetUrl = safeHttpUrl(mediaAct.details_url) || safeHttpUrl(mediaAct.state_url) || 'https://music.youtube.com';
         const sourceName = mediaAct.name || 'YouTube Music';
         const eqHtml = `<span class="cli-equalizer" aria-hidden="true"><span class="cli-bar"></span><span class="cli-bar"></span><span class="cli-bar"></span><span class="cli-bar"></span></span>`;
         return `${eqHtml}🎵 <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: underline; font-weight: 600;">${escapeHtml(title)}</a>${artist ? ` by <span style="color: var(--ctp-peach);">${escapeHtml(artist)}</span>` : ''} <span style="color: var(--ctp-subtext0);">(${escapeHtml(sourceName)})</span>`;
@@ -1568,8 +1870,9 @@ function formatDiscordStatusHtml(data) {
     if (streamAct) {
         const streamName = escapeHtml(streamAct.name);
         const streamDetails = streamAct.details ? ` · <span style="color: var(--ctp-subtext0);">${escapeHtml(streamAct.details)}</span>` : '';
-        const streamLink = streamAct.url 
-            ? `<a href="${escapeHtml(streamAct.url)}" target="_blank" rel="noopener" style="color: var(--ctp-red); text-decoration: underline; font-weight: 600;">${streamName}</a>`
+        const streamUrl = safeHttpUrl(streamAct.url);
+        const streamLink = streamUrl
+            ? `<a href="${escapeHtml(streamUrl)}" target="_blank" rel="noopener" style="color: var(--ctp-red); text-decoration: underline; font-weight: 600;">${streamName}</a>`
             : `<strong style="color: var(--ctp-red);">${streamName}</strong>`;
         const streamBadge = `<span class="cli-game-badge" aria-hidden="true"><span class="cli-stream-dot"></span></span>`;
         return `${streamBadge}🔴 Streaming ${streamLink}${streamDetails}`;
@@ -1675,8 +1978,8 @@ function initClawdMascot() {
     if (!clawd) return;
 
     const link = clawd.closest('.clawd-mascot-link') || clawd.parentElement;
-    const idleSrc = 'assets/clawd-idle.gif?v=20260902f';
-    const jumpSrc = 'assets/clawd-jump.gif?v=20260902f';
+    const idleSrc = 'assets/clawd-idle.gif?v=20261127a';
+    const jumpSrc = 'assets/clawd-jump.gif?v=20261127a';
 
     // Preload animation states into browser cache
     [idleSrc, jumpSrc].forEach(src => {
@@ -1707,12 +2010,18 @@ function initClawdMascot() {
         }, 850);
     };
 
+    // assets/pets.js takes Clawd over (sprite canvas) once it has loaded; until then,
+    // or if it never loads, the GIF behaviour below is the fallback.
+    const petsLive = () => !!link && link.classList.contains('pets-live');
+
     if (link) {
         link.addEventListener('mouseenter', () => {
+            if (petsLive()) return;
             clawd.src = jumpSrc;
         });
 
         link.addEventListener('mouseleave', () => {
+            if (petsLive()) return;
             if (!clawd.dataset.jumping) {
                 clawd.classList.remove('clawd-jumping');
                 clawd.src = idleSrc;

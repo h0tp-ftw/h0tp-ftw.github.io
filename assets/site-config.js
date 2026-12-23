@@ -32,6 +32,32 @@ const HIDE_REPOS = [
     'ankimon-stale',  // dead duplicate of ankimon
 ];
 
+// Optional notes for the "My Projects" bento (assets/showcase.js).
+// Key = GitHub repo name (case-insensitive). Every field is optional:
+//   tagline  - replaces the GitHub description on the tile
+//   title    - display name, if the repo name isn't how you'd write it
+//   featured - true → gets the big flagship tile (otherwise the most-starred repo does)
+//   accent   - a Catppuccin colour name for the tile's glow: 'mauve', 'green', 'peach', …
+// Repos without a note (and without a GitHub description) show
+// PROJECT_NO_DESCRIPTION (below) instead.
+const PROJECT_NOTES = {
+    'ankimon': {
+        featured: true,
+        title: 'Ankimon',
+        tagline: 'An Anki add-on to gamify your learning experience.',
+    },
+    'h0tp-ftw.github.io': {
+        tagline: 'Website and profile for @h0tp-ftw — the page you are on right now.',
+    },
+};
+
+// The faint one-liner shown on one of YOUR project tiles when the repo has no
+// description at all. Edit it, or set it to '' to show nothing.
+const PROJECT_NO_DESCRIPTION = '# no description. it works, probably.';
+
+// Same slot on other people's starred repos — kept neutral on purpose.
+const STARRED_NO_DESCRIPTION = '# no description';
+
 // Map GitHub languages to Devicon classes
 const LANGUAGE_ICONS = {
     'JavaScript': 'devicon-javascript-plain',
@@ -82,3 +108,6 @@ const TERMINAL_FILES = {
     'contact.txt': 'GitHub: https://github.com/h0tp-ftw\nDiscord: @h0tp (ID: 445586026451173377)',
     'setup.txt': 'OS: Windows 11 / Ubuntu (WSL2)\nEditor: Antigravity / Claude Code / Codex\nStack: Python, TypeScript, Node.js, PyTorch'
 };
+// `const` globals are not properties of `window`, but the terminal reads
+// window.TERMINAL_FILES — expose it so `cat <file>` can actually find these.
+window.TERMINAL_FILES = TERMINAL_FILES;
