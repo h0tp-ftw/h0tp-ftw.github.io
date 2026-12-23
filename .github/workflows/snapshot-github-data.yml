@@ -1,19 +1,32 @@
 name: Snapshot GitHub data
 
-# Refreshes assets/data/*.json so visitors read pre-fetched data instead of
-# hammering GitHub's unauthenticated API (60 req/hr/IP). Runs daily and can be
-# triggered by hand from the Actions tab (Run workflow).
+# Refreshes assets/data/ so visitors read pre-fetched data instead of calling
+# GitHub's unauthenticated API from their browser (60 requests per hour per IP —
+# after that the Projects / Stars / People sections stop loading).
+#
+# Runs every day, on demand (Actions tab -> "Snapshot GitHub data" -> Run
+# workflow), and whenever the script or this file changes on main.
+#
+# Health check: open assets/data/meta.json on the live site. "generated_at"
+# should be less than two days old (scheduled runs can start hours late) and
+# every dataset should say "ok". Each run's summary page shows the same, plus
+# whether GitHub Pages published the new data.
 
 on:
   schedule:
-    - cron: "17 6 * * *" # daily at 06:17 UTC
+    - cron: "17 6 * * *" # daily, some time after 06:17 UTC
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/scripts/snapshot.py"
+      - ".github/workflows/snapshot-github-data.yml"
 
-# Needed so the bot can commit the refreshed snapshot back to the repo.
-# Repo Settings -> Actions -> General -> Workflow permissions must also allow
-# "Read and write permissions".
+# contents: write lets the job commit the refreshed data.
+# pages: write lets it ask GitHub Pages to publish that commit.
 permissions:
   contents: write
+  pages: write
 
 concurrency:
   group: snapshot-github-data
@@ -21,24 +34,167 @@ concurrency:
 
 jobs:
   snapshot:
+    # A manual run started from a tag is skipped; everything else runs.
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_USER: ${{ github.repository_owner }}
+      BRANCH: ${{ github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Fetch GitHub data into assets/data
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_USER: ${{ github.repository_owner }}
-        run: python3 .github/scripts/snapshot.py
-
-      - name: Commit snapshot if it changed
+      # Plain git instead of actions/checkout: nothing here depends on a
+      # third-party action version that can be retired underneath the job.
+      - name: Check out the repository
         run: |
+          git init -q .
+          git remote add origin "https://x-access-token:${GH_TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "refs/heads/${BRANCH}"
+          git checkout -q -B "${BRANCH}" FETCH_HEAD
+          git log --oneline -1
+
+      # The script's own tests, against a local stand-in for GitHub. Their
+      # result is reported at the end; it does not hold the data back.
+      - name: Self-test the snapshot script (no network)
+        id: selftest
+        run: |
+          set +e
+          PYTHONDONTWRITEBYTECODE=1 python3 .github/scripts/test_snapshot.py
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      # Writes whatever it could refresh and exits 1 if any part failed. The
+      # result is kept for the last step, so good data is committed first.
+      - name: Fetch GitHub data into assets/data
+        id: fetch
+        run: |
+          set +e
+          PYTHONDONTWRITEBYTECODE=1 python3 .github/scripts/snapshot.py
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push what changed
+        id: push
+        run: |
+          files="repos.json starred.json following.json models.json meta.json snapshot.js"
+          stage() { for f in $files; do if [ -f "assets/data/$f" ]; then git add "assets/data/$f"; fi; done; }
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/data
+          stage
           if git diff --cached --quiet; then
             echo "No changes to the GitHub data snapshot."
-          else
-            git commit -m "chore(data): refresh GitHub data snapshot [skip ci]"
-            git push
+            exit 0
+          fi
+          # No "[skip ci]" in the message: that marker can also stop GitHub
+          # Pages from publishing the commit, and pushes made with this token
+          # never start other workflows anyway.
+          message="chore(data): refresh GitHub data snapshot"
+          git commit -q -m "$message"
+          keep="$(mktemp -d)"
+          for f in $files; do if [ -f "assets/data/$f" ]; then cp "assets/data/$f" "$keep/$f"; fi; done
+          for attempt in 1 2 3 4 5; do
+            if git push -q origin "HEAD:refs/heads/${BRANCH}"; then
+              echo "Pushed the refreshed snapshot."
+              echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # Someone pushed while this job ran. Start again from the new tip
+            # and lay the fresh data files (only those) on top of it.
+            echo "Push rejected (attempt $attempt); re-applying on the latest ${BRANCH}."
+            sleep $((attempt * 3))
+            git fetch -q --depth 1 origin "refs/heads/${BRANCH}"
+            git reset -q --hard FETCH_HEAD
+            mkdir -p assets/data
+            cp "$keep"/* assets/data/
+            stage
+            if git diff --cached --quiet; then
+              echo "The latest ${BRANCH} already has this data."
+              exit 0
+            fi
+            git commit -q -m "$message"
+          done
+          echo "::error::Could not push the snapshot after 5 attempts (see git's message above)."
+          exit 1
+
+      # Makes sure the pushed commit really gets published, and records what
+      # GitHub Pages says. Asks for a build if none shows up. Never fails the run.
+      - name: Check that GitHub Pages publishes it
+        id: pages
+        if: steps.push.outputs.sha != ''
+        env:
+          SHA: ${{ steps.push.outputs.sha }}
+        run: |
+          set +e
+          api="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}"
+          get() { curl -sS -m 20 -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$@"; }
+          field() { python3 -c 'import json, sys
+          try:
+              d = json.load(sys.stdin)
+          except Exception:
+              d = {}
+          v = d.get(sys.argv[1]) if isinstance(d, dict) else None
+          print("" if v is None else v)' "$1"; }
+          site="$(get "$api/pages")"
+          echo "build_type=$(printf '%s' "$site" | field build_type)" >> "$GITHUB_OUTPUT"
+          said="$(printf '%s' "$site" | field message)"
+          if [ -n "$said" ]; then echo "GitHub Pages API says: $said"; fi
+          result="not seen"
+          asked=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            latest="$(get "$api/pages/builds/latest")"
+            commit="$(printf '%s' "$latest" | field commit)"
+            status="$(printf '%s' "$latest" | field status)"
+            said="$(printf '%s' "$latest" | field message)"
+            echo "Latest Pages build: commit ${commit:-unknown}, status ${status:-unknown}${said:+ (API says: $said)}"
+            if [ "$commit" = "$SHA" ]; then
+              result="$status"
+              if [ "$status" = "built" ] || [ "$status" = "errored" ]; then break; fi
+            elif [ "$i" -ge 3 ] && [ "$asked" = "0" ]; then
+              echo "No build for this commit yet; asking GitHub Pages for one."
+              code="$(get -X POST -o /dev/null -w '%{http_code}' "$api/pages/builds")"
+              echo "Build request answered with HTTP ${code:-nothing}."
+              asked=1
+            fi
+            sleep 15
+          done
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          if [ "$result" != "built" ]; then
+            echo "::warning::GitHub Pages has not (yet) published the refreshed data: $result. Check the 'pages build and deployment' runs."
+          fi
+          exit 0
+
+      - name: Report
+        if: always()
+        env:
+          SELFTEST: ${{ steps.selftest.outputs.code }}
+          FETCH: ${{ steps.fetch.outputs.code }}
+          PUSHED: ${{ steps.push.outputs.sha }}
+          PAGES: ${{ steps.pages.outputs.result }}
+          PAGES_TYPE: ${{ steps.pages.outputs.build_type }}
+        run: |
+          {
+            echo "### GitHub data snapshot"
+            echo
+            echo "- self-test: ${SELFTEST:-did not run} (0 = passed)"
+            echo "- fetch: ${FETCH:-did not run} (0 = everything refreshed)"
+            echo "- pushed commit: ${PUSHED:-none (nothing changed, or the push failed)}"
+            echo "- GitHub Pages: ${PAGES:-not checked} (build type: ${PAGES_TYPE:-unknown})"
+            echo
+            if [ -f assets/data/meta.json ]; then
+              echo '```json'
+              cat assets/data/meta.json
+              echo '```'
+            else
+              echo "No meta.json was written."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$FETCH" ]; then
+            echo "::error::The snapshot script did not run (an earlier step failed)."
+            exit 1
+          fi
+          if [ "$FETCH" != "0" ]; then
+            echo "::error::Some data could not be refreshed (see the summary). What did succeed was still committed."
+            exit 1
+          fi
+          if [ "$SELFTEST" != "0" ]; then
+            echo "::error::The data was refreshed, but the script's self-test failed. See that step's log."
+            exit 1
           fi

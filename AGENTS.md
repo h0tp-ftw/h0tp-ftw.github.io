@@ -30,10 +30,13 @@ Deploy is git-push to `main` — GitHub Pages serves it automatically.
 - Latest models: `models.json` resolves the current Gemini Flash model version automatically
 
 **GitHub data snapshots (`assets/data/` + `.github/`)**
-- `.github/scripts/snapshot.py` (Python stdlib, no deps) fetches the public GitHub data and latest model releases, and writes the JSON files the main page consumes (repos include a `fork` flag; the Projects section hides forks unless they're listed in `SHOWCASE_FORKS`)
-- `.github/workflows/snapshot-github-data.yml` runs it daily + on manual dispatch using the Actions `GITHUB_TOKEN` (5000 req/hr), then commits any changes back to `main`
+- `.github/scripts/snapshot.py` (Python stdlib, no deps) fetches the public GitHub data and the latest model name and writes `assets/data/{repos,starred,following,models}.json`, `meta.json` (when each file was last refreshed, and any error) and `snapshot.js` (the same data as a script, see below). Every request is retried (network errors, timeouts, 5xx, rate limits within a waiting budget); the four files are independent, so one failing never blocks the others; a file that has data is never replaced by an empty one (delete the JSON file by hand if a list really became empty); people's names/bios are best-effort and keep their previous values when a lookup fails. Exit status 1 = at least one file could not be refreshed.
+- `.github/scripts/test_snapshot.py` — offline tests against a local fake GitHub server: `python3 .github/scripts/test_snapshot.py`. The workflow runs them too and reports the result.
+- `.github/workflows/snapshot-github-data.yml` runs daily, on manual dispatch, and when the script or workflow changes on `main`. It uses plain `git` (no third-party actions), commits whatever was refreshed, re-applies the data files on top if someone pushed meanwhile, checks that GitHub Pages publishes the commit (asking for a build if none appears), and only then fails the run if something could not be refreshed. The commit message deliberately has no `[skip ci]`. Each run's summary page lists self-test, fetch, push and Pages results.
+- Health check: `assets/data/meta.json` on the live site — `generated_at` under two days old, every dataset `"ok"`.
+- Front-end (`port-logic.js`), in this order: (1) fetch the JSON snapshot; (2) if that fetch fails (e.g. `index.html` opened straight from disk), load `assets/data/snapshot.js`; (3) only then the live GitHub API, whose answers are remembered in `localStorage` (`gh-live:v1:*`) for an hour and reused for as long as GitHub refuses — so reloading cannot run a visitor into the 60-requests-per-hour limit. With a snapshot present the page makes no GitHub API calls at all.
 - Reseed locally: `python3 .github/scripts/snapshot.py` (works unauthenticated; set `GH_TOKEN` to raise the limit, `GH_USER` to target another account)
-- Requires repo Settings → Actions → General → Workflow permissions = "Read and write"
+- If the job cannot push: check for branch protection that blocks the Actions bot on `main`. If it never runs: the workflow may be disabled in the Actions tab (GitHub does that after 60 days without repository activity).
 
 ## Key Conventions
 
