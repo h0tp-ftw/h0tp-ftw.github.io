@@ -1,0 +1,213 @@
+/* ============================================
+   LIVING BACKGROUND  (see assets/living-bg.js)
+   ============================================ */
+
+/* The layer itself. What it paints on its own is the fallback — what shows before the
+   canvas is ready, without WebGL, or if the GL context is lost.
+   Two parts: a plain ground that is never brighter (dark flavours) or darker (latte) than
+   the page colour, so text on it always keeps the palette's own contrast; and, in ::before,
+   an out-of-focus sketch of the shader's opening frame (a blue sheet across the upper middle,
+   a mauve fold rising from the lower left) so that the canvas fading in reads as the same
+   picture coming alive. The sketch only shows once living-bg.js is running (.lbg-on):
+   the script is what keeps text below the hero guarded (shader, or the veil further down). */
+.background-animation {
+  position: fixed;
+  inset: 0 0 auto 0;
+  /* The large viewport (stable on phones: no resize when the URL bar slides) plus a margin
+     below the fold, so the bottom edge of the screen is covered whichever viewport the
+     browser measures fixed layers against. */
+  height: calc(100vh + 96px);
+  height: calc(100lvh + 96px);
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  background:
+    radial-gradient(140% 120% at 50% 42%, transparent 52%, color-mix(in srgb, var(--ctp-crust) 62%, transparent) 100%),
+    linear-gradient(180deg, var(--ctp-crust), var(--ctp-mantle) 36%, color-mix(in srgb, var(--ctp-base) 65%, var(--ctp-mantle)) 72%, var(--ctp-mantle));
+}
+
+.background-animation::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  background:
+    radial-gradient(62% 40% at 78% 60%, color-mix(in srgb, var(--ctp-mauve) 20%, transparent), transparent 72%),
+    radial-gradient(60% 36% at 34% 90%, color-mix(in srgb, var(--ctp-mauve) 15%, transparent), transparent 72%),
+    radial-gradient(70% 24% at 44% 27%, color-mix(in srgb, var(--ctp-blue) 18%, transparent), transparent 72%),
+    radial-gradient(42% 22% at 96% 20%, color-mix(in srgb, var(--ctp-lavender) 13%, transparent), transparent 72%),
+    radial-gradient(36% 20% at 0% 24%, color-mix(in srgb, var(--ctp-teal) 11%, transparent), transparent 72%);
+}
+
+.background-animation.lbg-on::before {
+  opacity: 1;
+}
+
+/* quiet pages (long reads): everything at a lower voice */
+.background-animation.lbg-on[data-living-bg="quiet"]::before {
+  opacity: 0.55;
+}
+
+/* light flavour: ground from the page colour up to white, the sketch as thin pastel washes */
+:root[data-theme="latte"] .background-animation {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ctp-base) 72%, white), var(--ctp-base) 80%);
+}
+
+:root[data-theme="latte"] .background-animation::before {
+  background:
+    radial-gradient(62% 40% at 78% 60%, color-mix(in srgb, var(--ctp-mauve) 6%, transparent), transparent 72%),
+    radial-gradient(60% 36% at 34% 90%, color-mix(in srgb, var(--ctp-pink) 5%, transparent), transparent 72%),
+    radial-gradient(70% 24% at 44% 27%, color-mix(in srgb, var(--ctp-lavender) 10%, transparent), transparent 72%),
+    radial-gradient(42% 22% at 96% 20%, color-mix(in srgb, var(--ctp-lavender) 9%, transparent), transparent 72%),
+    radial-gradient(36% 20% at 0% 24%, color-mix(in srgb, var(--ctp-teal) 4%, transparent), transparent 72%);
+}
+
+.background-animation > canvas.living-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.background-animation.is-live > canvas.living-bg {
+  opacity: 1;
+}
+
+/* ...and once it has, what lies underneath is no longer painted at all */
+.background-animation.is-live.is-covered {
+  background: var(--ctp-base);
+}
+
+.background-animation.is-live.is-covered::before {
+  display: none;
+}
+
+/* While living-bg.js is running, the hero's own static glow (foundation.css .hero::before)
+   steps aside: it sits above this layer, so its tint would undo the contrast guard behind
+   the hero's small text (measured: latte lede 4.15:1 with it, 4.97:1 without). */
+.background-animation.lbg-on ~ .hero::before {
+  opacity: 0;
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Added by living-bg.js in two cases — software-GL / slow machines (instead of redrawing the
+   canvas as the page scrolls) and no WebGL at all (over the CSS sketch): a veil of the page
+   colour starting at the hero's edge calms everything below it. Moved with a transform, so
+   scrolling costs no GL work and no repaint. */
+.background-animation > .living-bg-calm {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(140vh + 96px); /* the veil's start can sit anywhere from just above the viewport to just below the layer */
+  pointer-events: none;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  background: linear-gradient(
+    to bottom,
+    transparent 0,
+    color-mix(in srgb, var(--ctp-base) var(--lbg-calm, 78%), transparent) 24vh
+  );
+}
+
+.background-animation > .living-bg-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size: 160px 160px;
+  opacity: 0;
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.background-animation.is-live.is-heavy > .living-bg-calm,
+.background-animation.is-live.is-heavy > .living-bg-grain,
+.background-animation.is-veiled > .living-bg-calm {
+  opacity: 1;
+}
+
+/* on a light page the dark half of the grain reads stronger: halve it */
+:root[data-theme="latte"] .background-animation.is-live.is-heavy > .living-bg-grain {
+  opacity: 0.5;
+}
+
+/* ---- the quiet life of a still picture -------------------------------------------------
+   Where the shader cannot animate (software GL / too slow: the upscaled still; no WebGL: the
+   CSS sketch) the picture still moves: a wash of light wanders over it (.living-bg-light),
+   and the still frame breathes (a scale between 1.015 and 1.03 with a small pan, 60s each
+   way — it always overscans the layer, so no edge ever shows; the CSS sketch does not
+   breathe: repainting its gradients is too dear). Both are plain transforms, set by
+   living-bg.js as two custom properties on the layer from a timer (the light a few times a
+   second, the breath every few seconds) — not CSS animations: on a software-compositing
+   browser (the machines these modes exist for) a compositor animation repaints and
+   recomposites the whole viewport every frame, which costs a whole core; a timer step is
+   paid once per step, for the patch it touches.
+   The light's colour is its contrast guard: in dark flavours it is no brighter than the calm
+   pools behind the hero's small text — crust with 18% mauve is below the strict (subtext0)
+   ceiling in mocha, macchiato and frappe, so blending it anywhere can only darken a pool
+   (it reads as a violet haze on the dark ground, a soft shadow on the silk); in latte it is
+   near white and can only brighten. It sits under the calm veil, so below the hero it is
+   veiled like everything else. */
+.background-animation.is-live.is-heavy > canvas.living-bg {
+  transform-origin: 50% 50%;
+  transform: var(--lbg-breathe, none);
+}
+
+.background-animation > .living-bg-light {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(40vmax, 480px);   /* every step repaints its patch: a cap keeps big screens cheap */
+  height: min(40vmax, 480px);
+  margin: max(-20vmax, -240px) 0 0 max(-20vmax, -240px);
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+  transform: var(--lbg-wander, none);
+  opacity: 0;
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  --lbg-light: color-mix(in srgb, var(--ctp-mauve) 18%, var(--ctp-crust));
+  background: radial-gradient(closest-side, var(--lbg-light) 0%, transparent 100%);
+}
+
+:root[data-theme="latte"] .background-animation > .living-bg-light {
+  --lbg-light: color-mix(in srgb, var(--ctp-lavender) 18%, white);
+}
+
+.background-animation.is-live.is-heavy > .living-bg-light,
+.background-animation.is-veiled > .living-bg-light {
+  opacity: 0.75;
+}
+
+:root[data-theme="latte"] .background-animation.is-live.is-heavy > .living-bg-light,
+:root[data-theme="latte"] .background-animation.is-veiled > .living-bg-light {
+  opacity: 0.6;
+}
+
+/* quiet pages: a fainter light (the script also halves and slows the movement) */
+.background-animation[data-living-bg="quiet"].is-live.is-heavy > .living-bg-light,
+.background-animation[data-living-bg="quiet"].is-veiled > .living-bg-light {
+  opacity: 0.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .background-animation > canvas.living-bg,
+  .background-animation.lbg-on ~ .hero::before {
+    transition: none;
+  }
+  /* the still picture stays still (the script does not move it), and there is no wandering light */
+  .background-animation > .living-bg-light {
+    display: none;
+  }
+}
+
+@media print {
+  .background-animation {
+    display: none;
+  }
+}

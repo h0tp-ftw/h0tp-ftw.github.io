@@ -1,1048 +1,511 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="frappe">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>YouTube Music Together with Pear Desktop | h0tp-ftw</title>
-    <meta name="description" content="Listen to YouTube Music with friends in real-time using Pear Desktop's Music Together addon. Complete setup guide.">
-    <link rel="stylesheet" href="guide-breathtaking.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="blog-base.js"></script>
-    <style>
-        /* ============================================
-           MUSIC TOGETHER SPECIFIC STYLES
-           ============================================ */
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Music Together with Pear Desktop | h0tp-ftw</title>
+  <meta name="description" content="Listen to YouTube Music with friends in real-time using Pear Desktop's Music Together addon. Complete setup guide.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="theme-color" content="#303446">
+  <link rel="canonical" href="https://h0tp-ftw.github.io/youtube-music-together/">
+  <meta name="author" content="h0tp-ftw">
 
-        /* Hero Section */
-        .hero-section {
-            text-align: center;
-            padding: 4rem 2rem;
-            margin-bottom: 3rem;
-            position: relative;
+  <!-- Open Graph / Twitter -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="h0tp-ftw">
+  <meta property="og:url" content="https://h0tp-ftw.github.io/youtube-music-together/">
+  <meta property="og:title" content="YouTube Music Together with Pear Desktop | h0tp-ftw">
+  <meta property="og:description" content="Listen to YouTube Music with friends in real-time using Pear Desktop's Music Together addon. Complete setup guide.">
+  <meta property="og:image" content="https://h0tp-ftw.github.io/youtube-music-together/og.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Listen Together — use Pear Desktop to listen to YouTube Music with friends. A Pear Desktop tile and a YouTube Music tile joined by a sound wave.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="YouTube Music Together with Pear Desktop | h0tp-ftw">
+  <meta name="twitter:description" content="Listen to YouTube Music with friends in real-time using Pear Desktop's Music Together addon. Complete setup guide.">
+  <meta name="twitter:image" content="https://h0tp-ftw.github.io/youtube-music-together/og.png">
+  <meta name="twitter:image:alt" content="Listen Together — use Pear Desktop to listen to YouTube Music with friends. A Pear Desktop tile and a YouTube Music tile joined by a sound wave.">
+  <script>
+    // Apply the saved flavour before first paint (same 'theme' key as the home page).
+    (function () {
+      var d = document.documentElement; d.classList.add('js');
+      try {
+        var t = localStorage.getItem('theme');
+        if (['frappe', 'macchiato', 'mocha', 'latte'].indexOf(t) !== -1) {
+          d.setAttribute('data-theme', t);
+          // Browser chrome colour = the flavour's --ctp-base.
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', { frappe: '#303446', macchiato: '#24273a', mocha: '#1e1e2e', latte: '#eff1f5' }[t]);
         }
-
-        .hero-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.75rem 1.5rem;
-            background: linear-gradient(135deg, rgba(202, 158, 230, 0.2), rgba(244, 184, 228, 0.2));
-            border: 1px solid var(--ctp-mauve);
-            border-radius: 50px;
-            font-size: 0.9rem;
-            font-weight: 600;
-            color: var(--ctp-mauve);
-            margin-bottom: 2rem;
-            animation: pulse-glow 3s ease-in-out infinite;
-        }
-
-        @keyframes pulse-glow {
-            0%, 100% { box-shadow: 0 0 10px rgba(202, 158, 230, 0.3); }
-            50% { box-shadow: 0 0 25px rgba(202, 158, 230, 0.5); }
-        }
-
-        .hero-title {
-            font-size: 4rem;
-            font-weight: 800;
-            margin-bottom: 1.5rem;
-            color: var(--ctp-text);
-        }
-
-        .hero-title .gradient-text,
-        .hero-title.gradient-text {
-            display: inline;
-            background: linear-gradient(135deg, var(--ctp-text), var(--ctp-mauve), var(--ctp-pink), var(--ctp-blue));
-            background-size: 300% 300%;
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            animation: gradient-flow 6s ease infinite;
-        }
-
-        @keyframes gradient-flow {
-            0%, 100% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-        }
-
-        .hero-subtitle {
-            font-size: 1.4rem;
-            color: var(--ctp-subtext1);
-            max-width: 700px;
-            margin: 0 auto 2.5rem;
-            line-height: 1.8;
-        }
-
-        /* App Showcase */
-        .app-showcase {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 2rem;
-            margin-top: 3rem;
-            flex-wrap: wrap;
-        }
-
-        .app-icon {
-            width: 100px;
-            height: 100px;
-            border-radius: 24px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 3rem;
-            transition: all 0.4s ease;
-            position: relative;
-            cursor: default;
-        }
-
-        .app-icon.pear {
-            background: linear-gradient(135deg, #94d82d, #5c940d);
-            box-shadow: 0 8px 32px rgba(148, 216, 45, 0.3);
-        }
-
-        .app-icon.youtube-music {
-            background: linear-gradient(135deg, #ff0000, #cc0000);
-            box-shadow: 0 8px 32px rgba(255, 0, 0, 0.3);
-        }
-
-        .app-icon:hover {
-            transform: translateY(-8px) scale(1.1);
-        }
-
-        .connection-line {
-            width: 80px;
-            height: 4px;
-            background: linear-gradient(90deg, var(--ctp-green), var(--ctp-blue), var(--ctp-mauve));
-            border-radius: 4px;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .connection-line::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
-            animation: connection-pulse 2s linear infinite;
-        }
-
-        @keyframes connection-pulse {
-            0% { left: -100%; }
-            100% { left: 100%; }
-        }
-
-        /* Feature Cards */
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 1.5rem;
-            margin: 3rem 0;
-        }
-
-        /* Download Section */
-        .download-section {
-            background: linear-gradient(135deg, rgba(148, 216, 45, 0.15), rgba(166, 209, 137, 0.1));
-            border: 2px solid var(--ctp-green);
-            border-radius: 24px;
-            padding: 3rem;
-            text-align: center;
-            margin: 3rem 0;
-        }
-
-        .download-title {
-            font-size: 2rem;
-            font-weight: 700;
-            color: var(--ctp-text);
-            margin-bottom: 1rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.75rem;
-        }
-
-        .download-buttons {
-            display: flex;
-            gap: 1rem;
-            justify-content: center;
-            flex-wrap: wrap;
-            margin-top: 2rem;
-        }
-
-        .download-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.75rem;
-            padding: 1rem 2rem;
-            background: linear-gradient(135deg, var(--ctp-green), var(--ctp-teal));
-            color: var(--ctp-base);
-            text-decoration: none;
-            border-radius: 50px;
-            font-weight: 700;
-            font-size: 1.1rem;
-            transition: all 0.3s ease;
-            box-shadow: 0 8px 24px rgba(166, 209, 137, 0.3);
-        }
-
-        .download-btn:hover {
-            transform: translateY(-4px) scale(1.05);
-            box-shadow: 0 12px 32px rgba(166, 209, 137, 0.4);
-        }
-
-        .download-btn.secondary {
-            background: var(--ctp-surface0);
-            color: var(--ctp-text);
-            border: 2px solid var(--ctp-surface1);
-            box-shadow: none;
-        }
-
-        .download-btn.secondary:hover {
-            border-color: var(--ctp-mauve);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-        }
-
-        /* Platform Badges */
-        .platform-badges {
-            display: flex;
-            gap: 0.75rem;
-            justify-content: center;
-            flex-wrap: wrap;
-            margin-top: 1.5rem;
-        }
-
-        .platform-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.5rem 1rem;
-            background: var(--ctp-surface0);
-            border: 1px solid var(--ctp-surface1);
-            border-radius: 50px;
-            font-size: 0.85rem;
-            color: var(--ctp-subtext1);
-        }
-
-        /* Step Cards */
-        .step-card {
-            display: flex;
-            gap: 2rem;
-            align-items: flex-start;
-            margin: 2.5rem 0;
-            padding: 2rem;
-            background: rgba(65, 69, 89, 0.4);
-            border-radius: 20px;
-            border: 2px solid var(--ctp-surface1);
-            transition: all 0.3s ease;
-        }
-
-        .step-card:hover {
-            border-color: var(--ctp-mauve);
-            transform: translateX(8px);
-        }
-
-        .step-number {
-            flex-shrink: 0;
-            width: 60px;
-            height: 60px;
-            background: linear-gradient(135deg, var(--ctp-mauve), var(--ctp-pink));
-            border-radius: 16px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.75rem;
-            font-weight: 800;
-            color: var(--ctp-base);
-            box-shadow: 0 8px 24px rgba(202, 158, 230, 0.3);
-        }
-
-        .step-desc {
-            color: var(--ctp-subtext1);
-            line-height: 1.8;
-            font-size: 1.05rem;
-        }
-
-        /* UI Screenshot Mockups */
-        .ui-mockup {
-            display: inline-flex;
-            flex-direction: column;
-            background: #1f1f1f;
-            border-radius: 12px;
-            overflow: hidden;
-            margin: 1.5rem 0;
-            border: 1px solid #3a3a3a;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-        }
-
-        .ui-mockup-header {
-            background: #2a2a2a;
-            padding: 0.75rem 1rem;
-            font-size: 0.85rem;
-            color: #888;
-            border-bottom: 1px solid #3a3a3a;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .ui-mockup-content { padding: 0; }
-
-        .ui-menu-item {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            padding: 1rem 1.25rem;
-            color: #e0e0e0;
-            font-size: 0.95rem;
-            border-bottom: 1px solid #3a3a3a;
-            transition: background 0.2s ease;
-        }
-
-        .ui-menu-item:last-child { border-bottom: none; }
-        .ui-menu-item:hover { background: rgba(255, 255, 255, 0.05); }
-
-        .ui-menu-item.highlighted {
-            background: rgba(202, 158, 230, 0.15);
-            border-left: 3px solid var(--ctp-mauve);
-        }
-
-        .ui-menu-icon {
-            width: 24px;
-            height: 24px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #aaa;
-        }
-
-        .ui-menu-subtext {
-            font-size: 0.8rem;
-            color: #666;
-            padding: 0.5rem 1.25rem 1rem;
-        }
-
-        /* Icon Button Display */
-        .icon-display {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 48px;
-            height: 48px;
-            background: #2a2a2a;
-            border-radius: 50%;
-            margin: 0 0.5rem;
-            vertical-align: middle;
-            border: 2px solid #3a3a3a;
-        }
-
-        .icon-display svg { width: 24px; height: 24px; color: #e0e0e0; }
-
-        /* Visual Walkthrough */
-        .visual-walkthrough {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 1.5rem;
-            margin: 2rem 0;
-        }
-
-        .walkthrough-item {
-            background: var(--ctp-surface0);
-            border: 2px solid var(--ctp-surface1);
-            border-radius: 16px;
-            padding: 1.5rem;
-            text-align: center;
-            transition: all 0.3s ease;
-        }
-
-        .walkthrough-item:hover { border-color: var(--ctp-blue); }
-
-        .walkthrough-icon { font-size: 2.5rem; margin-bottom: 1rem; }
-
-        .walkthrough-label {
-            font-size: 1.1rem;
-            font-weight: 600;
-            color: var(--ctp-text);
-        }
-
-        /* Flow Diagram */
-        .flow-diagram {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 1rem;
-            flex-wrap: wrap;
-            margin: 2rem 0;
-            padding: 2rem;
-            background: var(--ctp-surface0);
-            border-radius: 16px;
-            border: 2px solid var(--ctp-surface1);
-        }
-
-        .flow-step {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 0.75rem;
-            padding: 1.5rem;
-            background: var(--ctp-mantle);
-            border-radius: 16px;
-            min-width: 140px;
-            text-align: center;
-        }
-
-        .flow-step-icon { font-size: 2.5rem; }
-
-        .flow-step-label {
-            font-size: 0.9rem;
-            font-weight: 600;
-            color: var(--ctp-text);
-        }
-
-        .flow-arrow { font-size: 2rem; color: var(--ctp-mauve); }
-
-        /* Comparison Section */
-        .comparison-table {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-            margin: 2rem 0;
-            border-radius: 16px;
-            overflow: hidden;
-            background: var(--ctp-surface0);
-            border: 2px solid var(--ctp-surface1);
-        }
-
-        .comparison-table th,
-        .comparison-table td {
-            padding: 1.25rem 1.5rem;
-            text-align: left;
-            border-bottom: 1px solid var(--ctp-surface1);
-        }
-
-        .comparison-table th {
-            background: var(--ctp-mantle);
-            color: var(--ctp-text);
-            font-weight: 700;
-            font-size: 1rem;
-        }
-
-        .comparison-table tr:last-child td { border-bottom: none; }
-        .comparison-table td { color: var(--ctp-subtext1); }
-        .check-icon { color: var(--ctp-green); font-size: 1.25rem; }
-        .cross-icon { color: var(--ctp-red); font-size: 1.25rem; }
-
-        /* Interactive Demo Section */
-        .demo-section {
-            background: linear-gradient(135deg, rgba(140, 170, 238, 0.15), rgba(133, 193, 220, 0.1));
-            border: 2px solid var(--ctp-blue);
-            border-radius: 24px;
-            padding: 3rem;
-            margin: 3rem 0;
-            text-align: center;
-        }
-
-        .demo-visual {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 3rem;
-            margin: 2rem 0;
-            flex-wrap: wrap;
-        }
-
-        .user-avatar {
-            width: 80px;
-            height: 80px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, var(--ctp-mauve), var(--ctp-pink));
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2rem;
-            position: relative;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-        }
-
-        .user-avatar.host::after {
-            content: '👑';
-            position: absolute;
-            top: -10px;
-            right: -10px;
-            font-size: 1.5rem;
-        }
-
-        .user-avatar.listener {
-            background: linear-gradient(135deg, var(--ctp-blue), var(--ctp-sapphire));
-        }
-
-        .music-wave {
-            display: flex;
-            align-items: end;
-            gap: 4px;
-            height: 40px;
-        }
-
-        .wave-bar {
-            width: 6px;
-            background: linear-gradient(0deg, var(--ctp-green), var(--ctp-teal));
-            border-radius: 3px;
-            animation: wave-animation 1s ease-in-out infinite;
-        }
-
-        .wave-bar:nth-child(1) { height: 60%; animation-delay: 0s; }
-        .wave-bar:nth-child(2) { height: 100%; animation-delay: 0.15s; }
-        .wave-bar:nth-child(3) { height: 80%; animation-delay: 0.3s; }
-        .wave-bar:nth-child(4) { height: 100%; animation-delay: 0.45s; }
-        .wave-bar:nth-child(5) { height: 40%; animation-delay: 0.6s; }
-
-        @keyframes wave-animation {
-            0%, 100% { transform: scaleY(1); }
-            50% { transform: scaleY(0.5); }
-        }
-
-        /* Settings Path */
-        .settings-path {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.75rem 1.25rem;
-            background: var(--ctp-mantle);
-            border: 1px solid var(--ctp-surface1);
-            border-radius: 8px;
-            font-family: 'Fira Code', monospace;
-            font-size: 0.95rem;
-            color: var(--ctp-green);
-            margin: 0.5rem 0;
-        }
-
-        /* FAQ Accordion */
-        .faq-item {
-            background: var(--ctp-surface0);
-            border: 2px solid var(--ctp-surface1);
-            border-radius: 16px;
-            margin-bottom: 1rem;
-            overflow: hidden;
-            transition: all 0.3s ease;
-        }
-
-        .faq-item:hover { border-color: var(--ctp-mauve); }
-
-        .faq-question {
-            width: 100%;
-            padding: 1.5rem 2rem;
-            background: transparent;
-            border: none;
-            text-align: left;
-            font-size: 1.1rem;
-            font-weight: 600;
-            color: var(--ctp-text);
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-family: inherit;
-        }
-
-        .faq-question:hover { color: var(--ctp-mauve); }
-
-        .faq-icon {
-            font-size: 1.5rem;
-            transition: transform 0.3s ease;
-        }
-
-        .faq-item.active .faq-icon { transform: rotate(45deg); }
-
-        .faq-answer {
-            padding: 0 2rem 1.5rem;
-            color: var(--ctp-subtext1);
-            line-height: 1.8;
-            display: none;
-        }
-
-        .faq-item.active .faq-answer { display: block; }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .hero-title { font-size: 2.5rem; }
-            .hero-subtitle { font-size: 1.1rem; }
-            .app-showcase { gap: 1rem; }
-            .app-icon { width: 70px; height: 70px; font-size: 2rem; }
-            .connection-line { width: 40px; }
-            .step-card { flex-direction: column; gap: 1rem; }
-            .demo-visual { gap: 1.5rem; }
-            .flow-diagram { flex-direction: column; }
-            .flow-arrow { transform: rotate(90deg); }
-        }
-    </style>
+      } catch (_) {}
+    })();
+  </script>
+  <!-- Self-hosted fonts, shared with the home page (same URLs, so they come from the same cache). -->
+  <link rel="preload" href="../assets/fonts/outfit-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/inter-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/jetbrains-mono-latin-wght.woff2?v=20261127a" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/fonts/fonts.css?v=20261127a">
+  <link rel="stylesheet" href="guide.css?v=20261127a">
+  <link rel="stylesheet" href="../assets/living-bg.css?v=20261128a">
 </head>
 
 <body data-theme="frappe">
-    <!-- Main Content -->
-    <div class="niche-container">
-        <!-- Hero Section -->
-        <div class="hero-section">
-            <div class="hero-badge">
-                <span>🎧</span> Powered by Pear Desktop
-            </div>
-            <h1 class="hero-title"><span class="gradient-text">Listen Together</span></h1>
-            <p class="hero-subtitle">
-                Use Pear Desktop to listen with friends!
-            </p>
+  <!-- Living background, quiet temperament (CSS fallback here; canvas added by ../assets/living-bg.js) -->
+  <div class="background-animation" data-living-bg="quiet" aria-hidden="true"></div>
+  <!-- Icon sprite (inline so the page needs no icon font or CDN) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 3 11h14l3-11-6 6-4-7-4 7-6-6zM5 20h14"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4ZM22 2 11 13"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="13" height="13" x="8" y="8" rx="2.5"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-tilde" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5c2.2-3.4 4.6-3.4 8-1.5s5.8 1.9 8-1.5"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3ZM12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/></symbol>
+    <symbol id="i-join" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-blocks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/></symbol>
+    <symbol id="i-pear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7.5c-1.9 0-3.05 1.4-3.3 3.2-.2 1.35-.85 2.05-1.7 3.05C6.1 14.8 5.7 16 5.7 17.1c0 2.9 2.7 4.4 6.3 4.4s6.3-1.5 6.3-4.4c0-1.1-.4-2.3-1.3-3.35-.85-1-1.5-1.7-1.7-3.05-.25-1.8-1.4-3.2-3.3-3.2z"/><path d="M12 7.5c0-1.7.5-3 1.8-4.2"/><path d="M13.3 4.6c1.5-1.6 3.4-1.7 4.7-1.1-.3 1.7-1.9 2.9-4.1 2.5"/></symbol>
+    <symbol id="i-ytm" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></symbol>
+    <symbol id="i-frappe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><path d="M6 1v3M10 1v3M14 1v3"/></symbol>
+    <symbol id="i-macchiato" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12l-1.5 18a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2L6 2z"/><path d="M6.8 8h10.4M7.6 14h8.8"/></symbol>
+    <symbol id="i-mocha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 2v4M21 4h-4"/></symbol>
+    <symbol id="i-latte" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  </svg>
 
-            <div class="app-showcase">
-                <div class="app-icon pear" title="Pear Desktop">🍐</div>
-                <div class="connection-line"></div>
-                <div class="app-icon youtube-music" title="YouTube Music">
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="white">
-                        <path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z"/>
-                    </svg>
-                </div>
-            </div>
+  <a class="skip-link" href="#guide">Skip to the guide</a>
+
+  <header class="topbar" id="topbar">
+    <a class="back-link" href="../" aria-label="cd ~/portfolio — back to the portfolio">
+      <svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-back"/></svg>
+      <span><span class="long">cd </span>~/portfolio</span>
+    </a>
+    <span class="crumb" aria-hidden="true">guides / <b>listen-together</b></span>
+    <div class="flavours" id="flavours" role="radiogroup" aria-label="Catppuccin colour scheme">
+        <button type="button" class="flavour" role="radio" aria-checked="true" data-flavour="frappe" aria-label="Frappé theme" title="Frappé (dark, default)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-frappe"/></svg><span class="flavour-name" aria-hidden="true">frappé</span></button>
+        <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="macchiato" aria-label="Macchiato theme" title="Macchiato (medium dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-macchiato"/></svg><span class="flavour-name" aria-hidden="true">macchiato</span></button>
+        <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="mocha" aria-label="Mocha theme" title="Mocha (deep dark)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-mocha"/></svg><span class="flavour-name" aria-hidden="true">mocha</span></button>
+        <button type="button" class="flavour" role="radio" aria-checked="false" data-flavour="latte" aria-label="Latte theme" title="Latte (daylight)"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-latte"/></svg><span class="flavour-name" aria-hidden="true">latte</span></button>
+      </div>
+    <div class="progress" aria-hidden="true"><span id="progress"></span></div>
+  </header>
+
+  <div class="wrap">
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow" data-living-bg-quiet>
+          <span class="path">~/guides/youtube-music-together</span>
+          <span class="badge"><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-headphones"/></svg> Powered by Pear Desktop</span>
+        </p>
+        <h1 id="hero-title">Listen <span class="grad">Together</span></h1>
+        <p class="lede" data-living-bg-quiet>Use Pear Desktop to listen with friends!</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#getting-started">Start the setup <svg width="18" height="18" aria-hidden="true" class="i arrow"><use href="#i-down"/></svg></a>
+          <a class="btn btn-ghost" href="#get-pear"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg> Get Pear Desktop</a>
         </div>
+        <ul class="hero-meta" aria-label="At a glance" data-living-bg-quiet>
+          <li>6 steps</li>
+          <li>host or join</li>
+          <li>peer-to-peer sync</li>
+        </ul>
+      </div>
 
-        <!-- Download Section -->
-        <div class="download-section">
-            <div class="download-title">
-                <span>🍐</span> Get Pear Desktop
-            </div>
-            <p style="color: var(--ctp-subtext1); line-height: 1.8; max-width: 600px; margin: 0 auto;">
+      <div class="pairing" role="img" aria-label="Pear Desktop paired with YouTube Music">
+        <div class="pairing-head" aria-hidden="true"><i></i><i></i><i></i><span>music-together</span></div>
+        <div class="pairing-stage" aria-hidden="true">
+          <div class="app">
+            <div class="app-tile" title="Pear Desktop"><svg class="i" width="48" height="48" aria-hidden="true"><use href="#i-pear"/></svg></div>
+            <span class="app-name">Pear Desktop</span>
+          </div>
+          <div class="link-wave"><i style="--i:0;--peak:0.35"></i><i style="--i:1;--peak:0.6"></i><i style="--i:2;--peak:0.9"></i><i style="--i:3;--peak:0.5"></i><i style="--i:4;--peak:0.75"></i><i style="--i:5;--peak:1"></i><i style="--i:6;--peak:0.55"></i><i style="--i:7;--peak:0.8"></i><i style="--i:8;--peak:0.4"></i><i style="--i:9;--peak:0.95"></i><i style="--i:10;--peak:0.6"></i><i style="--i:11;--peak:0.3"></i><i style="--i:12;--peak:0.7"></i></div>
+          <div class="app">
+            <div class="app-tile ytm" title="YouTube Music"><svg class="i" width="48" height="48" aria-hidden="true"><use href="#i-ytm"/></svg></div>
+            <span class="app-name">YouTube Music</span>
+          </div>
+        </div>
+        <div class="pairing-foot" aria-hidden="true"><span class="live">in sync</span><span>host &rarr; friends</span></div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <!-- Contents -->
+      <nav class="toc" id="toc" aria-labelledby="toc-title">
+        <h2 class="toc-title" id="toc-title">// on this page</h2>
+        <ol>
+          <li><a href="#get-pear">Get Pear Desktop</a></li>
+          <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="#getting-started">Getting Started</a></li>
+          <li><a href="#in-action">See It In Action</a></li>
+          <li><a href="#why-pear">Why Pear Desktop?</a></li>
+          <li><a href="#roles">Host vs Listener</a></li>
+          <li><a href="#privacy">Privacy Notice</a></li>
+          <li><a href="#tips">Tips &amp; Tricks</a></li>
+          <li><a href="#under-the-hood">Under the Hood</a></li>
+          <li><a href="#faq">FAQ</a></li>
+          <li class="toc-marker" aria-hidden="true"></li>
+        </ol>
+        <div class="toc-foot">
+          <a href="https://github.com/pear-devs/pear-desktop/releases/latest" target="_blank" rel="noopener"><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-download"/></svg> latest release</a>
+          <a href="../"><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-back"/></svg> back to portfolio</a>
+        </div>
+      </nav>
+
+      <main class="article" id="guide">
+        <!-- Download -->
+        <section class="section" id="get-pear" aria-labelledby="get-pear-title">
+          <div class="card get">
+            <div class="app-tile" aria-hidden="true"><svg class="i" width="36" height="36" aria-hidden="true"><use href="#i-pear"/></svg></div>
+            <div>
+              <h2 id="get-pear-title">Get Pear Desktop</h2>
+              <p>
                 An unofficial, feature-rich desktop app for YouTube Music with plugin support,
                 custom themes, ad blocking, and much more.
-            </p>
-            <div class="download-buttons">
-                <a href="https://github.com/pear-devs/pear-desktop/releases/latest" class="download-btn" target="_blank" rel="noopener">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-                    </svg>
-                    Download Latest Release
+              </p>
+              <div class="get-actions">
+                <a href="https://github.com/pear-devs/pear-desktop/releases/latest" class="btn btn-green" target="_blank" rel="noopener">
+                  <svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg> Download Latest Release
                 </a>
-                <a href="https://github.com/pear-devs/pear-desktop" class="download-btn secondary" target="_blank" rel="noopener">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
-                    </svg>
-                    View on GitHub
+                <a href="https://github.com/pear-devs/pear-desktop" class="btn btn-ghost" target="_blank" rel="noopener">
+                  <svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-github"/></svg> View on GitHub
                 </a>
+              </div>
+              <ul class="platforms" aria-label="Available for">
+                <li aria-hidden="true">runs on</li>
+                <li>Windows</li>
+                <li>macOS</li>
+                <li>Linux</li>
+                <li>AUR</li>
+              </ul>
             </div>
-            <div class="platform-badges">
-                <span class="platform-badge">🪟 Windows</span>
-                <span class="platform-badge">🍎 macOS</span>
-                <span class="platform-badge">🐧 Linux</span>
-                <span class="platform-badge">📦 AUR</span>
-            </div>
-        </div>
+          </div>
+        </section>
 
-        <div class="guide-content">
-            <!-- How It Works Flow -->
-            <section>
-            <h2>🔄 How It Works</h2>
-            <p>The flow is simple — host a session, share your key, and listen together!</p>
+        <!-- How It Works Flow -->
+        <section class="section" id="how-it-works" aria-labelledby="how-it-works-title">
+          <p class="kicker" aria-hidden="true"><span class="k-index">01</span><span>~/how-it-works</span></p>
+          <h2 id="how-it-works-title">How It Works <a class="anchor" href="#how-it-works" aria-label="Copy link to “How It Works”" title="Copy link">#</a></h2>
+          <p>The flow is simple — host a session, share your key, and listen together!</p>
 
-            <div class="flow-diagram">
-                <div class="flow-step">
-                    <div class="flow-step-icon">👑</div>
-                    <div class="flow-step-label">Host starts session</div>
-                </div>
-                <div class="flow-arrow">→</div>
-                <div class="flow-step">
-                    <div class="flow-step-icon">🔑</div>
-                    <div class="flow-step-label">Copy Host ID</div>
-                </div>
-                <div class="flow-arrow">→</div>
-                <div class="flow-step">
-                    <div class="flow-step-icon">📤</div>
-                    <div class="flow-step-label">Share with friends</div>
-                </div>
-                <div class="flow-arrow">→</div>
-                <div class="flow-step">
-                    <div class="flow-step-icon">🎵</div>
-                    <div class="flow-step-label">Listen together!</div>
-                </div>
-            </div>
+          <ol class="flow">
+            <li><span class="flow-node"><svg class="i" width="26" height="26" aria-hidden="true"><use href="#i-crown"/></svg></span><span class="flow-label">Host starts session</span></li>
+            <li><span class="flow-node"><svg class="i" width="26" height="26" aria-hidden="true"><use href="#i-key"/></svg></span><span class="flow-label">Copy Host ID</span></li>
+            <li><span class="flow-node"><svg class="i" width="26" height="26" aria-hidden="true"><use href="#i-send"/></svg></span><span class="flow-label">Share with friends</span></li>
+            <li><span class="flow-node"><svg class="i" width="26" height="26" aria-hidden="true"><use href="#i-music"/></svg></span><span class="flow-label">Listen together!</span></li>
+          </ol>
         </section>
 
         <!-- Setup Guide -->
-        <section>
-            <h2>🚀 Getting Started</h2>
-            <p>Follow these steps to set up Music Together and start listening with friends!</p>
+        <section class="section" id="getting-started" aria-labelledby="getting-started-title">
+          <p class="kicker" aria-hidden="true"><span class="k-index">02</span><span>~/getting-started</span></p>
+          <h2 id="getting-started-title">Getting Started <a class="anchor" href="#getting-started" aria-label="Copy link to “Getting Started”" title="Copy link">#</a></h2>
+          <p>Follow these steps to set up Music Together and start listening with friends!</p>
 
-            <div class="step-card">
-                <div class="step-number">1</div>
-                <div class="step-content">
-                    <div class="step-title">Install Pear Desktop</div>
-                    <div class="step-desc">
-                        Download and install Pear Desktop from the <a href="https://github.com/pear-devs/pear-desktop/releases/latest" target="_blank">official releases page</a>.
-                        Choose the appropriate version for your operating system (Windows, macOS, or Linux).
-                    </div>
+          <ol class="steps" id="steps">
+            <li class="step" id="step-1">
+              <span class="step-num" aria-hidden="true">1</span>
+              <div class="step-body">
+                <h3>Install Pear Desktop</h3>
+                <p>
+                  Download and install Pear Desktop from the <a href="https://github.com/pear-devs/pear-desktop/releases/latest" target="_blank" rel="noopener">official releases page</a>.
+                  Choose the appropriate version for your operating system (Windows, macOS, or Linux).
+                </p>
+              </div>
+            </li>
+
+            <li class="step" id="step-2">
+              <span class="step-num" aria-hidden="true">2</span>
+              <div class="step-body">
+                <h3>Enable the Music Together Plugin</h3>
+                <p>
+                  Open the settings menu and navigate to the <strong>Plugins</strong> section.
+                  Find <code>Music Together</code> in the list and enable it.
+                </p>
+                <div class="copyline">
+                  <span class="copyline-text" id="settings-path">Settings <span class="sep">&rarr;</span> Plugins <span class="sep">&rarr;</span> <span class="hl">Music Together</span> <span class="sep">&rarr;</span> Enable</span>
+                  <button type="button" class="copy-btn" data-copy="#settings-path" aria-label="Copy the settings path">
+                    <span class="ico"><svg width="16" height="16" aria-hidden="true" class="i cp"><use href="#i-copy"/></svg><svg width="16" height="16" aria-hidden="true" class="i ok"><use href="#i-check"/></svg></span>
+                    <span class="copy-label">copy</span>
+                  </button>
                 </div>
-            </div>
+              </div>
+            </li>
 
-            <div class="step-card">
-                <div class="step-number">2</div>
-                <div class="step-content">
-                    <div class="step-title">Enable the Music Together Plugin</div>
-                    <div class="step-desc">
-                        Open the settings menu and navigate to the <strong>Plugins</strong> section.
-                        Find <code>Music Together</code> in the list and enable it.
-                    </div>
-                    <div class="settings-path">
-                        ⚙️ Settings → Plugins → Music Together → Enable
-                    </div>
+            <li class="step" id="step-3">
+              <span class="step-num" aria-hidden="true">3</span>
+              <div class="step-body">
+                <h3>Find the Music Together Icon</h3>
+                <p>
+                  Once enabled, look for the <strong>group icon</strong>
+                  <span class="icon-chip" aria-hidden="true"><svg class="i" width="17" height="17" aria-hidden="true"><use href="#i-users"/></svg></span>
+                  in the <strong>top right corner</strong> of the app, to the left of your profile picture.
+                </p>
+              </div>
+            </li>
+
+            <li class="step" id="step-4">
+              <span class="step-num" aria-hidden="true">4</span>
+              <div class="step-body">
+                <h3>Host or Join a Session</h3>
+                <p>Click the icon to open the Music Together menu. You'll see these options:</p>
+
+                <figure class="menu" aria-label="The Music Together menu before a session starts">
+                  <figcaption><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-users"/></svg> Connected Users</figcaption>
+                  <ul>
+                    <li class="note">No connected users</li>
+                    <li class="pick"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-radio"/></svg> Music Together Host</li>
+                    <li><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-join"/></svg> Join Music Together</li>
+                  </ul>
+                </figure>
+
+                <div class="either">
+                  <p><strong>To host:</strong> Click "Music Together Host" to start a new session.</p>
+                  <p><strong>To join:</strong> Click "Join Music Together" and enter a Host ID.</p>
                 </div>
-            </div>
+              </div>
+            </li>
 
-            <div class="step-card">
-                <div class="step-number">3</div>
-                <div class="step-content">
-                    <div class="step-title">Find the Music Together Icon</div>
-                    <div class="step-desc">
-                        Once enabled, look for the <strong>group icon</strong>
-                        <span class="icon-display">
-                            <svg viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
-                            </svg>
-                        </span>
-                        in the <strong>top right corner</strong> of the app, to the left of your profile picture.
-                    </div>
-                </div>
-            </div>
+            <li class="step" id="step-5">
+              <span class="step-num" aria-hidden="true">5</span>
+              <div class="step-body">
+                <h3>Share Your Host ID</h3>
+                <p>After starting a session as host, you'll see this menu with your connected users and options:</p>
 
-            <div class="step-card">
-                <div class="step-number">4</div>
-                <div class="step-content">
-                    <div class="step-title">Host or Join a Session</div>
-                    <div class="step-desc">
-                        Click the icon to open the Music Together menu. You'll see these options:
-                    </div>
+                <figure class="menu" aria-label="The Music Together menu while hosting">
+                  <figcaption><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-users"/></svg> Connected Users</figcaption>
+                  <ul>
+                    <li><span class="guest">G1</span></li>
+                    <li class="pick"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-copy"/></svg> Copy Host ID</li>
+                    <li><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-shield"/></svg> Change Control Permission</li>
+                    <li><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-x"/></svg> Close Music Together</li>
+                  </ul>
+                </figure>
 
-                    <div class="ui-mockup">
-                        <div class="ui-mockup-header">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
-                            </svg>
-                            Connected Users
-                        </div>
-                        <div class="ui-mockup-content">
-                            <div class="ui-menu-subtext">No connected users</div>
-                            <div class="ui-menu-item highlighted">
-                                <div class="ui-menu-icon">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M3.24 6.15C2.51 6.43 2 7.17 2 8v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H8.3l8.26-3.34L15.88 1 3.24 6.15zM7 20c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm13-8h-2v-2h-2v2H4V8h16v4z"/>
-                                    </svg>
-                                </div>
-                                Music Together Host
-                            </div>
-                            <div class="ui-menu-item">
-                                <div class="ui-menu-icon">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                                    </svg>
-                                </div>
-                                Join Music Together
-                            </div>
-                        </div>
-                    </div>
+                <p>
+                  Click <strong>"Copy Host ID"</strong> to copy your unique session key, then share it with friends via Discord, Telegram, or any messaging app!
+                </p>
+              </div>
+            </li>
 
-                    <p style="margin-top: 1rem; color: var(--ctp-subtext1);">
-                        <strong>To host:</strong> Click "Music Together Host" to start a new session.
-                        <br>
-                        <strong>To join:</strong> Click "Join Music Together" and enter a Host ID.
-                    </p>
-                </div>
-            </div>
-
-            <div class="step-card">
-                <div class="step-number">5</div>
-                <div class="step-content">
-                    <div class="step-title">Share Your Host ID</div>
-                    <div class="step-desc">
-                        After starting a session as host, you'll see this menu with your connected users and options:
-                    </div>
-
-                    <div class="ui-mockup">
-                        <div class="ui-mockup-header">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
-                            </svg>
-                            Connected Users
-                        </div>
-                        <div class="ui-mockup-content">
-                            <div class="ui-menu-item" style="padding: 0.75rem 1.25rem;">
-                                <div style="width: 28px; height: 28px; background: var(--ctp-mauve); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; color: var(--ctp-base); font-weight: 600;">G1</div>
-                            </div>
-                            <div class="ui-menu-item highlighted">
-                                <div class="ui-menu-icon">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
-                                    </svg>
-                                </div>
-                                Copy Host ID
-                            </div>
-                            <div class="ui-menu-item">
-                                <div class="ui-menu-icon">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/>
-                                    </svg>
-                                </div>
-                                Change Control Permission
-                            </div>
-                            <div class="ui-menu-item">
-                                <div class="ui-menu-icon">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-                                    </svg>
-                                </div>
-                                Close Music Together
-                            </div>
-                        </div>
-                    </div>
-
-                    <p style="margin-top: 1.5rem; color: var(--ctp-subtext1);">
-                        Click <strong>"Copy Host ID"</strong> to copy your unique session key, then share it with friends via Discord, Telegram, or any messaging app!
-                    </p>
-                </div>
-            </div>
-
-            <div class="step-card">
-                <div class="step-number">6</div>
-                <div class="step-content">
-                    <div class="step-title">Enjoy Music Together!</div>
-                    <div class="step-desc">
-                        Once your friends join using your Host ID, everyone stays perfectly in sync!
-                        The host controls playback — play, pause, skip tracks, and manage the queue.
-                        Friends can optionally be given control permissions through the menu.
-                    </div>
-                </div>
-            </div>
+            <li class="step" id="step-6">
+              <span class="step-num" aria-hidden="true">6</span>
+              <div class="step-body">
+                <h3>Enjoy Music Together!</h3>
+                <p>
+                  Once your friends join using your Host ID, everyone stays perfectly in sync!
+                  The host controls playback — play, pause, skip tracks, and manage the queue.
+                  Friends can optionally be given control permissions through the menu.
+                </p>
+              </div>
+            </li>
+          </ol>
         </section>
 
-        <!-- Interactive Demo Visual -->
-        <div class="demo-section">
-            <h2 style="font-size: 2rem; font-weight: 700; color: var(--ctp-text); margin-bottom: 1rem;">
-                🎵 See It In Action
-            </h2>
-            <p style="color: var(--ctp-subtext1); max-width: 500px; margin: 0 auto 2rem;">
-                The host controls playback while listeners enjoy the synchronized experience.
-            </p>
-            <div class="demo-visual">
-                <div class="user-avatar host" title="Host">👤</div>
-                <div class="music-wave">
-                    <div class="wave-bar"></div>
-                    <div class="wave-bar"></div>
-                    <div class="wave-bar"></div>
-                    <div class="wave-bar"></div>
-                    <div class="wave-bar"></div>
-                </div>
-                <div class="user-avatar listener" title="Listener">👤</div>
-                <div class="music-wave">
-                    <div class="wave-bar"></div>
-                    <div class="wave-bar"></div>
-                    <div class="wave-bar"></div>
-                    <div class="wave-bar"></div>
-                    <div class="wave-bar"></div>
-                </div>
-                <div class="user-avatar listener" title="Listener">👤</div>
+        <!-- Demo Visual -->
+        <section class="section" id="in-action" aria-labelledby="in-action-title">
+          <p class="kicker" aria-hidden="true"><span class="k-index">03</span><span>~/in-action</span></p>
+          <h2 id="in-action-title">See It In Action <a class="anchor" href="#in-action" aria-label="Copy link to “See It In Action”" title="Copy link">#</a></h2>
+          <p>The host controls playback while listeners enjoy the synchronized experience.</p>
+
+          <div class="card session" data-pause-offscreen>
+            <div class="session-row" role="img" aria-label="A host streaming in sync to two listeners">
+              <div class="peer host" title="Host">
+                <span class="peer-avatar"><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-user"/></svg><span class="crown"><svg class="i" width="13" height="13" aria-hidden="true"><use href="#i-crown"/></svg></span></span>
+                <span class="peer-role">host</span>
+                <span class="eq" aria-hidden="true"><i style="--i:0;--peak:0.7"></i><i style="--i:1;--peak:1"></i><i style="--i:2;--peak:0.8"></i><i style="--i:3;--peak:1"></i><i style="--i:4;--peak:0.5"></i></span>
+              </div>
+              <span class="wire"></span>
+              <div class="peer" title="Listener">
+                <span class="peer-avatar"><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-user"/></svg></span>
+                <span class="peer-role">listener</span>
+                <span class="eq" aria-hidden="true"><i style="--i:0;--peak:0.7"></i><i style="--i:1;--peak:1"></i><i style="--i:2;--peak:0.8"></i><i style="--i:3;--peak:1"></i><i style="--i:4;--peak:0.5"></i></span>
+              </div>
+              <span class="wire"></span>
+              <div class="peer" title="Listener">
+                <span class="peer-avatar"><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-user"/></svg></span>
+                <span class="peer-role">listener</span>
+                <span class="eq" aria-hidden="true"><i style="--i:0;--peak:0.7"></i><i style="--i:1;--peak:1"></i><i style="--i:2;--peak:0.8"></i><i style="--i:3;--peak:1"></i><i style="--i:4;--peak:0.5"></i></span>
+              </div>
             </div>
-            <p style="font-size: 0.9rem; color: var(--ctp-overlay1); margin-top: 1rem;">
-                👑 = Host &nbsp;&nbsp;|&nbsp;&nbsp; All listeners hear the same music in real-time
+            <p class="session-note">
+              <span class="key"><span class="crown"><svg class="i" width="12" height="12" aria-hidden="true"><use href="#i-crown"/></svg></span> = Host</span>
+              <span class="bar" aria-hidden="true"></span>
+              <span>All listeners hear the same music in real-time</span>
             </p>
-        </div>
+          </div>
+        </section>
 
-        <!-- Comparison Section -->
-        <section>
-            <h2>📊 Why Pear Desktop?</h2>
-            <p>See how Music Together on Pear Desktop compares to other methods:</p>
+        <!-- Comparison -->
+        <section class="section" id="why-pear" aria-labelledby="why-pear-title">
+          <p class="kicker" aria-hidden="true"><span class="k-index">04</span><span>~/why-pear</span></p>
+          <h2 id="why-pear-title">Why Pear Desktop? <a class="anchor" href="#why-pear" aria-label="Copy link to “Why Pear Desktop?”" title="Copy link">#</a></h2>
+          <p>See how Music Together on Pear Desktop compares to other methods:</p>
 
-            <table class="comparison-table">
-                <thead>
-                    <tr>
-                        <th>Feature</th>
-                        <th>Pear Desktop</th>
-                        <th>Manual Sync</th>
-                        <th>Screen Share</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Perfect Audio Sync</td>
-                        <td><span class="check-icon">✓</span></td>
-                        <td><span class="cross-icon">✗</span></td>
-                        <td><span class="check-icon">~</span></td>
-                    </tr>
-                    <tr>
-                        <td>Full Audio Quality</td>
-                        <td><span class="check-icon">✓</span></td>
-                        <td><span class="check-icon">✓</span></td>
-                        <td><span class="cross-icon">✗</span></td>
-                    </tr>
-                    <tr>
-                        <td>Easy to Set Up</td>
-                        <td><span class="check-icon">✓</span></td>
-                        <td><span class="cross-icon">✗</span></td>
-                        <td><span class="check-icon">✓</span></td>
-                    </tr>
-                    <tr>
-                        <td>No Voice App Needed</td>
-                        <td><span class="check-icon">✓</span></td>
-                        <td><span class="cross-icon">✗</span></td>
-                        <td><span class="cross-icon">✗</span></td>
-                    </tr>
-                    <tr>
-                        <td>Host-Controlled Queue</td>
-                        <td><span class="check-icon">✓</span></td>
-                        <td><span class="cross-icon">✗</span></td>
-                        <td><span class="check-icon">~</span></td>
-                    </tr>
-                </tbody>
+          <div class="card table-wrap">
+            <table class="compare">
+              <thead>
+                <tr>
+                  <th scope="col">Feature</th>
+                  <th scope="col" class="us">Pear Desktop</th>
+                  <th scope="col">Manual Sync</th>
+                  <th scope="col">Screen Share</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Perfect Audio Sync</th><td class="us"><span class="mark yes"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg><span class="sr-only">Yes</span></span></td><td><span class="mark no"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg><span class="sr-only">No</span></span></td><td><span class="mark meh"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-tilde"/></svg><span class="sr-only">Partially</span></span></td></tr>
+                <tr><th scope="row">Full Audio Quality</th><td class="us"><span class="mark yes"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg><span class="sr-only">Yes</span></span></td><td><span class="mark yes"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg><span class="sr-only">Yes</span></span></td><td><span class="mark no"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg><span class="sr-only">No</span></span></td></tr>
+                <tr><th scope="row">Easy to Set Up</th><td class="us"><span class="mark yes"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg><span class="sr-only">Yes</span></span></td><td><span class="mark no"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg><span class="sr-only">No</span></span></td><td><span class="mark yes"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg><span class="sr-only">Yes</span></span></td></tr>
+                <tr><th scope="row">No Voice App Needed</th><td class="us"><span class="mark yes"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg><span class="sr-only">Yes</span></span></td><td><span class="mark no"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg><span class="sr-only">No</span></span></td><td><span class="mark no"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg><span class="sr-only">No</span></span></td></tr>
+                <tr><th scope="row">Host-Controlled Queue</th><td class="us"><span class="mark yes"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg><span class="sr-only">Yes</span></span></td><td><span class="mark no"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg><span class="sr-only">No</span></span></td><td><span class="mark meh"><svg class="i" width="15" height="15" aria-hidden="true"><use href="#i-tilde"/></svg><span class="sr-only">Partially</span></span></td></tr>
+              </tbody>
             </table>
+          </div>
+          <ul class="legend" aria-hidden="true">
+            <li><span class="mark yes"><svg class="i" width="12" height="12" aria-hidden="true"><use href="#i-check"/></svg></span> yes</li>
+            <li><span class="mark meh"><svg class="i" width="12" height="12" aria-hidden="true"><use href="#i-tilde"/></svg></span> sort of</li>
+            <li><span class="mark no"><svg class="i" width="12" height="12" aria-hidden="true"><use href="#i-x"/></svg></span> no</li>
+          </ul>
         </section>
 
         <!-- Host vs Listener -->
-        <section>
-            <h2>👥 Host vs Listener Roles</h2>
-            <p>Understand what each role can do during a Music Together session:</p>
+        <section class="section" id="roles" aria-labelledby="roles-title">
+          <p class="kicker" aria-hidden="true"><span class="k-index">05</span><span>~/roles</span></p>
+          <h2 id="roles-title">Host vs Listener Roles <a class="anchor" href="#roles" aria-label="Copy link to “Host vs Listener Roles”" title="Copy link">#</a></h2>
+          <p>Understand what each role can do during a Music Together session:</p>
 
-            <div class="visual-walkthrough">
-                <div class="walkthrough-item">
-                    <div class="walkthrough-icon">👑</div>
-                    <div class="walkthrough-label">Host</div>
-                    <p style="font-size: 0.9rem; color: var(--ctp-subtext1); margin-top: 0.5rem;">
-                        Creates the room, controls playback, manages the queue, and can grant control permissions.
-                    </p>
-                </div>
-                <div class="walkthrough-item">
-                    <div class="walkthrough-icon">🎧</div>
-                    <div class="walkthrough-label">Listener</div>
-                    <p style="font-size: 0.9rem; color: var(--ctp-subtext1); margin-top: 0.5rem;">
-                        Joins with a Host ID, enjoys synced playback, and sees what's playing in real-time.
-                    </p>
-                </div>
-                <div class="walkthrough-item">
-                    <div class="walkthrough-icon">🔄</div>
-                    <div class="walkthrough-label">Auto-Sync</div>
-                    <p style="font-size: 0.9rem; color: var(--ctp-subtext1); margin-top: 0.5rem;">
-                        The plugin handles synchronization — no manual timing needed!
-                    </p>
-                </div>
+          <div class="roles">
+            <div class="card role">
+              <div class="role-icon"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-crown"/></svg></div>
+              <h3>Host</h3>
+              <p>Creates the room, controls playback, manages the queue, and can grant control permissions.</p>
             </div>
+            <div class="card role">
+              <div class="role-icon"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-headphones"/></svg></div>
+              <h3>Listener</h3>
+              <p>Joins with a Host ID, enjoys synced playback, and sees what's playing in real-time.</p>
+            </div>
+            <div class="card role">
+              <div class="role-icon"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-sync"/></svg></div>
+              <h3>Auto-Sync</h3>
+              <p>The plugin handles synchronization — no manual timing needed!</p>
+            </div>
+          </div>
         </section>
 
         <!-- Privacy Warning -->
-        <section>
-            <h2>⚠️ Privacy Notice</h2>
-            <div class="alert alert-warning">
-                <strong style="font-size: 1.1rem;">Your YouTube profile name is visible!</strong>
-                <p style="margin: 1rem 0 0; color: var(--ctp-subtext1); line-height: 1.8; font-size: 1rem;">
-                    When you join or host a Music Together session, your <strong>YouTube profile name</strong> (from your Google account)
-                    will be visible to other participants. If you value your privacy, consider using an account with a nickname
-                    or channel name rather than your real name.
-                </p>
-            </div>
+        <section class="section" id="privacy" aria-labelledby="privacy-title">
+          <p class="kicker" aria-hidden="true"><span class="k-index">06</span><span>~/privacy</span></p>
+          <h2 id="privacy-title">Privacy Notice <a class="anchor" href="#privacy" aria-label="Copy link to “Privacy Notice”" title="Copy link">#</a></h2>
+          <div class="callout warning" role="note">
+            <span class="callout-icon"><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-warn"/></svg></span>
+            <span class="callout-tag">warning</span>
+            <strong class="callout-title">Your YouTube profile name is visible!</strong>
+            <p>
+              When you join or host a Music Together session, your <strong>YouTube profile name</strong> (from your Google account)
+              will be visible to other participants. If you value your privacy, consider using an account with a nickname
+              or channel name rather than your real name.
+            </p>
+          </div>
         </section>
 
         <!-- Tips & Tricks -->
-        <section>
-            <h2>💡 Tips & Tricks</h2>
-            <ul>
-                <li><strong>Guest Controls:</strong> Hosts can use <strong>"Change Control Permission"</strong> to let trusted guests control playback too! This is great for shared DJ sessions.</li>
-                <li><strong>Explore Other Plugins:</strong> Pear Desktop offers many other plugins like Discord Rich Presence, lyrics display, ad blocking, and custom themes!</li>
-                <li><strong>Report Issues:</strong> Found a bug? Report it on the <a href="https://github.com/pear-devs/pear-desktop/issues" target="_blank">Pear Desktop GitHub Issues</a> page.</li>
-            </ul>
+        <section class="section" id="tips" aria-labelledby="tips-title">
+          <p class="kicker" aria-hidden="true"><span class="k-index">07</span><span>~/tips</span></p>
+          <h2 id="tips-title">Tips &amp; Tricks <a class="anchor" href="#tips" aria-label="Copy link to “Tips and Tricks”" title="Copy link">#</a></h2>
+          <ul class="tips">
+            <li>
+              <span class="callout-icon"><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-shield"/></svg></span>
+              <p><strong>Guest Controls:</strong> Hosts can use <strong>"Change Control Permission"</strong> to let trusted guests control playback too! This is great for shared DJ sessions.</p>
+            </li>
+            <li>
+              <span class="callout-icon"><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-blocks"/></svg></span>
+              <p><strong>Explore Other Plugins:</strong> Pear Desktop offers many other plugins like Discord Rich Presence, lyrics display, ad blocking, and custom themes!</p>
+            </li>
+            <li>
+              <span class="callout-icon"><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-flag"/></svg></span>
+              <p><strong>Report Issues:</strong> Found a bug? Report it on the <a href="https://github.com/pear-devs/pear-desktop/issues" target="_blank" rel="noopener">Pear Desktop GitHub Issues</a> page.</p>
+            </li>
+          </ul>
         </section>
 
         <!-- How It Works Technically -->
-        <section>
-            <h2>🔧 Under the Hood</h2>
-            <p>
-                Music Together uses <a href="https://peerjs.com/" target="_blank"><strong>PeerJS</strong></a> for peer-to-peer communication between users.
-                This means audio synchronization happens directly between participants without needing a central server for the music stream itself,
-                resulting in low latency and a smooth listening experience.
-            </p>
+        <section class="section" id="under-the-hood" aria-labelledby="under-the-hood-title">
+          <p class="kicker" aria-hidden="true"><span class="k-index">08</span><span>~/under-the-hood</span></p>
+          <h2 id="under-the-hood-title">Under the Hood <a class="anchor" href="#under-the-hood" aria-label="Copy link to “Under the Hood”" title="Copy link">#</a></h2>
+          <p>
+            Music Together uses <a href="https://peerjs.com/" target="_blank" rel="noopener"><strong>PeerJS</strong></a> for peer-to-peer communication between users.
+            This means audio synchronization happens directly between participants without needing a central server for the music stream itself,
+            resulting in low latency and a smooth listening experience.
+          </p>
+          <p class="p2p" aria-hidden="true"><b>host</b><i>&lt;&mdash;<span> PeerJS </span>&mdash;&gt;</i><b>listener</b><i>&lt;&mdash;<span> PeerJS </span>&mdash;&gt;</i><b>listener</b></p>
         </section>
 
-        <!-- FAQ Section -->
-        <section>
-            <h2>❓ Frequently Asked Questions</h2>
+        <!-- FAQ -->
+        <section class="section" id="faq" aria-labelledby="faq-title">
+          <p class="kicker" aria-hidden="true"><span class="k-index">09</span><span>~/faq</span></p>
+          <h2 id="faq-title">Frequently Asked Questions <a class="anchor" href="#faq" aria-label="Copy link to “Frequently Asked Questions”" title="Copy link">#</a></h2>
 
-            <div class="faq-item">
-                <button class="faq-question" onclick="toggleFaq(this)">
-                    Can listeners control the music?
-                    <span class="faq-icon">+</span>
-                </button>
-                <div class="faq-answer">
-                    By default, only the host has playback control. However, the host can use <strong>"Change Control Permission"</strong> from the menu to grant control to trusted friends.
-                </div>
-            </div>
-
-            <div class="faq-item">
-                <button class="faq-question" onclick="toggleFaq(this)">
-                    Where do I find the Music Together icon?
-                    <span class="faq-icon">+</span>
-                </button>
-                <div class="faq-answer">
-                    Look for the <strong>group of people icon</strong> in the <strong>top right corner</strong> of the Pear Desktop window, to the left of your profile picture (user circle). Make sure the Music Together plugin is enabled in Settings → Plugins first!
-                </div>
-            </div>
-
-            <div class="faq-item">
-                <button class="faq-question" onclick="toggleFaq(this)">
-                    Is this official from Google/YouTube?
-                    <span class="faq-icon">+</span>
-                </button>
-                <div class="faq-answer">
-                    <strong>No.</strong> Pear Desktop is an independent, community-driven project. It's not affiliated with or endorsed by Google, YouTube, or any of their subsidiaries.
-                </div>
-            </div>
-
-            <div class="faq-item">
-                <button class="faq-question" onclick="toggleFaq(this)">
-                    Where can I get help or report bugs?
-                    <span class="faq-icon">+</span>
-                </button>
-                <div class="faq-answer">
-                    Visit the <a href="https://github.com/pear-devs/pear-desktop/issues" target="_blank">GitHub Issues page</a> to report bugs or request features. The community and developers are active and responsive!
-                </div>
-            </div>
-
-            <div class="faq-item">
-                <button class="faq-question" onclick="toggleFaq(this)">
-                    Does it work on mobile?
-                    <span class="faq-icon">+</span>
-                </button>
-                <div class="faq-answer">
-                    Pear Desktop is a <strong>desktop application</strong> for Windows, macOS, and Linux. There's no official mobile version currently available.
-                </div>
-            </div>
+          <div class="faq">
+          <details name="faq">
+            <summary>Can listeners control the music?<span class="faq-x" aria-hidden="true"></span></summary>
+            <div class="faq-a">By default, only the host has playback control. However, the host can use <strong>"Change Control Permission"</strong> from the menu to grant control to trusted friends.</div>
+          </details>
+          <details name="faq">
+            <summary>Where do I find the Music Together icon?<span class="faq-x" aria-hidden="true"></span></summary>
+            <div class="faq-a">Look for the <strong>group of people icon</strong> in the <strong>top right corner</strong> of the Pear Desktop window, to the left of your profile picture (user circle). Make sure the Music Together plugin is enabled in Settings → Plugins first!</div>
+          </details>
+          <details name="faq">
+            <summary>Is this official from Google/YouTube?<span class="faq-x" aria-hidden="true"></span></summary>
+            <div class="faq-a"><strong>No.</strong> Pear Desktop is an independent, community-driven project. It's not affiliated with or endorsed by Google, YouTube, or any of their subsidiaries.</div>
+          </details>
+          <details name="faq">
+            <summary>Where can I get help or report bugs?<span class="faq-x" aria-hidden="true"></span></summary>
+            <div class="faq-a">Visit the <a href="https://github.com/pear-devs/pear-desktop/issues" target="_blank" rel="noopener">GitHub Issues page</a> to report bugs or request features. The community and developers are active and responsive!</div>
+          </details>
+          <details name="faq">
+            <summary>Does it work on mobile?<span class="faq-x" aria-hidden="true"></span></summary>
+            <div class="faq-a">Pear Desktop is a <strong>desktop application</strong> for Windows, macOS, and Linux. There's no official mobile version currently available.</div>
+          </details>
+          </div>
         </section>
-        </div>
 
         <!-- Final CTA -->
-        <div class="download-section" style="background: linear-gradient(135deg, rgba(202, 158, 230, 0.15), rgba(244, 184, 228, 0.1)); border-color: var(--ctp-mauve);">
-            <div class="download-title" style="font-size: 2.25rem;">
-                <span>🎉</span> Ready to Listen Together?
-            </div>
-            <p style="color: var(--ctp-subtext1); line-height: 1.8; max-width: 600px; margin: 0 auto;">
-                Download Pear Desktop, enable Music Together, and invite your friends for the ultimate synchronized listening experience!
-            </p>
-            <div class="download-buttons">
-                <a href="https://github.com/pear-devs/pear-desktop/releases/latest" class="download-btn" target="_blank" rel="noopener">
-                    🍐 Get Pear Desktop Now
-                </a>
-            </div>
-        </div>
+        <section class="card finale" id="ready" aria-labelledby="ready-title">
+          <h2 id="ready-title">Ready to Listen Together?</h2>
+          <p>Download Pear Desktop, enable Music Together, and invite your friends for the ultimate synchronized listening experience!</p>
+          <a href="https://github.com/pear-devs/pear-desktop/releases/latest" class="btn btn-primary" target="_blank" rel="noopener"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-pear"/></svg> Get Pear Desktop Now</a>
+        </section>
+      </main>
     </div>
+  </div>
 
-    <script>
-        function toggleFaq(button) {
-            const faqItem = button.parentElement;
-            const isActive = faqItem.classList.contains('active');
-            document.querySelectorAll('.faq-item').forEach(item => item.classList.remove('active'));
-            if (!isActive) faqItem.classList.add('active');
-        }
-    </script>
+  <footer class="foot">
+    <div class="wrap">
+      <div class="foot-row">
+        <p class="foot-by">Built with <svg class="heart" viewBox="0 0 24 24" width="0.8em" height="0.8em" fill="currentColor" role="img" aria-label="love"><path d="M12 21.2C8.7 19 2 14.4 2 8.9 2 5.9 4.2 3.8 7 3.8c2 0 3.7 1.1 5 3 1.3-1.9 3-3 5-3 2.8 0 5 2.1 5 5.1 0 5.5-6.7 10.1-10 12.3Z"/></svg> by h0tp</p>
+        <a class="back-link mono" href="../"><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-back"/></svg> <span>cd ~/portfolio</span></a>
+      </div>
+      <small>Disclaimer: All content provided is for educational purposes only. I am not responsible for any liabilities or actions taken based on this information.</small>
+    </div>
+  </footer>
+
+  <script src="guide.js?v=20261127a" defer></script>
+  <script src="../assets/living-bg.js?v=20261128a" defer></script>
 </body>
 
 </html>

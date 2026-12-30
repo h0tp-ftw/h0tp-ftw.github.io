@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="h0tp-ftw">
+  <!-- Shown in the hero when the GitHub avatar cannot load: the favicon's prompt glyph on Catppuccin Frappé. -->
+  <rect width="200" height="200" fill="#303446"/>
+  <path d="M62 70 96 100 62 130" fill="none" stroke="#ca9ee6" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="106" y="119" width="40" height="15" rx="7.5" fill="#8caaee"/>
+</svg>
