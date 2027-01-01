@@ -5,8 +5,21 @@
     "description": "Ankimon  - an Anki Addon to Gamify your learning experience! EXPERIMENTAL branch!",
     "html_url": "https://github.com/h0tp-ftw/ankimon",
     "language": "Python",
-    "stargazers_count": 90,
+    "stargazers_count": 91,
     "forks_count": 44,
+    "fork": true,
+    "owner": {
+      "login": "h0tp-ftw"
+    }
+  },
+  {
+    "name": "StereoKeeper",
+    "full_name": "h0tp-ftw/StereoKeeper",
+    "description": "Fix bad Bluetooth headphone sound on Windows 11 and 10. When Call of Duty, Warzone, Discord or OBS turns on the headset mic, Windows switches to Hands-Free mode and everything sounds mono, like a phone call. StereoKeeper is a tray app that brings back stereo in one click and can keep it on.",
+    "html_url": "https://github.com/h0tp-ftw/StereoKeeper",
+    "language": null,
+    "stargazers_count": 0,
+    "forks_count": 0,
     "fork": true,
     "owner": {
       "login": "h0tp-ftw"
