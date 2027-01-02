@@ -5,9 +5,22 @@
     "description": "Ankimon  - an Anki Addon to Gamify your learning experience! EXPERIMENTAL branch!",
     "html_url": "https://github.com/h0tp-ftw/ankimon",
     "language": "Python",
-    "stargazers_count": 91,
+    "stargazers_count": 92,
     "forks_count": 44,
     "fork": true,
+    "owner": {
+      "login": "h0tp-ftw"
+    }
+  },
+  {
+    "name": "agy-rpc",
+    "full_name": "h0tp-ftw/agy-rpc",
+    "description": "Discord Rich Presence plugin + sidecar for Google Antigravity 2",
+    "html_url": "https://github.com/h0tp-ftw/agy-rpc",
+    "language": "Rust",
+    "stargazers_count": 0,
+    "forks_count": 0,
+    "fork": false,
     "owner": {
       "login": "h0tp-ftw"
     }
